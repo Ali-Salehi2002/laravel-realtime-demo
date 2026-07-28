@@ -16,9 +16,9 @@ return new class extends Migration
             $table->foreignId('game_id')->constrained()->cascadeOnDelete();
             $table->unsignedTinyInteger('seat_index');
             $table->string('display_name')->nullable();
-            $table->string('rejoin_token_hash');
+            $table->string('rejoin_token_hash')->nullable();   // ← added: null until claimSeat() fills it in
             $table->string('connection_status')->default('disconnected');
-            $table->json('private_state')->nullable(); // this seat's hand only
+            $table->json('private_state')->nullable();
             $table->timestamps();
             $table->unique(['game_id', 'seat_index']);
         });

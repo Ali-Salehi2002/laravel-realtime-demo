@@ -7,5 +7,6 @@ use Illuminate\Database\Eloquent\Model;
 class LocationTile extends Model
 {
     protected $table = 'locations';
+    protected $fillable = ['slug', 'name_fa', 'description_fa', 'scoring_code', 'params'];
     protected $casts = ['params' => 'array'];
 }

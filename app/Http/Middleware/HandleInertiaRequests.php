@@ -37,7 +37,7 @@ class HandleInertiaRequests extends Middleware
     {
         return [
             ...parent::share($request),
-            //
+            'flash' => ['rejoin_token' => fn () => $request->session()->get('rejoin_token')],
         ];
     }
 }
