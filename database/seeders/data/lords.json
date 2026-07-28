@@ -1,0 +1,872 @@
+[
+  {
+    "id": "ascetic",
+    "name_fa": "مرتاض",
+    "guild": "ambassador",
+    "race_fa": null,
+    "cost": {
+      "required_race_count": 5,
+      "mandatory_race": null,
+      "min_total_value": 10
+    },
+    "influence_points": 5,
+    "key_count": 3,
+    "ability": {
+      "one_time_use": true,
+      "text_fa": "یکی از تایل‌های مناطق را بردارید و با استفاده از همین کارت، کنترل آن را به دست بگیرید.",
+      "ability_code": "take_location_free",
+      "trigger": "on_recruit",
+      "target": "none",
+      "params": {},
+      "flag_review": false,
+      "resolution": "immediate",
+      "fires_on": null
+    }
+  },
+  {
+    "id": "sage",
+    "name_fa": "حکیم",
+    "guild": "ambassador",
+    "race_fa": null,
+    "cost": {
+      "required_race_count": 5,
+      "mandatory_race": null,
+      "min_total_value": 10
+    },
+    "influence_points": 4,
+    "key_count": 3,
+    "ability": {
+      "one_time_use": true,
+      "text_fa": "دو تایل از مناطق را بردارید و رو کنید. سپس یکی از آن‌ها را انتخاب کرده و با استفاده از همین کارت، کنترل آن را به دست بگیرید.",
+      "ability_code": "draw_and_take_location",
+      "trigger": "on_recruit",
+      "target": "none",
+      "params": {
+        "draw_count": 2
+      },
+      "flag_review": false,
+      "resolution": "immediate",
+      "fires_on": null
+    }
+  },
+  {
+    "id": "elder",
+    "name_fa": "ریش‌سفید",
+    "guild": "ambassador",
+    "race_fa": null,
+    "cost": {
+      "required_race_count": 5,
+      "mandatory_race": null,
+      "min_total_value": 10
+    },
+    "influence_points": 3,
+    "key_count": 3,
+    "ability": {
+      "one_time_use": true,
+      "text_fa": "سه تایل از مناطق را بردارید و رو کنید. سپس یکی از آن‌ها را انتخاب کرده و با استفاده از همین کارت، کنترل آن را به دست بگیرید.",
+      "ability_code": "draw_and_take_location",
+      "trigger": "on_recruit",
+      "target": "none",
+      "params": {
+        "draw_count": 3
+      },
+      "flag_review": false,
+      "resolution": "immediate",
+      "fires_on": null
+    }
+  },
+  {
+    "id": "diplomat",
+    "name_fa": "دیپلمات",
+    "guild": "politician",
+    "race_fa": "هشت پا",
+    "cost": {
+      "required_race_count": 1,
+      "mandatory_race": "octopus",
+      "min_total_value": 8
+    },
+    "influence_points": 5,
+    "key_count": 1,
+    "ability": {
+      "one_time_use": false,
+      "text_fa": "هنگام استخدام لردها، می‌توانید از هر نژادیِ که تمایل دارید انتخواب کنید",
+      "ability_code": "wildcard_race_when_recruiting",
+      "trigger": "passive",
+      "target": "none",
+      "params": {},
+      "flag_review": false,
+      "resolution": null,
+      "fires_on": null
+    }
+  },
+  {
+    "id": "opportunist",
+    "name_fa": "فرصت‌طلب",
+    "guild": "politician",
+    "race_fa": "هشت پا",
+    "cost": {
+      "required_race_count": 3,
+      "mandatory_race": "octopus",
+      "min_total_value": 6
+    },
+    "influence_points": 5,
+    "key_count": 1,
+    "ability": {
+      "one_time_use": false,
+      "text_fa": "در نوبت خود می‌توانید یکی از کارت‌های کابینهٔ دربار را از بازی خارج کرده و روترین کارتِ دستهٔ کارت‌های لرد را جایگزین آن کنید.",
+      "ability_code": "refresh_court_slot",
+      "trigger": "activated",
+      "target": "court_lord",
+      "params": {},
+      "flag_review": false,
+      "resolution": null,
+      "fires_on": null
+    }
+  },
+  {
+    "id": "treasurer",
+    "name_fa": "خزانه‌دار",
+    "guild": "politician",
+    "race_fa": "هشت پا",
+    "cost": {
+      "required_race_count": 2,
+      "mandatory_race": "octopus",
+      "min_total_value": 10
+    },
+    "influence_points": 5,
+    "key_count": 1,
+    "ability": {
+      "one_time_use": true,
+      "text_fa": "تمامی استخدام‌ها برای شما دو امتیاز ارزان‌تر است.",
+      "ability_code": "recruit_discount_self_once",
+      "trigger": "on_recruit",
+      "target": "self",
+      "params": {
+        "amount": 2
+      },
+      "flag_review": false,
+      "resolution": "armed",
+      "fires_on": "self_recruit_lord"
+    }
+  },
+  {
+    "id": "schemer",
+    "name_fa": "دسیسه‌گر",
+    "guild": "politician",
+    "race_fa": "هشت پا",
+    "cost": {
+      "required_race_count": 3,
+      "mandatory_race": "octopus",
+      "min_total_value": 8
+    },
+    "influence_points": 6,
+    "key_count": 0,
+    "ability": {
+      "one_time_use": true,
+      "text_fa": "می‌توانید یکی از لردهای آزاد خود را از بازی خارج کرده و روترین کارتِ دستهٔ کارت‌های لرد را جایگزین آن کنید.",
+      "ability_code": "replace_own_lord_with_deck_top",
+      "trigger": "on_recruit",
+      "target": "own_free_lord",
+      "params": {},
+      "flag_review": false,
+      "resolution": "immediate",
+      "fires_on": null
+    }
+  },
+  {
+    "id": "traitor",
+    "name_fa": "خائن",
+    "guild": "politician",
+    "race_fa": "هشت پا",
+    "cost": {
+      "required_race_count": 3,
+      "mandatory_race": "octopus",
+      "min_total_value": 12
+    },
+    "influence_points": 6,
+    "key_count": 0,
+    "ability": {
+      "one_time_use": true,
+      "text_fa": "می‌توانید یکی از لردهای آزاد خود را از بازی خارج کرده و هر یک از لردهای حاضر در کابینهٔ دربار را جایگزین آن کنید .",
+      "ability_code": "replace_own_lord_with_court_choice",
+      "trigger": "on_recruit",
+      "target": "own_free_lord+court_lord",
+      "params": {},
+      "flag_review": false,
+      "resolution": "immediate",
+      "fires_on": null
+    }
+  },
+  {
+    "id": "corruptor",
+    "name_fa": "مفسد",
+    "guild": "politician",
+    "race_fa": "هشت پا",
+    "cost": {
+      "required_race_count": 1,
+      "mandatory_race": "octopus",
+      "min_total_value": 10
+    },
+    "influence_points": 6,
+    "key_count": 0,
+    "ability": {
+      "one_time_use": true,
+      "text_fa": "می‌توانید دومین لرد حاضر در کابینهٔ دربار را، بدون پرداخت هزینهٔ استخدام، و تنها با پرداخت پنج مروارید استخدام کنید",
+      "ability_code": "discount_recruit_second_court_slot",
+      "trigger": "on_recruit",
+      "target": "court_lord",
+      "params": {
+        "pearl_cost": 5
+      },
+      "flag_review": false,
+      "resolution": "immediate",
+      "fires_on": null
+    }
+  },
+  {
+    "id": "jailor",
+    "name_fa": "زندانبان",
+    "guild": "military",
+    "race_fa": "خرچنگ",
+    "cost": {
+      "required_race_count": 3,
+      "mandatory_race": "crab",
+      "min_total_value": 6
+    },
+    "influence_points": 7,
+    "key_count": 0,
+    "ability": {
+      "one_time_use": true,
+      "text_fa": "هر کدام از رقبا باید یکی از کارت‌های هم‌پیمان موجود در دستشان را از بازی خارج کنند.",
+      "ability_code": "opponents_discard_ally",
+      "trigger": "on_recruit",
+      "target": "each_opponent",
+      "params": {
+        "count": 1
+      },
+      "flag_review": false,
+      "resolution": "immediate",
+      "fires_on": null
+    }
+  },
+  {
+    "id": "taskmaster",
+    "name_fa": "کارفرما",
+    "guild": "military",
+    "race_fa": "خرچنگ",
+    "cost": {
+      "required_race_count": 2,
+      "mandatory_race": "crab",
+      "min_total_value": 10
+    },
+    "influence_points": 4,
+    "key_count": 1,
+    "ability": {
+      "one_time_use": false,
+      "text_fa": "از این پس، تمامی استخدام‌ها برای رقبایتان دو امتیاز گران‌تر می‌شود.",
+      "ability_code": "recruit_surcharge_opponents",
+      "trigger": "passive",
+      "target": "none",
+      "params": {
+        "amount": 2
+      },
+      "flag_review": false,
+      "resolution": null,
+      "fires_on": null
+    }
+  },
+  {
+    "id": "warden",
+    "name_fa": "داروغه",
+    "guild": "military",
+    "race_fa": "خرچنگ",
+    "cost": {
+      "required_race_count": 2,
+      "mandatory_race": "crab",
+      "min_total_value": 7
+    },
+    "influence_points": 7,
+    "key_count": 0,
+    "ability": {
+      "one_time_use": true,
+      "text_fa": "هر کدام از رقبا باید دو مروارید به بانک بپردازند.",
+      "ability_code": "opponents_pay_pearls",
+      "trigger": "on_recruit",
+      "target": "each_opponent",
+      "params": {
+        "amount": 2
+      },
+      "flag_review": false,
+      "resolution": "immediate",
+      "fires_on": null
+    }
+  },
+  {
+    "id": "trainer",
+    "name_fa": "مربی",
+    "guild": "military",
+    "race_fa": "خرچنگ",
+    "cost": {
+      "required_race_count": 3,
+      "mandatory_race": "crab",
+      "min_total_value": 6
+    },
+    "influence_points": 4,
+    "key_count": 1,
+    "ability": {
+      "one_time_use": true,
+      "text_fa": "وقتی رقبایتان «جنگیدن با هیولا» را انتخاب کنند، غنایم خانهی قبل از نشانگر تهدید را دریافت میکنند",
+      "ability_code": "opponent_monster_reward_offset_once",
+      "trigger": "on_recruit",
+      "target": "opponent_generic",
+      "params": {
+        "space_offset": -1
+      },
+      "flag_review": false,
+      "resolution": "armed",
+      "fires_on": "opponent_fight_monster"
+    }
+  },
+  {
+    "id": "assassin",
+    "name_fa": "قاتل",
+    "guild": "military",
+    "race_fa": "خرچنگ",
+    "cost": {
+      "required_race_count": 1,
+      "mandatory_race": "crab",
+      "min_total_value": 10
+    },
+    "influence_points": 6,
+    "key_count": 0,
+    "ability": {
+      "one_time_use": true,
+      "text_fa": "هر کدام از رقبا باید، به انتخاب شما، یکی از لردهایشان را ۹۰ درجه بچرخانند. لردهای کشته‌شده دیگر هیچ قدرتی ندارند و فقط امتیازشان در انتهای بازی محاسبه می‌شود.",
+      "ability_code": "disable_one_lord_per_opponent",
+      "trigger": "on_recruit",
+      "target": "opponent_free_lord_each",
+      "params": {},
+      "flag_review": false,
+      "resolution": "immediate",
+      "fires_on": null
+    }
+  },
+  {
+    "id": "commander",
+    "name_fa": "فرمانده",
+    "guild": "military",
+    "race_fa": "خرچنگ",
+    "cost": {
+      "required_race_count": 1,
+      "mandatory_race": "crab",
+      "min_total_value": 8
+    },
+    "influence_points": 4,
+    "key_count": 1,
+    "ability": {
+      "one_time_use": false,
+      "text_fa": "از این پس، رقبا نمی‌توانند بیشتر از شش کارت هم‌پیمان در دستشان داشته باشند. اگر هرکدام از رقبا بیشتر از شش کارت دارند، باید بلافاصله کارت‌های اضافی را از بازی خارج کنند.",
+      "ability_code": "opponents_hand_limit",
+      "trigger": "passive",
+      "target": "none",
+      "params": {
+        "limit": 6
+      },
+      "flag_review": false,
+      "resolution": null,
+      "fires_on": null
+    }
+  },
+  {
+    "id": "hunter",
+    "name_fa": "شکارچی",
+    "guild": "military",
+    "race_fa": "خرچنگ",
+    "cost": {
+      "required_race_count": 2,
+      "mandatory_race": "crab",
+      "min_total_value": 8
+    },
+    "influence_points": 6,
+    "key_count": 0,
+    "ability": {
+      "one_time_use": true,
+      "text_fa": "یکی از رقیبان را انتخاب کنید و یکی از توکن‌های هیولای او را بدزدید.",
+      "ability_code": "steal_monster_token",
+      "trigger": "on_recruit",
+      "target": "opponent_player",
+      "params": {},
+      "flag_review": false,
+      "resolution": "immediate",
+      "fires_on": null
+    }
+  },
+  {
+    "id": "landowner",
+    "name_fa": "زمین‌دار",
+    "guild": "farmer",
+    "race_fa": "اسب آبی",
+    "cost": {
+      "required_race_count": 1,
+      "mandatory_race": "seahorse",
+      "min_total_value": 10
+    },
+    "influence_points": 12,
+    "key_count": 0,
+    "ability": {
+      "one_time_use": null,
+      "text_fa": null,
+      "ability_code": null,
+      "trigger": null,
+      "target": "none",
+      "params": {},
+      "flag_review": false,
+      "resolution": null,
+      "fires_on": null
+    }
+  },
+  {
+    "id": "fish_farmer",
+    "name_fa": "آبزی‌پرور",
+    "guild": "farmer",
+    "race_fa": "اسب آبی",
+    "cost": {
+      "required_race_count": 3,
+      "mandatory_race": "seahorse",
+      "min_total_value": 9
+    },
+    "influence_points": 11,
+    "key_count": 0,
+    "ability": {
+      "one_time_use": null,
+      "text_fa": null,
+      "ability_code": null,
+      "trigger": null,
+      "target": "none",
+      "params": {},
+      "flag_review": false,
+      "resolution": null,
+      "fires_on": null
+    }
+  },
+  {
+    "id": "miller",
+    "name_fa": "آسیابان",
+    "guild": "farmer",
+    "race_fa": "اسب آبی",
+    "cost": {
+      "required_race_count": 2,
+      "mandatory_race": "seahorse",
+      "min_total_value": 8
+    },
+    "influence_points": 10,
+    "key_count": 0,
+    "ability": {
+      "one_time_use": null,
+      "text_fa": null,
+      "ability_code": null,
+      "trigger": null,
+      "target": "none",
+      "params": {},
+      "flag_review": false,
+      "resolution": null,
+      "fires_on": null
+    }
+  },
+  {
+    "id": "reaper",
+    "name_fa": "دروگر",
+    "guild": "farmer",
+    "race_fa": "اسب آبی",
+    "cost": {
+      "required_race_count": 2,
+      "mandatory_race": "seahorse",
+      "min_total_value": 7
+    },
+    "influence_points": 6,
+    "key_count": 1,
+    "ability": {
+      "one_time_use": null,
+      "text_fa": null,
+      "ability_code": null,
+      "trigger": null,
+      "target": "none",
+      "params": {},
+      "flag_review": false,
+      "resolution": null,
+      "fires_on": null
+    }
+  },
+  {
+    "id": "guardian",
+    "name_fa": "محافظ",
+    "guild": "farmer",
+    "race_fa": "اسب آبی",
+    "cost": {
+      "required_race_count": 3,
+      "mandatory_race": "seahorse",
+      "min_total_value": 6
+    },
+    "influence_points": 6,
+    "key_count": 1,
+    "ability": {
+      "one_time_use": null,
+      "text_fa": null,
+      "ability_code": null,
+      "trigger": null,
+      "target": "none",
+      "params": {},
+      "flag_review": false,
+      "resolution": null,
+      "fires_on": null
+    }
+  },
+  {
+    "id": "shepherd",
+    "name_fa": "چوپان",
+    "guild": "farmer",
+    "race_fa": "اسب آبی",
+    "cost": {
+      "required_race_count": 1,
+      "mandatory_race": "seahorse",
+      "min_total_value": 8
+    },
+    "influence_points": 6,
+    "key_count": 1,
+    "ability": {
+      "one_time_use": null,
+      "text_fa": null,
+      "ability_code": null,
+      "trigger": null,
+      "target": "none",
+      "params": {},
+      "flag_review": false,
+      "resolution": null,
+      "fires_on": null
+    }
+  },
+  {
+    "id": "alchemist",
+    "name_fa": "کیمیاگر",
+    "guild": "mage",
+    "race_fa": "عروس دریایی",
+    "cost": {
+      "required_race_count": 1,
+      "mandatory_race": "jellyfish",
+      "min_total_value": 7
+    },
+    "influence_points": 5,
+    "key_count": 1,
+    "ability": {
+      "one_time_use": false,
+      "text_fa": "هنگام انجام حرکت «درخواست حمایت از سنا»، به جای برداشتن یک دسته از کارت، دو دسته از کارت‌های موجود را بردارید.",
+      "ability_code": "request_support_double_stack",
+      "trigger": "passive",
+      "target": "none",
+      "params": {},
+      "flag_review": false,
+      "resolution": null,
+      "fires_on": null
+    }
+  },
+  {
+    "id": "enchanter",
+    "name_fa": "اغواگر",
+    "guild": "mage",
+    "race_fa": "عروس دریایی",
+    "cost": {
+      "required_race_count": 1,
+      "mandatory_race": "jellyfish",
+      "min_total_value": 8
+    },
+    "influence_points": 8,
+    "key_count": 0,
+    "ability": {
+      "one_time_use": true,
+      "text_fa": "بعد از این نوبت، یک نوبت اضافی بازی کنید.",
+      "ability_code": "extra_turn",
+      "trigger": "on_recruit",
+      "target": "none",
+      "params": {},
+      "flag_review": false,
+      "resolution": "immediate",
+      "fires_on": null
+    }
+  },
+  {
+    "id": "priest",
+    "name_fa": "کاهن",
+    "guild": "mage",
+    "race_fa": "عروس دریایی",
+    "cost": {
+      "required_race_count": 1,
+      "mandatory_race": "jellyfish",
+      "min_total_value": 10
+    },
+    "influence_points": 9,
+    "key_count": 0,
+    "ability": {
+      "one_time_use": true,
+      "text_fa": "می‌توانید یکی از مناطق خود را با یکی از مناطقِ روشده که هنوز کسی کنترل آن را به دست نگرفته است، جابه‌جا کنید.",
+      "ability_code": "swap_own_location_with_available",
+      "trigger": "on_recruit",
+      "target": "own_location+available_location",
+      "params": {},
+      "flag_review": false,
+      "resolution": "immediate",
+      "fires_on": null
+    }
+  },
+  {
+    "id": "oracle",
+    "name_fa": "پیشگو",
+    "guild": "mage",
+    "race_fa": "عروس دریایی",
+    "cost": {
+      "required_race_count": 2,
+      "mandatory_race": "jellyfish",
+      "min_total_value": 8
+    },
+    "influence_points": 5,
+    "key_count": 1,
+    "ability": {
+      "one_time_use": false,
+      "text_fa": "یک دسته از کارت‌های موجود در سنا را از بازی خارج کنید.",
+      "ability_code": "discard_council_stack",
+      "trigger": "activated",
+      "target": "council_race_choice",
+      "params": {},
+      "flag_review": false,
+      "resolution": null,
+      "fires_on": null
+    }
+  },
+  {
+    "id": "apprentice",
+    "name_fa": "کارآموز",
+    "guild": "mage",
+    "race_fa": "عروس دریایی",
+    "cost": {
+      "required_race_count": 3,
+      "mandatory_race": "jellyfish",
+      "min_total_value": 6
+    },
+    "influence_points": 9,
+    "key_count": 0,
+    "ability": {
+      "one_time_use": true,
+      "text_fa": "یک دسته از کارت‌های موجود در سنا را برداشته و به دستتان اضافه کنید.",
+      "ability_code": "take_council_stack_to_hand",
+      "trigger": "on_recruit",
+      "target": "council_race_choice",
+      "params": {},
+      "flag_review": false,
+      "resolution": "immediate",
+      "fires_on": null
+    }
+  },
+  {
+    "id": "witch",
+    "name_fa": "ساحره",
+    "guild": "mage",
+    "race_fa": "عروس دریایی",
+    "cost": {
+      "required_race_count": 3,
+      "mandatory_race": "jellyfish",
+      "min_total_value": 6
+    },
+    "influence_points": 5,
+    "key_count": 1,
+    "ability": {
+      "one_time_use": false,
+      "text_fa": "شما از گزند قدرت تمامی لردهای رستهٔ نظامیان در امان هستید.",
+      "ability_code": "immune_to_military_powers",
+      "trigger": "passive",
+      "target": "none",
+      "params": {},
+      "flag_review": false,
+      "resolution": null,
+      "fires_on": null
+    }
+  },
+  {
+    "id": "master_of_magic",
+    "name_fa": "ارباب سحر و جادو",
+    "guild": "mage",
+    "race_fa": "عروس دریایی",
+    "cost": {
+      "required_race_count": 3,
+      "mandatory_race": "jellyfish",
+      "min_total_value": 10
+    },
+    "influence_points": 6,
+    "key_count": 1,
+    "ability": {
+      "one_time_use": false,
+      "text_fa": "هنگامی که لردی را استخدام می‌کنید، به جای اینکه کم‌ارزش‌ترین هم‌پیمان را به عنوان معتمد قرار دهید، به انتخاب خودتان هم‌پیمان معتمد را انتخاب کنید.",
+      "ability_code": "choose_affiliated_ally_on_recruit",
+      "trigger": "passive",
+      "target": "none",
+      "params": {},
+      "flag_review": false,
+      "resolution": null,
+      "fires_on": null
+    }
+  },
+  {
+    "id": "peddler",
+    "name_fa": "دستفروش",
+    "guild": "merchant",
+    "race_fa": "صدف پوشان",
+    "cost": {
+      "required_race_count": 1,
+      "mandatory_race": "nautilus",
+      "min_total_value": 8
+    },
+    "influence_points": 9,
+    "key_count": 0,
+    "ability": {
+      "one_time_use": true,
+      "text_fa": "دو مروارید از بانک بگیرید.",
+      "ability_code": "gain_pearls",
+      "trigger": "on_recruit",
+      "target": "none",
+      "params": {
+        "amount": 2
+      },
+      "flag_review": false,
+      "resolution": "immediate",
+      "fires_on": null
+    }
+  },
+  {
+    "id": "harbormaster",
+    "name_fa": "سکاندار اعظم",
+    "guild": "merchant",
+    "race_fa": "صدف پوشان",
+    "cost": {
+      "required_race_count": 3,
+      "mandatory_race": "nautilus",
+      "min_total_value": 6
+    },
+    "influence_points": 5,
+    "key_count": 1,
+    "ability": {
+      "one_time_use": false,
+      "text_fa": "به ازای هر نژادی که هنگام اکتشاف به سنا منتقل می‌کنید، یک مروارید از بانک بگیرید.",
+      "ability_code": "pearl_per_race_sent_to_council",
+      "trigger": "passive",
+      "target": "none",
+      "params": {
+        "amount": 1
+      },
+      "flag_review": false,
+      "resolution": null,
+      "fires_on": null
+    }
+  },
+  {
+    "id": "proprietor",
+    "name_fa": "ملّاک",
+    "guild": "merchant",
+    "race_fa": "صدف پوشان",
+    "cost": {
+      "required_race_count": 2,
+      "mandatory_race": "nautilus",
+      "min_total_value": 10
+    },
+    "influence_points": 5,
+    "key_count": 1,
+    "ability": {
+      "one_time_use": false,
+      "text_fa": "هر بار نوبتتان می‌شود، یک مروارید از بانک بگیرید.",
+      "ability_code": "pearl_at_turn_start",
+      "trigger": "passive",
+      "target": "none",
+      "params": {
+        "amount": 1
+      },
+      "flag_review": false,
+      "resolution": null,
+      "fires_on": null
+    }
+  },
+  {
+    "id": "slaver",
+    "name_fa": "برده‌دار",
+    "guild": "merchant",
+    "race_fa": "صدف پوشان",
+    "cost": {
+      "required_race_count": 1,
+      "mandatory_race": "nautilus",
+      "min_total_value": 8
+    },
+    "influence_points": 5,
+    "key_count": 1,
+    "ability": {
+      "one_time_use": false,
+      "text_fa": "در نوبتتان می‌توانید به ازای خارج کردن یکی از کارت‌های هم‌پیمانان موجود در دستتان، دو مروارید از بانک بگیرید.",
+      "ability_code": "discard_ally_for_pearls",
+      "trigger": "activated",
+      "target": "own_hand_ally",
+      "params": {
+        "amount": 2
+      },
+      "flag_review": false,
+      "resolution": null,
+      "fires_on": null
+    }
+  },
+  {
+    "id": "trader",
+    "name_fa": "تاجر",
+    "guild": "merchant",
+    "race_fa": "صدف پوشان",
+    "cost": {
+      "required_race_count": 3,
+      "mandatory_race": "nautilus",
+      "min_total_value": 10
+    },
+    "influence_points": 9,
+    "key_count": 0,
+    "ability": {
+      "one_time_use": true,
+      "text_fa": "سه مروارید از بانک بگیرید.",
+      "ability_code": "gain_pearls",
+      "trigger": "on_recruit",
+      "target": "none",
+      "params": {
+        "amount": 3
+      },
+      "flag_review": false,
+      "resolution": "immediate",
+      "fires_on": null
+    }
+  },
+  {
+    "id": "tradesman",
+    "name_fa": "کاسب",
+    "guild": "merchant",
+    "race_fa": "صدف پوشان",
+    "cost": {
+      "required_race_count": 3,
+      "mandatory_race": "nautilus",
+      "min_total_value": 6
+    },
+    "influence_points": 9,
+    "key_count": 0,
+    "ability": {
+      "one_time_use": true,
+      "text_fa": "یک مروارید از بانک بگیرید.",
+      "ability_code": "gain_pearls",
+      "trigger": "on_recruit",
+      "target": "none",
+      "params": {
+        "amount": 1
+      },
+      "flag_review": false,
+      "resolution": "immediate",
+      "fires_on": null
+    }
+  }
+]
