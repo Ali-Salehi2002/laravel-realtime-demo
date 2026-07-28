@@ -1,0 +1,65 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Actions\Game\PlotAtCourtAction;
+use App\Exceptions\GameActionException;
+use App\Models\Game;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+
+class GameActionController extends Controller
+{
+    private array $actions = [
+        'plot_at_court' => \App\Actions\Game\PlotAtCourtAction::class,
+        'explore' => \App\Actions\Game\StartExploreAction::class,
+        'explore_buy' => \App\Actions\Game\ExploreBuyAction::class,
+        'explore_pass' => \App\Actions\Game\ExplorePassAction::class,
+        'explore_take_free' => \App\Actions\Game\ExploreTakeFreeAction::class,
+        'explore_continue' => \App\Actions\Game\ExploreContinueAction::class,
+        'explore_fight' => \App\Actions\Game\ExploreFightMonsterAction::class,
+    ];
+
+    public function handle(Request $request, string $roomCode)
+    {
+        $data = $request->validate([
+            'seat_index' => ['required', 'integer'],
+            'rejoin_token' => ['required', 'string'],
+            'action' => ['required', 'string'],
+            'input' => ['array'],
+        ]);
+
+        if (! isset($this->actions[$data['action']])) {
+            abort(422, 'Unknown action.');
+        }
+
+        try {
+            return DB::transaction(function () use ($data, $roomCode) {
+                $game = Game::where('room_code', $roomCode)->lockForUpdate()->firstOrFail();
+
+                $seat = $game->seats()->where('seat_index', $data['seat_index'])->firstOrFail();
+                if (! $seat->rejoin_token_hash || ! Hash::check($data['rejoin_token'], $seat->rejoin_token_hash)) {
+                    abort(403, 'Invalid seat token.');
+                }
+
+                $action = app($this->actions[$data['action']]);
+                $action->authorize($game, $seat, $data['input'] ?? []);
+                $event = $action->apply($game, $seat, $data['input'] ?? []);
+
+                $game->event_seq += 1;
+                $game->save();
+
+                $game->events()->create([
+                    'seq' => $game->event_seq,
+                    'type' => $event['type'],
+                    'payload' => $event['payload'],
+                ]);
+
+                return response()->json(['state' => $game->state, 'event_seq' => $game->event_seq]);
+            });
+        } catch (GameActionException $e) {
+            abort(422, $e->getMessage());
+        }
+    }
+}

@@ -1,0 +1,35 @@
+<?php 
+
+namespace App\Actions\Game;
+
+use App\Actions\Game\Contracts\GameAction;
+use App\Exceptions\GameActionException;
+use App\Models\Game;
+use App\Models\GameSeat;
+
+class ExplorePassAction implements GameAction
+{
+    public function authorize(Game $game, GameSeat $seat, array $input): void
+    {
+        $pending = $game->state['pending'] ?? null;
+        if (! $pending || $pending['type'] !== 'ally_buy_offer') throw new GameActionException('No Ally is currently being offered.');
+        if ($pending['payload']['current_seat'] !== $seat->seat_index) throw new GameActionException('It is not your turn to respond.');
+    }
+
+    public function apply(Game $game, GameSeat $seat, array $input): array
+    {
+        $state = $game->state;
+        $queue = $state['pending']['payload']['queue'];
+        array_shift($queue);
+
+        if (empty($queue)) {
+            $state['pending'] = null; // active player now decides take_free vs continue
+        } else {
+            $state['pending']['payload']['queue'] = $queue;
+            $state['pending']['payload']['current_seat'] = $queue[0];
+        }
+
+        $game->state = $state;
+        return ['type' => 'ally_passed', 'payload' => ['seat_index' => $seat->seat_index]];
+    }
+}
