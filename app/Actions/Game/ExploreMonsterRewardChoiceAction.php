@@ -39,8 +39,8 @@ class ExploreMonsterRewardChoiceAction implements GameAction
         unset($sp);
 
         $state['pending'] = null;
-        ExplorationEngine::sweepAndAdvanceTurn($state, $seat->seat_index, $game->player_count);
         $game->state = $state;
+        ExplorationEngine::sweepAndAdvanceTurn($game, $seat->seat_index);
 
         return ['type' => 'monster_reward_chosen', 'payload' => ['seat_index' => $seat->seat_index, 'pearls' => $numPearls, 'tokens' => $numTokens]];
     }

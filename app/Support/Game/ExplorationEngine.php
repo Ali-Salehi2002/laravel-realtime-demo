@@ -39,15 +39,19 @@ class ExplorationEngine
         return ['card' => $card, 'track_full' => $trackFull];
     }
 
-    public static function sweepAndAdvanceTurn(array &$state, int $actingSeat, int $playerCount): void
+    public static function sweepAndAdvanceTurn(\App\Models\Game $game, int $actingSeat): void
     {
+        $state = $game->state;
+    
         foreach ($state['board']['exploration_track'] as $entry) {
             if ($entry['card']['type'] === 'ally' && $entry['status'] === 'revealed') {
                 $state['board']['council'][$entry['card']['race']][] = $entry['card'];
             }
         }
         $state['board']['exploration_track'] = [];
-        TurnEngine::endAction($state, $actingSeat, $playerCount); // was: manual advanceTurn logic inline
+        $game->state = $state; // commit the sweep before endAction reads $game->state
+    
+        TurnEngine::endAction($game, $actingSeat);
     }
 
     private static function buyerQueue(int $activeSeat, int $playerCount, array $alreadyPurchased): array

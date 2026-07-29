@@ -25,8 +25,8 @@ class ResolveAbilityTargetAction implements GameAction
         TargetedAbilityRegistry::resolve($payload['ability_code'])->resolve($state, $payload, $input);
 
         $state['pending'] = null;
-        TurnEngine::endAction($state, $seat->seat_index, $game->player_count);
         $game->state = $state;
+        TurnEngine::endAction($game, $seat->seat_index);
 
         return ['type' => 'ability_target_resolved', 'payload' => ['seat_index' => $seat->seat_index, 'ability_code' => $payload['ability_code']]];
     }

@@ -59,7 +59,8 @@ class ControlLocationAction implements GameAction
 
         TurnEngine::endAction($state, $seat->seat_index, $game->player_count); // re-checks in case ≥6 Keys
         $game->state = $state;
-
+        TurnEngine::endAction($game, $seat->seat_index);
+        
         return ['type' => 'location_controlled', 'payload' => [
             'seat_index' => $seat->seat_index,
             'location_slug' => $locationSlug,

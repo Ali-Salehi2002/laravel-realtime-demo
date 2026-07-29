@@ -64,6 +64,9 @@ class ExploreFightMonsterAction implements GameAction
         }
 
         $game->state = $state;
+        
+        ExplorationEngine::sweepAndAdvanceTurn($game, $seat->seat_index);
+
         return ['type' => 'monster_fought', 'payload' => ['seat_index' => $seat->seat_index, 'reward_position' => $position]];
     }
 }

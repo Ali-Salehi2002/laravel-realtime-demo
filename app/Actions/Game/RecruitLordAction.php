@@ -8,6 +8,7 @@ use App\Models\Game;
 use App\Models\GameSeat;
 use App\Models\Lord;
 use App\Support\Game\Abilities\TargetedAbilityRegistry;
+use App\Support\Game\EndGameEngine;
 use App\Support\Game\TurnEngine;
 use Illuminate\Support\Str;
 
@@ -119,8 +120,11 @@ class RecruitLordAction implements GameAction
         }
 
         TurnEngine::endAction($state, $seat->seat_index, $game->player_count);
+        
+        EndGameEngine::checkAndMaybeStart($state, $seat->seat_index, $game->player_count);
         $game->state = $state;
-
+        TurnEngine::endAction($game, $seat->seat_index);
+        
         return ['type' => 'lord_recruited', 'payload' => ['seat_index' => $seat->seat_index, 'lord_slug' => $lordSlug]];
     }
 
