@@ -1,0 +1,41 @@
+<?php
+
+namespace App\Support\Game\Abilities;
+use App\Exceptions\GameActionException;
+
+class AssassinDisableResolver implements TargetedAbilityResolver
+{
+    public function computePending(array $state, string $sourceLordInstanceId, int $actorSeat): ?array
+    {
+        $needed = [];
+        foreach ($state['seats_public'] as $sp) {
+            if ($sp['seat_index'] === $actorSeat) continue;
+            $free = collect($sp['recruited_lords'])->where('status', 'free');
+            if ($free->isNotEmpty()) {
+                $needed[] = ['opponent_seat' => $sp['seat_index'], 'eligible_lord_instance_ids' => $free->pluck('instance_id')->all()];
+            }
+        }
+        return empty($needed) ? null : ['ability_code' => 'disable_one_lord_per_opponent', 'actor_seat' => $actorSeat, 'needed' => $needed];
+    }
+
+    public function resolve(array &$state, array $pendingPayload, array $input): void
+    {
+        $selections = collect($input['selections'] ?? []);
+        foreach ($pendingPayload['needed'] as $need) {
+            $choice = $selections->firstWhere('opponent_seat', $need['opponent_seat']);
+            if (! $choice || ! in_array($choice['lord_instance_id'], $need['eligible_lord_instance_ids'], true)) {
+                throw new GameActionException('Missing or invalid target for one of your opponents.');
+            }
+            foreach ($state['seats_public'] as &$sp) {
+                if ($sp['seat_index'] === $need['opponent_seat']) {
+                    foreach ($sp['recruited_lords'] as &$rl) {
+                        if ($rl['instance_id'] === $choice['lord_instance_id']) $rl['status'] = 'disabled';
+                    }
+                    unset($rl);
+                }
+            }
+            unset($sp);
+            AbilityRegistry::voidArmedAbilities($state, $choice['lord_instance_id']);
+        }
+    }
+}

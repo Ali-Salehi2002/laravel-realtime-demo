@@ -7,7 +7,7 @@ use App\Exceptions\GameActionException;
 use App\Models\Game;
 use App\Models\GameSeat;
 use App\Models\Lord;
-use App\Support\Game\Abilities\AbilityRegistry;
+use App\Support\Game\Abilities\TargetedAbilityRegistry;
 use App\Support\Game\TurnEngine;
 use Illuminate\Support\Str;
 
@@ -99,11 +99,23 @@ class RecruitLordAction implements GameAction
                     'fires_on' => $ability['fires_on'],
                     'params' => $ability['params'],
                 ];
-            } elseif ($ability['resolution'] === 'immediate' && $ability['target'] === 'none') {
-                AbilityRegistry::resolve($ability['ability_code'])->apply($state, $seat->seat_index, $ability['params']);
+            } elseif ($ability['resolution'] === 'immediate') {
+                if (($ability['target'] ?? 'none') === 'none') {
+                    \App\Support\Game\Abilities\AbilityRegistry::resolve($ability['ability_code'])
+                        ->apply($state, $seat->seat_index, $ability['params']);
+                } else {
+                    $resolver = TargetedAbilityRegistry::resolve($ability['ability_code']);
+                    $pendingPayload = $resolver->computePending($state, $instanceId, $seat->seat_index);
+                    if ($pendingPayload !== null) {
+                        $state['pending'] = ['type' => 'ability_target_choice', 'payload' => $pendingPayload];
+                    }
+                    // null => no valid targets exist (e.g. Schemer with no other free Lord) — silently skip
+                }
             }
-            // Targeted on_recruit powers (Assassin/Traitor/Schemer/...) need their own
-            // PendingInteraction — not wired yet, they'll silently no-op via NoopHandler for now.
+        }
+
+        if ($state['pending'] === null) {
+            TurnEngine::endAction($state, $seat->seat_index, $game->player_count);
         }
 
         TurnEngine::endAction($state, $seat->seat_index, $game->player_count);

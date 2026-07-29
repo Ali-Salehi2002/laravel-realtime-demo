@@ -13,4 +13,12 @@ class AbilityRegistry
     {
         return app(self::MAP[$code] ?? NoopHandler::class);
     }
+
+    public static function voidArmedAbilities(array &$state, string $lordInstanceId): void
+    {
+        $state['armed_abilities'] = array_values(array_filter(
+            $state['armed_abilities'],
+            fn ($a) => $a['source_lord_instance_id'] !== $lordInstanceId
+        ));
+    }
 }
