@@ -10,14 +10,14 @@ use App\Support\Game\ExplorationEngine;
 
 class ExploreFightMonsterAction implements GameAction
 {
-    // PLACEHOLDER — real per-space rewards from your rulebook needed here, see note below.
+    
     private const THREAT_REWARDS = [
-        1 => ['pearls' => 1],
-        2 => ['monster_token' => true],
-        3 => ['keys' => 1],
-        4 => ['pearls' => 1, 'monster_token' => true],
-        5 => ['keys' => 1, 'monster_token' => true],
-        6 => ['keys' => 2, 'monster_token' => true],
+        1 => ['keys' => 0, 'icons' => 1],
+        2 => ['keys' => 0, 'icons' => 2],
+        3 => ['keys' => 1, 'icons' => 0],
+        4 => ['keys' => 1, 'icons' => 1],
+        5 => ['keys' => 1, 'icons' => 2],
+        6 => ['keys' => 2, 'icons' => 0],
     ];
 
     public function authorize(Game $game, GameSeat $seat, array $input): void
@@ -34,25 +34,36 @@ class ExploreFightMonsterAction implements GameAction
         $state = $game->state;
         $lastIndex = count($state['board']['exploration_track']) - 1;
         $state['board']['exploration_track'][$lastIndex]['status'] = 'fought';
-        $reward = self::THREAT_REWARDS[$state['board']['threat_track_position']];
+
+        // Trainer's armed effect: first opponent to fight gets the reward one space worse
+        $position = $state['board']['threat_track_position'];
+        foreach ($state['armed_abilities'] as $i => $armed) {
+            if ($armed['fires_on'] === 'opponent_fight_monster' && $armed['owner_seat'] !== $seat->seat_index) {
+                $position = max(1, $position + $armed['params']['space_offset']);
+                array_splice($state['armed_abilities'], $i, 1);
+                break;
+            }
+        }
+        $reward = self::THREAT_REWARDS[$position];
 
         foreach ($state['seats_public'] as &$sp) {
-            if ($sp['seat_index'] === $seat->seat_index) {
-                $sp['pearls'] += $reward['pearls'] ?? 0;
-                $sp['keys_held'] += $reward['keys'] ?? 0; // NOTE: 3+ Keys should force Control Location — not wired yet.
-                if ($reward['monster_token'] ?? false) {
-                    $token = array_shift($state['board']['monster_token_bag']);
-                    $state['board']['monster_tokens_drawn'][$seat->seat_index][] = $token; // sealed
-                    $sp['monster_tokens_held'] += 1;
-                }
-            }
+            if ($sp['seat_index'] === $seat->seat_index) $sp['keys_held'] += $reward['keys'];
+            // NOTE: 3+ Keys should force Control Location — still not wired up.
         }
         unset($sp);
 
         $state['board']['threat_track_position'] = 1;
-        ExplorationEngine::sweepAndAdvanceTurn($state, $game->player_count);
-        $game->state = $state;
 
-        return ['type' => 'monster_fought', 'payload' => ['seat_index' => $seat->seat_index]];
+        if ($reward['icons'] > 0) {
+            $state['pending'] = [
+                'type' => 'monster_reward_choice',
+                'payload' => ['icons' => $reward['icons'], 'actor_seat' => $seat->seat_index],
+            ];
+        } else {
+            \App\Support\Game\ExplorationEngine::sweepAndAdvanceTurn($state, $seat->seat_index ,$game->player_count);
+        }
+
+        $game->state = $state;
+        return ['type' => 'monster_fought', 'payload' => ['seat_index' => $seat->seat_index, 'reward_position' => $position]];
     }
 }

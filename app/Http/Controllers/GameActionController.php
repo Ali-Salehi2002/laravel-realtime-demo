@@ -19,6 +19,9 @@ class GameActionController extends Controller
         'explore_take_free' => \App\Actions\Game\ExploreTakeFreeAction::class,
         'explore_continue' => \App\Actions\Game\ExploreContinueAction::class,
         'explore_fight' => \App\Actions\Game\ExploreFightMonsterAction::class,
+        'explore_monster_reward_choice' => \App\Actions\Game\ExploreMonsterRewardChoiceAction::class,
+        'recruit_lord' => \App\Actions\Game\RecruitLordAction::class,
+        'control_location' => \App\Actions\Game\ControlLocationAction::class,
     ];
 
     public function handle(Request $request, string $roomCode)

@@ -39,7 +39,7 @@ class ExploreTakeFreeAction implements GameAction
             unset($sp);
         }
 
-        ExplorationEngine::sweepAndAdvanceTurn($state, $game->player_count);
+        ExplorationEngine::sweepAndAdvanceTurn($state, $seat->seat_index, $game->player_count);
         $game->state = $state;
 
         return ['type' => 'ally_taken', 'payload' => ['seat_index' => $seat->seat_index, 'card' => $card, 'bonus_pearl' => $bonusPearl]];

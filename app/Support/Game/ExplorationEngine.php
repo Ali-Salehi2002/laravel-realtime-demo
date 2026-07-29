@@ -39,7 +39,7 @@ class ExplorationEngine
         return ['card' => $card, 'track_full' => $trackFull];
     }
 
-    public static function sweepAndAdvanceTurn(array &$state, int $playerCount): void
+    public static function sweepAndAdvanceTurn(array &$state, int $actingSeat, int $playerCount): void
     {
         foreach ($state['board']['exploration_track'] as $entry) {
             if ($entry['card']['type'] === 'ally' && $entry['status'] === 'revealed') {
@@ -47,15 +47,7 @@ class ExplorationEngine
             }
         }
         $state['board']['exploration_track'] = [];
-        $state['turn'] = [
-            'active_seat' => ($state['turn']['active_seat'] + 1) % $playerCount,
-            'phase' => 'plot_at_court',
-            'purchases_this_turn' => [],
-            'current_price' => 1,
-        ];
-        // TODO, next handlers: 12-Ally hand limit, end-game trigger (7th Lord /
-        // Court can't refill), and the "3 Keys → must Control a Location" interrupt
-        // are intentionally not enforced yet.
+        TurnEngine::endAction($state, $actingSeat, $playerCount); // was: manual advanceTurn logic inline
     }
 
     private static function buyerQueue(int $activeSeat, int $playerCount, array $alreadyPurchased): array
