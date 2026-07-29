@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\Game;
 use App\Services\Game\GameSetupService;
+use App\Support\Game\PublicStateSerializer;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
 use Inertia\Inertia;
 
 class GameRoomController extends Controller
@@ -38,18 +40,54 @@ class GameRoomController extends Controller
             'seat_index' => ['required', 'integer', 'min:0'],
             'display_name' => ['required', 'string', 'max:40'],
         ]);
-
+    
         $game = Game::where('room_code', $roomCode)->firstOrFail();
         $token = $this->setup->claimSeat($game, $data['seat_index'], $data['display_name']);
-
-        return back()->with('rejoin_token', $token); // frontend must save this to localStorage on receipt
+    
+        event(new \App\Events\SeatClaimed($roomCode, $data['seat_index'], $data['display_name'])); // NEW
+    
+        return back()->with('rejoin_token', $token);
     }
-
+    
     public function start(string $roomCode)
     {
         $game = Game::where('room_code', $roomCode)->firstOrFail();
         $this->setup->startGame($game);
-
+    
+        event(new \App\Events\GameStateUpdated($roomCode, $game->fresh()->state, 0, ['type' => 'game_started'])); // NEW, reuses the existing event
+    
         return back();
+    }
+    
+    public function play(string $roomCode)
+    {
+        Game::where('room_code', $roomCode)->firstOrFail(); // 404 early if the room doesn't exist
+        return Inertia::render('Board', ['roomCode' => $roomCode]);
+    }
+
+    public function state(string $roomCode)
+    {
+        $game = Game::where('room_code', $roomCode)->firstOrFail();
+        return response()->json([
+            'status' => $game->status,
+            'state' => PublicStateSerializer::forBroadcast($game->state),
+        ]);
+    }
+
+    public function hand(Request $request, string $roomCode)
+    {
+        $data = $request->validate([
+            'seat_index' => ['required', 'integer'],
+            'rejoin_token' => ['required', 'string'],
+        ]);
+
+        $game = Game::where('room_code', $roomCode)->firstOrFail();
+        $seat = $game->seats()->where('seat_index', $data['seat_index'])->firstOrFail();
+
+        if (! $seat->rejoin_token_hash || ! Hash::check($data['rejoin_token'], $seat->rejoin_token_hash)) {
+            abort(403, 'Invalid seat token.');
+        }
+
+        return response()->json(['hand' => $seat->private_state['hand'] ?? []]);
     }
 }

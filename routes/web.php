@@ -13,3 +13,7 @@ Route::get('/rooms/{roomCode}', [GameRoomController::class, 'lobby'])->name('roo
 Route::post('/rooms/{roomCode}/join', [GameRoomController::class, 'join'])->name('rooms.join');
 Route::post('/rooms/{roomCode}/start', [GameRoomController::class, 'start'])->name('rooms.start');
 Route::post('/rooms/{roomCode}/actions', [GameActionController::class, 'handle'])->name('rooms.actions');
+Route::get('/rooms/{roomCode}/play', [GameRoomController::class, 'play'])->name('rooms.play');
+Route::get('/rooms/{roomCode}/state', [GameRoomController::class, 'state'])->name('rooms.state');
+Route::post('/rooms/{roomCode}/hand', [GameRoomController::class, 'hand'])->name('rooms.hand');
+Route::get('/lords', fn () => response()->json(\App\Models\Lord::all()->keyBy('slug')))->name('lords.index');

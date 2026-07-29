@@ -1,4 +1,6 @@
 @import 'tailwindcss';
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&family=Vazirmatn:wght@400;500;700&display=swap');
+@import "tailwindcss";
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
 @source '../../storage/framework/views/*.php';
@@ -10,3 +12,28 @@
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
         'Segoe UI Symbol', 'Noto Color Emoji';
 }
+
+:root {
+    --color-abyss: #050a0f;
+    --color-trench: #0b1622;
+    --color-current: #1e3a52;
+    --color-teal: #35d8c4;
+    --color-amber: #ff9b4a;
+    --color-pearl: #edeff2;
+    --color-pearl-dim: #93a1ac;
+    --race-crab: #c1453a;       /* military — coral-red */
+    --race-octopus: #3e5c99;    /* politician — ink blue */
+    --race-seahorse: #b79a4b;   /* farmer — kelp gold, kept distinct from --color-amber */
+    --race-jellyfish: #9b6bd9;  /* mage — bioluminescent violet */
+    --race-nautilus: #4fa889;   /* merchant — sea green */
+  
+    --font-display: "Space Grotesk", sans-serif;
+    --font-fa: "Vazirmatn", sans-serif;
+    --font-mono: "JetBrains Mono", monospace;
+  }
+  
+  body {
+    background: var(--color-abyss);
+    color: var(--color-pearl);
+    font-family: var(--font-fa);
+  }
