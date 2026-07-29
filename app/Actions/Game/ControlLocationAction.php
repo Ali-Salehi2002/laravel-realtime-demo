@@ -53,14 +53,28 @@ class ControlLocationAction implements GameAction
             AbilityRegistry::voidArmedAbilities($state, $coverLordId); // covered = power stops, same as disabled
         }
 
+        // app/Actions/Game/ControlLocationAction.php — replace the tail of apply(), after the cover-lord block
         if (count($state['board']['location_deck']) > 0) {
             $state['board']['available_locations'][] = array_shift($state['board']['location_deck']);
         }
 
-        TurnEngine::endAction($state, $seat->seat_index, $game->player_count); // re-checks in case ≥6 Keys
+        if ($locationSlug === 'black_chimney') {
+            $state['pending'] = [
+                'type' => 'location_swap_choice',
+                'payload' => ['actor_seat' => $seat->seat_index],
+            ];
+            $game->state = $state;
+            return ['type' => 'location_controlled', 'payload' => [
+                'seat_index' => $seat->seat_index,
+                'location_slug' => $locationSlug,
+                'covered_lord_instance_id' => $coverLordId,
+            ]];
+            // turn intentionally stays put — ResolveLocationSwapAction finishes it
+        }
+
         $game->state = $state;
         TurnEngine::endAction($game, $seat->seat_index);
-        
+
         return ['type' => 'location_controlled', 'payload' => [
             'seat_index' => $seat->seat_index,
             'location_slug' => $locationSlug,

@@ -23,6 +23,8 @@ class GameActionController extends Controller
         'recruit_lord' => \App\Actions\Game\RecruitLordAction::class,
         'control_location' => \App\Actions\Game\ControlLocationAction::class,
         'resolve_ability_target' => \App\Actions\Game\ResolveAbilityTargetAction::class,
+        'request_support' => \App\Actions\Game\RequestSupportAction::class,
+        'resolve_location_swap' => \App\Actions\Game\ResolveLocationSwapAction::class,
     ];
 
     public function handle(Request $request, string $roomCode)
