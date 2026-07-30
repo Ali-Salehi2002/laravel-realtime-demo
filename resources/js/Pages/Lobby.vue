@@ -2,6 +2,7 @@
 import { router, usePage } from '@inertiajs/vue3';
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { makeEcho } from '../echo';
+import { findMySeat } from '../seatIdentity';
 
 const props = defineProps({ roomCode: String, status: String, playerCount: Number, seats: Array });
 const page = usePage();
@@ -10,6 +11,8 @@ const liveSeats = ref(props.seats.map((s) => ({ ...s })));
 const liveStatus = ref(props.status);
 const displayName = ref('');
 const joiningSeat = ref(null);
+const mySeat = ref(findMySeat(props.roomCode));
+const joinError = ref('');
 let echo;
 
 const allClaimed = computed(() => liveSeats.value.every((s) => s.claimed));
@@ -24,23 +27,29 @@ onMounted(() => {
   });
 
   channel.listen('.state.updated', (e) => {
-    if (e.last_event?.type === 'game_started') {
-      router.visit(`/rooms/${props.roomCode}/play`);
-    }
+    if (e.last_event?.type === 'game_started') router.visit(`/rooms/${props.roomCode}/play`);
   });
 });
 onUnmounted(() => echo?.disconnect());
 
-function openJoin(seatIndex) { joiningSeat.value = seatIndex; }
+function openJoin(seatIndex) {
+  if (mySeat.value) return; // already have a seat in this room, nothing to do
+  joiningSeat.value = seatIndex;
+}
 
 function confirmJoin(seatIndex) {
   if (!displayName.value.trim()) return;
+  joinError.value = '';
   router.post(`/rooms/${props.roomCode}/join`, { seat_index: seatIndex, display_name: displayName.value }, {
     onSuccess: () => {
       const token = page.props.flash?.rejoin_token;
-      if (token) localStorage.setItem(`abyss:${props.roomCode}:seat:${seatIndex}`, token);
+      if (token) {
+        localStorage.setItem(`abyss:${props.roomCode}:seat:${seatIndex}`, token);
+        mySeat.value = { seatIndex, token };
+      }
       joiningSeat.value = null;
     },
+    onError: (errors) => { joinError.value = errors.message || 'خطا در پیوستن.'; },
   });
 }
 
@@ -51,7 +60,6 @@ function start() { router.post(`/rooms/${props.roomCode}/start`); }
   <div class="stage">
     <div class="panel">
       <p class="eyebrow">اتاق بازی</p>
-
       <div class="room-code">{{ roomCode }}</div>
 
       <div class="porthole-row">
@@ -59,8 +67,12 @@ function start() { router.post(`/rooms/${props.roomCode}/start`); }
           v-for="seat in liveSeats"
           :key="seat.seat_index"
           class="porthole"
-          :class="{ filled: seat.claimed, joinable: !seat.claimed && joiningSeat !== seat.seat_index }"
-          @click="!seat.claimed && openJoin(seat.seat_index)"
+          :class="{
+            filled: seat.claimed,
+            mine: mySeat && seat.seat_index === mySeat.seatIndex,
+            joinable: !seat.claimed && !mySeat,
+          }"
+          @click="openJoin(seat.seat_index)"
         >
           <span v-if="seat.claimed" class="porthole-label">{{ seat.display_name }}</span>
           <span v-else class="porthole-label dim">+</span>
@@ -68,18 +80,14 @@ function start() { router.post(`/rooms/${props.roomCode}/start`); }
       </div>
 
       <div v-if="joiningSeat !== null" class="join-form">
-        <input
-          v-model="displayName"
-          placeholder="نام شما"
-          @keyup.enter="confirmJoin(joiningSeat)"
-        />
+        <input v-model="displayName" placeholder="نام شما" @keyup.enter="confirmJoin(joiningSeat)" />
         <button class="btn-amber" @click="confirmJoin(joiningSeat)">پیوستن</button>
       </div>
+      <p v-if="joinError" class="join-error">{{ joinError }}</p>
+      <p v-else-if="mySeat" class="seated-note">شما صندلی {{ mySeat.seatIndex + 1 }} را گرفته‌اید</p>
 
       <p v-if="liveStatus === 'active'" class="status-live">بازی شروع شد</p>
-      <button v-else class="btn-amber start-btn" :disabled="!allClaimed" @click="start">
-        شروع بازی
-      </button>
+      <button v-else class="btn-amber start-btn" :disabled="!allClaimed" @click="start">شروع بازی</button>
     </div>
   </div>
 </template>
@@ -213,5 +221,19 @@ function start() { router.post(`/rooms/${props.roomCode}/start`); }
   font-family: var(--font-fa);
   color: var(--color-teal);
   font-weight: 600;
+}
+.porthole.mine {
+  border-color: var(--color-pearl);
+  box-shadow: 0 0 12px rgba(237, 239, 242, 0.4);
+}
+.join-error {
+  font-family: var(--font-fa);
+  color: var(--color-amber);
+  font-size: 0.8rem;
+}
+.seated-note {
+  font-family: var(--font-fa);
+  color: var(--color-pearl-dim);
+  font-size: 0.8rem;
 }
 </style>

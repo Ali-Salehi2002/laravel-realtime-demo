@@ -6,7 +6,8 @@ class AbilityRegistry
 {
     private const MAP = [
         'gain_pearls' => GainPearlsHandler::class,
-        // remaining ability_codes fall through to NoopHandler until they get real handlers
+        'opponents_pay_pearls' => OpponentsPayPearlsHandler::class,
+        'extra_turn' => ExtraTurnHandler::class,
     ];
 
     public static function resolve(string $code): LordAbilityHandler
@@ -21,4 +22,10 @@ class AbilityRegistry
             fn ($a) => $a['source_lord_instance_id'] !== $lordInstanceId
         ));
     }
+
+    public static function isImmuneToMilitary(array $state, int $seatIndex): bool
+    {
+        return PassiveModifiers::hasFreeLord($state, $seatIndex, 'witch');
+    }
+
 }

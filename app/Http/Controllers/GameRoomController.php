@@ -40,12 +40,19 @@ class GameRoomController extends Controller
             'seat_index' => ['required', 'integer', 'min:0'],
             'display_name' => ['required', 'string', 'max:40'],
         ]);
-    
+
+        $sessionKey = "claimed_seat:{$roomCode}";
+        if ($request->session()->has($sessionKey)) {
+            abort(422, 'شما قبلاً یکی از صندلی‌های این اتاق را گرفته‌اید.');
+        }
+
         $game = Game::where('room_code', $roomCode)->firstOrFail();
         $token = $this->setup->claimSeat($game, $data['seat_index'], $data['display_name']);
-    
-        event(new \App\Events\SeatClaimed($roomCode, $data['seat_index'], $data['display_name'])); // NEW
-    
+
+        $request->session()->put($sessionKey, $data['seat_index']);
+
+        event(new \App\Events\SeatClaimed($roomCode, $data['seat_index'], $data['display_name']));
+
         return back()->with('rejoin_token', $token);
     }
     
@@ -61,8 +68,12 @@ class GameRoomController extends Controller
     
     public function play(string $roomCode)
     {
-        Game::where('room_code', $roomCode)->firstOrFail(); // 404 early if the room doesn't exist
-        return Inertia::render('Board', ['roomCode' => $roomCode]);
+        $game = Game::where('room_code', $roomCode)->firstOrFail();
+    
+        return Inertia::render('Board', [
+            'roomCode' => $roomCode,
+            'seatNames' => $game->seats()->orderBy('seat_index')->pluck('display_name', 'seat_index'),
+        ]);
     }
 
     public function state(string $roomCode)

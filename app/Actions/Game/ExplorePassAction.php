@@ -19,11 +19,13 @@ class ExplorePassAction implements GameAction
     public function apply(Game $game, GameSeat $seat, array $input): array
     {
         $state = $game->state;
+        $cardIndex = $state['pending']['payload']['card_index'];
         $queue = $state['pending']['payload']['queue'];
         array_shift($queue);
 
         if (empty($queue)) {
-            $state['pending'] = null; // active player now decides take_free vs continue
+            $state['board']['exploration_track'][$cardIndex]['status'] = 'unsold'; // was missing — this is the actual bug
+            $state['pending'] = null;
         } else {
             $state['pending']['payload']['queue'] = $queue;
             $state['pending']['payload']['current_seat'] = $queue[0];

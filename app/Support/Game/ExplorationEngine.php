@@ -18,6 +18,7 @@ class ExplorationEngine
             $queue = self::buyerQueue($activeSeat, $playerCount, $state['turn']['purchases_this_turn']);
 
             if ($trackFull || empty($queue)) {
+                $state['board']['exploration_track'][count($state['board']['exploration_track']) - 1]['status'] = 'unsold'; 
                 $state['pending'] = null;
                 $state['turn']['forced_take'] = $trackFull;
             } else {
@@ -42,15 +43,24 @@ class ExplorationEngine
     public static function sweepAndAdvanceTurn(\App\Models\Game $game, int $actingSeat): void
     {
         $state = $game->state;
-    
+        $sweptCount = 0;
+
         foreach ($state['board']['exploration_track'] as $entry) {
-            if ($entry['card']['type'] === 'ally' && $entry['status'] === 'revealed') {
+            if ($entry['card']['type'] === 'ally' && in_array($entry['status'], ['revealed', 'unsold'], true)) {
                 $state['board']['council'][$entry['card']['race']][] = $entry['card'];
+                $sweptCount++;
             }
         }
         $state['board']['exploration_track'] = [];
-        $game->state = $state; // commit the sweep before endAction reads $game->state
-    
+
+        if ($sweptCount > 0 && \App\Support\Game\Abilities\PassiveModifiers::hasFreeLord($state, $actingSeat, 'harbormaster')) {
+            foreach ($state['seats_public'] as &$sp) {
+                if ($sp['seat_index'] === $actingSeat) $sp['pearls'] += $sweptCount;
+            }
+            unset($sp);
+        }
+
+        $game->state = $state;
         TurnEngine::endAction($game, $actingSeat);
     }
 

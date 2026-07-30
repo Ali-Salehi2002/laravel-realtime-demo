@@ -12,6 +12,6 @@ class TargetedAbilityRegistry
 
     public static function resolve(string $code): TargetedAbilityResolver
     {
-        return app(self::MAP[$code]);
+        return app(self::MAP[$code] ?? NoopTargetedResolver::class);
     }
 }

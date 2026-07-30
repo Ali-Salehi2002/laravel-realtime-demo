@@ -7,6 +7,8 @@ use App\Exceptions\GameActionException;
 use App\Models\Game;
 use App\Models\GameSeat;
 use App\Models\Lord;
+use App\Support\Game\Abilities\AbilityRegistry;
+use App\Support\Game\Abilities\PassiveModifiers;
 use App\Support\Game\Abilities\TargetedAbilityRegistry;
 use App\Support\Game\EndGameEngine;
 use App\Support\Game\TurnEngine;
@@ -31,14 +33,18 @@ class RecruitLordAction implements GameAction
         if ($selected->count() !== count($cardIds)) throw new GameActionException('One or more selected cards are not in your hand.');
 
         $distinctRaces = $selected->pluck('race')->unique();
-        if ($distinctRaces->count() < $lord->required_race_count) throw new GameActionException('Not enough different races represented.');
-        if ($lord->mandatory_race !== null && ! $distinctRaces->contains($lord->mandatory_race)) {
+        $hasWildcard = PassiveModifiers::hasRaceWildcard($game->state, $seat->seat_index);
+        $effectiveRaceCount = $distinctRaces->count() + ($hasWildcard ? 1 : 0);
+
+        if ($effectiveRaceCount < $lord->required_race_count) throw new GameActionException('Not enough different races represented.');
+        if ($lord->mandatory_race !== null && ! $distinctRaces->contains($lord->mandatory_race) && ! $hasWildcard) {
             throw new GameActionException('Missing the required race for this Lord.');
         }
 
         $totalValue = $selected->sum('value');
         $discount = $this->armedSelfDiscount($game, $seat->seat_index);
-        $pearlsNeeded = max(0, ($lord->min_total_value - $discount) - $totalValue);
+        $surcharge = PassiveModifiers::recruitCostAdjustment($game->state, $seat->seat_index);
+        $pearlsNeeded = max(0, ($lord->min_total_value - $discount + $surcharge) - $totalValue);
 
         $seatPublic = collect($game->state['seats_public'])->firstWhere('seat_index', $seat->seat_index);
         if ($seatPublic['pearls'] < $pearlsNeeded) throw new GameActionException('Not enough Pearls to cover the shortfall.');
@@ -57,9 +63,14 @@ class RecruitLordAction implements GameAction
         $totalValue = $selected->sum('value');
         $discountIndex = null;
         $discount = $this->armedSelfDiscount($game, $seat->seat_index, $discountIndex);
-        $pearlsNeeded = max(0, ($lord->min_total_value - $discount) - $totalValue);
+        $surcharge = PassiveModifiers::recruitCostAdjustment($state, $seat->seat_index);
+        $pearlsNeeded = max(0, ($lord->min_total_value - $discount + $surcharge) - $totalValue);
 
-        $lowest = $selected->sortBy('value')->first(); // ties: first encountered — tie-break choice not implemented yet
+        $hasMoM = PassiveModifiers::hasFreeLord($state, $seat->seat_index, 'master_of_magic');
+        $lowest = ($hasMoM && ! empty($input['affiliate_card_id']))
+            ? ($selected->firstWhere('id', $input['affiliate_card_id']) ?? $selected->sortBy('value')->first())
+            : $selected->sortBy('value')->first(); // ties, no MoM: first encountered — tie-break choice not implemented yet
+
         $affiliated = collect($lowest)->except('id')->all();
         $instanceId = (string) Str::uuid();
 
@@ -102,7 +113,7 @@ class RecruitLordAction implements GameAction
                 ];
             } elseif ($ability['resolution'] === 'immediate') {
                 if (($ability['target'] ?? 'none') === 'none') {
-                    \App\Support\Game\Abilities\AbilityRegistry::resolve($ability['ability_code'])
+                    AbilityRegistry::resolve($ability['ability_code'])
                         ->apply($state, $seat->seat_index, $ability['params']);
                 } else {
                     $resolver = TargetedAbilityRegistry::resolve($ability['ability_code']);
@@ -115,16 +126,18 @@ class RecruitLordAction implements GameAction
             }
         }
 
-        if ($state['pending'] === null) {
-            TurnEngine::endAction($state, $seat->seat_index, $game->player_count);
-        }
-
-        TurnEngine::endAction($state, $seat->seat_index, $game->player_count);
-        
+        // 7th-Lord / Court-starved trigger check always runs — it only records who's still owed
+        // a final turn, it doesn't end this turn itself, so it's safe to run even if an ability
+        // above just opened a pending choice.
         EndGameEngine::checkAndMaybeStart($state, $seat->seat_index, $game->player_count);
         $game->state = $state;
-        TurnEngine::endAction($game, $seat->seat_index);
-        
+
+        // Only actually end the turn if nothing is waiting on a player decision —
+        // if $state['pending'] got set above, ResolveAbilityTargetAction ends the turn later.
+        if ($state['pending'] === null) {
+            TurnEngine::endAction($game, $seat->seat_index);
+        }
+
         return ['type' => 'lord_recruited', 'payload' => ['seat_index' => $seat->seat_index, 'lord_slug' => $lordSlug]];
     }
 

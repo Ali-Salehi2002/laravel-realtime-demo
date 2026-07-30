@@ -292,7 +292,7 @@
       "text_fa": "هر کدام از رقبا باید دو مروارید به بانک بپردازند.",
       "ability_code": "opponents_pay_pearls",
       "trigger": "on_recruit",
-      "target": "each_opponent",
+      "target": "none",
       "params": {
         "amount": 2
       },

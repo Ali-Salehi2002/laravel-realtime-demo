@@ -15,7 +15,7 @@ class ExploreTakeFreeAction implements GameAction
         if ($game->state['turn']['active_seat'] !== $seat->seat_index) throw new GameActionException('It is not your turn.');
         if ($game->state['pending'] !== null) throw new GameActionException('An Ally offer is still pending.');
         $last = end($game->state['board']['exploration_track']);
-        if (! $last || $last['card']['type'] !== 'ally' || $last['status'] !== 'revealed') {
+        if (! $last || $last['card']['type'] !== 'ally' || $last['status'] !== 'unsold') {  // was: !== 'revealed'
             throw new GameActionException('There is no unsold Ally to take.');
         }
     }

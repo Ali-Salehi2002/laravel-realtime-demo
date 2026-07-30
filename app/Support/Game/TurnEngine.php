@@ -3,10 +3,11 @@
 namespace App\Support\Game;
 
 use App\Models\Game;
+use App\Support\Game\Abilities\AbilityRegistry;
+use App\Support\Game\Abilities\PassiveModifiers;
 
 class TurnEngine
 {
-    /** Always call this last in any action — reads/writes $game->state directly. */
     public static function endAction(Game $game, int $actingSeat): string
     {
         $state = $game->state;
@@ -18,9 +19,23 @@ class TurnEngine
             return 'must_control_location';
         }
 
+        $commanderActive = PassiveModifiers::anyOtherSeatHasFreeLord($state, $actingSeat, 'commander');
+        if ($commanderActive && ! AbilityRegistry::isImmuneToMilitary($state, $actingSeat)) {
+            $seat = $game->seats()->where('seat_index', $actingSeat)->first();
+            $handCount = count($seat->private_state['hand'] ?? []);
+            if ($handCount > 6) {
+                $state['pending'] = [
+                    'type' => 'hand_discard_choice',
+                    'payload' => ['actor_seat' => $actingSeat, 'discard_count' => $handCount - 6],
+                ];
+                $game->state = $state;
+                return 'must_discard';
+            }
+        }
+
         if (EndGameEngine::consumeFinalTurnIfNeeded($state, $actingSeat)) {
             $game->state = $state;
-            ScoringEngine::finalize($game); // sets $game->state and $game->status itself
+            ScoringEngine::finalize($game);
             return 'finished';
         }
 
@@ -31,12 +46,20 @@ class TurnEngine
 
     public static function advanceTurn(array &$state, int $playerCount): void
     {
+        $nextSeat = $state['turn']['extra_turn_for_seat'] ?? (($state['turn']['active_seat'] + 1) % $playerCount);
+
         $state['turn'] = [
-            'active_seat' => ($state['turn']['active_seat'] + 1) % $playerCount,
+            'active_seat' => $nextSeat,
             'phase' => 'plot_at_court',
             'purchases_this_turn' => [],
             'current_price' => 1,
         ];
-        unset($state['turn']['forced_take'], $state['turn']['forced_fight']);
+
+        if (PassiveModifiers::hasFreeLord($state, $nextSeat, 'proprietor')) {
+            foreach ($state['seats_public'] as &$sp) {
+                if ($sp['seat_index'] === $nextSeat) $sp['pearls'] += 1;
+            }
+            unset($sp);
+        }
     }
 }

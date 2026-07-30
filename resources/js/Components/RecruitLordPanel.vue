@@ -1,0 +1,119 @@
+<script setup>
+import { computed, ref } from 'vue';
+import GameCard from './GameCard.vue';
+import { sendAction } from '../gameActions';
+
+const props = defineProps({
+  lordSlug: { type: String, required: true },
+  lordDef: { type: Object, required: true },
+  hand: { type: Array, required: true },
+  myPearls: { type: Number, required: true },
+  armedDiscount: { type: Number, default: 0 },
+  mySeat: { type: Object, required: true },
+  roomCode: { type: String, required: true },
+  call: hasMasterOfMagic: { type: Boolean, default: false }
+});
+
+const affiliateChoice = ref(null);
+const emit = defineEmits(['close']);
+const selectedIds = ref([]);
+const error = ref('');
+const busy = ref(false);
+
+function toggle(cardId) {
+  const i = selectedIds.value.indexOf(cardId);
+  if (i === -1) selectedIds.value.push(cardId);
+  else selectedIds.value.splice(i, 1);
+}
+
+const selectedCards = computed(() => props.hand.filter((c) => selectedIds.value.includes(c.id)));
+const distinctRaces = computed(() => new Set(selectedCards.value.map((c) => c.race)));
+const totalValue = computed(() => selectedCards.value.reduce((sum, c) => sum + c.value, 0));
+
+const raceCountOk = computed(() => distinctRaces.value.size >= props.lordDef.required_race_count);
+const mandatoryOk = computed(() => !props.lordDef.mandatory_race || distinctRaces.value.has(props.lordDef.mandatory_race));
+
+const effectiveCost = computed(() => Math.max(0, props.lordDef.min_total_value - props.armedDiscount));
+const pearlsNeeded = computed(() => Math.max(0, effectiveCost.value - totalValue.value));
+const pearlsOk = computed(() => props.myPearls >= pearlsNeeded.value);
+const canRecruit = computed(() => raceCountOk.value && mandatoryOk.value && pearlsOk.value);
+
+async function confirm() {
+  error.value = '';
+  busy.value = true;
+  try {
+    await sendAction(props.roomCode, props.mySeat, 'recruit_lord', {
+      lord_slug: props.lordSlug,
+      ally_card_ids: selectedIds.value,
+      affiliate_card_id: affiliateChoice.value,
+    });
+    emit('close');
+  } catch (e) {
+    error.value = e.message;
+  } finally {
+    busy.value = false;
+  }
+}
+</script>
+
+<template>
+  <div class="overlay-backdrop" @click.self="emit('close')">
+    <div class="overlay-panel">
+      <p class="overlay-title">استخدام {{ lordDef.name_fa }}</p>
+      <p class="overlay-sub">
+        نیاز: {{ lordDef.required_race_count }} نژاد متفاوت
+        <span v-if="lordDef.mandatory_race">(شامل {{ lordDef.mandatory_race }})</span>
+        — حداقل ارزش {{ effectiveCost }}
+        <span v-if="armedDiscount > 0">(شامل {{ armedDiscount }} تخفیف)</span>
+      </p>
+
+      <div class="hand-row">
+        <div
+          v-for="card in hand" :key="card.id"
+          class="pickable" :class="{ selected: selectedIds.includes(card.id) }"
+          @click="toggle(card.id)"
+        >
+          <GameCard :race="card.race" :value="card.value" type="ally" />
+        </div>
+      </div>
+
+      <div class="status-row">
+        <span :class="{ ok: raceCountOk }">نژادها: {{ distinctRaces.size }}/{{ lordDef.required_race_count }}</span>
+        <span :class="{ ok: mandatoryOk }" v-if="lordDef.mandatory_race">نژاد الزامی: {{ mandatoryOk ? '✓' : '✗' }}</span>
+        <span :class="{ ok: pearlsOk }">مروارید لازم: {{ pearlsNeeded }} (دارید: {{ myPearls }})</span>
+      </div>
+
+      <div v-if="hasMasterOfMagic && selectedCards.length > 1" class="mom-picker">
+        <p class="mini-label">ارباب سحر و جادو — انتخاب کارت برای وابستگی:</p>
+        <div class="hand-row">
+          <div v-for="card in selectedCards" :key="card.id" class="pickable" :class="{ selected: affiliateChoice === card.id }" @click="affiliateChoice = card.id">
+            <GameCard :race="card.race" :value="card.value" type="ally" />
+          </div>
+        </div>
+      </div>
+
+      <div class="overlay-actions">
+        <button class="btn-amber" :disabled="busy || !canRecruit" @click="confirm">استخدام</button>
+        <button class="btn-outline" :disabled="busy" @click="emit('close')">انصراف</button>
+      </div>
+      <p v-if="error" class="overlay-error">{{ error }}</p>
+    </div>
+  </div>
+</template>
+
+<style scoped>
+.overlay-backdrop { position: fixed; inset: 0; background: rgba(5,10,15,0.8); display: flex; align-items: center; justify-content: center; z-index: 60; }
+.overlay-panel { background: var(--color-trench); border: 1px solid var(--color-current); border-radius: 16px; padding: 2rem; width: min(92vw, 640px); font-family: var(--font-fa); text-align: center; max-height: 85vh; overflow-y: auto; }
+.overlay-title { font-family: var(--font-display); font-size: 1.2rem; color: var(--color-pearl); margin-bottom: 0.4rem; }
+.overlay-sub { color: var(--color-pearl-dim); font-size: 0.82rem; margin-bottom: 1rem; }
+.hand-row { display: flex; gap: 0.6rem; flex-wrap: wrap; justify-content: center; margin-bottom: 1rem; }
+.pickable { cursor: pointer; border-radius: 10px; padding: 3px; transition: box-shadow 0.15s ease; }
+.pickable.selected { box-shadow: 0 0 0 2px var(--color-teal); }
+.status-row { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; font-size: 0.78rem; color: var(--color-amber); margin-bottom: 1rem; }
+.status-row .ok { color: var(--color-teal); }
+.overlay-actions { display: flex; gap: 0.75rem; justify-content: center; }
+.btn-amber { background: var(--color-amber); color: var(--color-abyss); border: none; border-radius: 8px; padding: 0.55rem 1.2rem; font-weight: 600; cursor: pointer; font-family: var(--font-fa); }
+.btn-amber:disabled { opacity: 0.35; cursor: not-allowed; }
+.btn-outline { background: transparent; color: var(--color-teal); border: 1px solid var(--color-teal); border-radius: 8px; padding: 0.55rem 1.2rem; cursor: pointer; font-family: var(--font-fa); }
+.overlay-error { color: var(--color-amber); font-size: 0.8rem; margin-top: 0.75rem; }
+</style>
