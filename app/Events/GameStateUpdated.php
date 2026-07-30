@@ -17,6 +17,7 @@ class GameStateUpdated implements ShouldBroadcastNow, ShouldDispatchAfterCommit
         public array $state,
         public int $eventSeq,
         public array $lastEvent,
+        public string $status,
     ) {}
 
     public function broadcastOn(): array { return [new Channel("games.{$this->roomCode}")]; }
@@ -28,6 +29,7 @@ class GameStateUpdated implements ShouldBroadcastNow, ShouldDispatchAfterCommit
             'state' => PublicStateSerializer::forBroadcast($this->state),
             'event_seq' => $this->eventSeq,
             'last_event' => $this->lastEvent,
+            'status' => $this->status,
         ];
     }
 }

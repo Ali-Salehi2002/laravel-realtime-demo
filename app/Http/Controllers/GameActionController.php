@@ -63,7 +63,7 @@ class GameActionController extends Controller
                     'payload' => $event['payload'],
                 ]);
 
-                event(new \App\Events\GameStateUpdated($roomCode, $game->state, $game->event_seq, $event));
+                event(new \App\Events\GameStateUpdated($roomCode, $game->state, $game->event_seq, $event, $game->status));
                 event(new \App\Events\SeatHandUpdated($roomCode, $seat->seat_index, $seat->fresh()->private_state['hand'] ?? []));
 
                 return response()->json(['state' => $game->state, 'event_seq' => $game->event_seq]);

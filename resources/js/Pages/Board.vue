@@ -11,13 +11,10 @@ import ExplorePanel from '../Components/ExplorePanel.vue';
 import PendingInteractionOverlay from '../Components/PendingInteractionOverlay.vue';
 import RecruitLordPanel from '../Components/RecruitLordPanel.vue';
 import ControlLocationPanel from '../Components/ControlLocationPanel.vue';
+import ScoreboardOverlay from '../Components/ScoreboardOverlay.vue';
 
+const gameStatus = ref('active');
 const props = defineProps({ roomCode: String, seatNames: Object });
-
-const showControlLocation = computed(() =>
-  isMyTurn.value && state.value?.turn?.phase === 'must_control_location'
-);
-
 const state = ref(null);
 const hand = ref([]);
 const lordDefs = ref({});
@@ -26,6 +23,10 @@ const actionError = ref('');
 let echo;
 const recruitTarget = ref(null);
 const canRecruitNow = computed(() => isMyTurn.value && state.value?.turn?.phase === 'plot_at_court');
+
+const showControlLocation = computed(() =>
+  isMyTurn.value && state.value?.turn?.phase === 'must_control_location'
+);
 
 const armedSelfDiscount = computed(() => {
   if (!state.value || !mySeat.value) return 0;
@@ -42,6 +43,13 @@ function openRecruit(slug) {
 async function loadState() {
   const res = await fetch(`/rooms/${props.roomCode}/state`);
   state.value = (await res.json()).state;
+}
+
+async function loadState() {
+  const res = await fetch(`/rooms/${props.roomCode}/state`);
+  const data = await res.json();
+  state.value = data.state;
+  gameStatus.value = data.status;
 }
 
 async function loadHand() {
@@ -65,7 +73,10 @@ onMounted(async () => {
   await Promise.all([loadState(), loadHand(), loadLordDefs()]);
 
   echo = makeEcho(mySeat.value?.token ?? null);
-  echo.channel(`games.${props.roomCode}`).listen('.state.updated', (e) => { state.value = e.state; });
+  echo.channel(`games.${props.roomCode}`).listen('.state.updated', (e) => {
+    state.value = e.state;
+    gameStatus.value = e.status;
+  });
 
   if (mySeat.value) {
     echo.private(`games.${props.roomCode}.seat.${mySeat.value.seatIndex}`)
@@ -214,6 +225,13 @@ async function doRequestSupport(race) {
       :lordDefs="lordDefs"
       :roomCode="roomCode"
       :hand="hand"
+    />
+
+    <ScoreboardOverlay
+      v-if="gameStatus === 'finished' && state.final_scores"
+      :finalScores="state.final_scores"
+      :winnerSeat="state.winner_seat"
+      :seatNames="seatNames"
     />
 
     <section class="seats">

@@ -27,6 +27,8 @@ class PublicStateSerializer
             'armed_abilities' => $state['armed_abilities'],
             'pending' => $state['pending'],
             'seats_public' => $state['seats_public'],
+            'final_scores' => $state['final_scores'] ?? null,
+            'winner_seat' => $state['winner_seat'] ?? null,
         ];
     }
 }

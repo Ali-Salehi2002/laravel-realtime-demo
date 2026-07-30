@@ -61,7 +61,7 @@ class GameRoomController extends Controller
         $game = Game::where('room_code', $roomCode)->firstOrFail();
         $this->setup->startGame($game);
     
-        event(new \App\Events\GameStateUpdated($roomCode, $game->fresh()->state, 0, ['type' => 'game_started'])); // NEW, reuses the existing event
+        event(new \App\Events\GameStateUpdated($roomCode, $game->fresh()->state, 0, ['type' => 'game_started'], $game->fresh()->status));
     
         return back();
     }
