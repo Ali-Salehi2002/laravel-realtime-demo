@@ -22,7 +22,7 @@ class ResolveAbilityTargetAction implements GameAction
     {
         $state = $game->state;
         $payload = $state['pending']['payload'];
-        TargetedAbilityRegistry::resolve($payload['ability_code'])->resolve($state, $payload, $input);
+        TargetedAbilityRegistry::resolve($payload['ability_code'])->resolve($state, $payload, $input, $game);
 
         $state['pending'] = null;
         $game->state = $state;

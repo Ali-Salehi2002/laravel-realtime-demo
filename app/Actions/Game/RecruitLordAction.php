@@ -115,14 +115,29 @@ class RecruitLordAction implements GameAction
                 if (($ability['target'] ?? 'none') === 'none') {
                     AbilityRegistry::resolve($ability['ability_code'])
                         ->apply($state, $seat->seat_index, $ability['params']);
+                } } elseif ($ability['ability_code'] === 'opponents_discard_ally') {
+                    $queue = [];
+                    for ($i = 0; $i < $game->player_count; $i++) {
+                        if ($i !== $seat->seat_index) $queue[] = $i;
+                    }
+                    if (! empty($queue)) {
+                        $state['pending'] = [
+                            'type' => 'multi_seat_discard',
+                            'payload' => [
+                                'ability_code' => 'opponents_discard_ally',
+                                'actor_seat' => $seat->seat_index,
+                                'discard_count' => $ability['params']['count'],
+                                'queue' => $queue,
+                                'current_seat' => $queue[0],
+                            ],
+                        ];
+                    }
                 } else {
                     $resolver = TargetedAbilityRegistry::resolve($ability['ability_code']);
                     $pendingPayload = $resolver->computePending($state, $instanceId, $seat->seat_index);
                     if ($pendingPayload !== null) {
                         $state['pending'] = ['type' => 'ability_target_choice', 'payload' => $pendingPayload];
                     }
-                    // null => no valid targets exist (e.g. Schemer with no other free Lord) — silently skip
-                }
             }
         }
 

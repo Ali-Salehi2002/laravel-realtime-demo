@@ -15,6 +15,8 @@ const props = defineProps({
 const error = ref('');
 const busy = ref(false);
 const discardIds = ref([]);
+const priestOwn = ref(null);
+const priestAvailable = ref(null);
 
 async function run(action, input) {
   error.value = '';
@@ -91,6 +93,21 @@ const traitorCourtChoice = ref(null);
         <p v-else class="waiting">در انتظار تصمیم بازیکن {{ pending.payload.current_seat + 1 }}...</p>
       </template>
 
+      <template v-else-if="pending.type === 'multi_seat_discard'">
+        <p class="overlay-title">زندانبان</p>
+        <template v-if="mySeat && pending.payload.current_seat === mySeat.seatIndex">
+          <p class="overlay-sub">باید {{ pending.payload.discard_count }} کارت دور بریزید</p>
+          <div class="hand-row">
+            <div v-for="card in hand" :key="card.id" class="pickable" :class="{ selected: discardIds.includes(card.id) }" @click="toggleDiscard(card.id)">
+              <GameCard :race="card.race" :value="card.value" type="ally" />
+            </div>
+          </div>
+          <button class="btn-amber" :disabled="busy || discardIds.length !== pending.payload.discard_count"
+            @click="run('resolve_seat_discard', { card_ids: discardIds })">تأیید</button>
+        </template>
+        <p v-else class="waiting">در انتظار بازیکن {{ pending.payload.current_seat + 1 }}...</p>
+      </template>
+
       <template v-else-if="pending.type === 'monster_reward_choice'">
         <p class="overlay-title">غنیمت هیولا</p>
         <template v-if="isMyRewardChoice">
@@ -131,6 +148,54 @@ const traitorCourtChoice = ref(null);
               </div>
             </div>
             <button class="btn-amber" :disabled="busy || !assassinReady" @click="confirmAssassin">تأیید</button>
+          </template>
+
+          <template v-else-if="abilityCode === 'steal_monster_token'">
+            <p class="overlay-title">شکارچی — سرقت</p>
+            <div class="target-group">
+              <button v-for="s in pending.payload.eligible_opponent_seats" :key="s" class="target-btn"
+                @click="run('resolve_ability_target', { opponent_seat: s })">
+                بازیکن {{ s + 1 }}
+              </button>
+            </div>
+            <button class="btn-outline" :disabled="busy" @click="run('resolve_ability_target', {})">صرف‌نظر</button>
+          </template>
+
+          <template v-else-if="abilityCode === 'swap_own_location_with_available'">
+            <p class="overlay-title">کاهن — تعویض منطقه</p>
+            <p class="mini-label">منطقه شما:</p>
+            <div class="target-group">
+              <button v-for="slug in pending.payload.eligible_own_locations" :key="slug" class="target-btn"
+                :class="{ selected: priestOwn === slug }" @click="priestOwn = slug">{{ slug }}</button>
+            </div>
+            <p class="mini-label">منطقه در دسترس:</p>
+            <div class="target-group">
+              <button v-for="slug in pending.payload.eligible_available_locations" :key="slug" class="target-btn"
+                :class="{ selected: priestAvailable === slug }" @click="priestAvailable = slug">{{ slug }}</button>
+            </div>
+            <div class="overlay-actions">
+              <button class="btn-amber" :disabled="busy || !priestOwn || !priestAvailable"
+                @click="run('resolve_ability_target', { own_location_slug: priestOwn, available_location_slug: priestAvailable })">تأیید</button>
+              <button class="btn-outline" :disabled="busy" @click="run('resolve_ability_target', {})">صرف‌نظر</button>
+            </div>
+          </template>
+
+          <template v-else-if="abilityCode === 'take_council_stack_to_hand'">
+            <p class="overlay-title">کارآموز — برداشتن از شورا</p>
+            <div class="target-group">
+              <button v-for="race in pending.payload.eligible_races" :key="race" class="target-btn"
+                @click="run('resolve_ability_target', { race })">{{ race }}</button>
+            </div>
+            <button class="btn-outline" :disabled="busy" @click="run('resolve_ability_target', {})">صرف‌نظر</button>
+          </template>
+
+          <template v-else-if="abilityCode === 'discount_recruit_second_court_slot'">
+            <p class="overlay-title">مفسد</p>
+            <p class="overlay-sub">استخدام {{ lordName(pending.payload.target_lord_slug) }} با ۵ مروارید؟</p>
+            <div class="overlay-actions">
+              <button class="btn-amber" :disabled="busy" @click="run('resolve_ability_target', { accept: true })">بله</button>
+              <button class="btn-outline" :disabled="busy" @click="run('resolve_ability_target', { accept: false })">خیر</button>
+            </div>
           </template>
 
           <template v-else-if="abilityCode === 'replace_own_lord_with_deck_top'">

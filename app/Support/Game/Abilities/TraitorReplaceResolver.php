@@ -2,6 +2,7 @@
 
 namespace App\Support\Game\Abilities;
 use App\Exceptions\GameActionException;
+use App\Models\Game;
 use Illuminate\Support\Str;
 
 class TraitorReplaceResolver implements TargetedAbilityResolver
@@ -16,7 +17,7 @@ class TraitorReplaceResolver implements TargetedAbilityResolver
         return ['ability_code' => 'replace_own_lord_with_court_choice', 'actor_seat' => $actorSeat, 'eligible_own_lord_instance_ids' => $eligibleOwn, 'eligible_court_slugs' => $state['board']['court']];
     }
 
-    public function resolve(array &$state, array $pendingPayload, array $input): void
+    public function resolve(array &$state, array $pendingPayload, array $input, Game $game): void
     {
         $ownId = $input['own_lord_instance_id'] ?? null;
         $courtSlug = $input['court_lord_slug'] ?? null;

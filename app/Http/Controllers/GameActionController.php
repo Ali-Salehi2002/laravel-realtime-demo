@@ -26,6 +26,7 @@ class GameActionController extends Controller
         'request_support' => \App\Actions\Game\RequestSupportAction::class,
         'resolve_location_swap' => \App\Actions\Game\ResolveLocationSwapAction::class,
         'resolve_hand_discard' => \App\Actions\Game\ResolveHandDiscardAction::class,
+        'resolve_seat_discard' => \App\Actions\Game\ResolveSeatDiscardAction::class,
     ];
 
     public function handle(Request $request, string $roomCode)

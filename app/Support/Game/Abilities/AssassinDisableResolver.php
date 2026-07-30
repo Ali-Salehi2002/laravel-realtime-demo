@@ -2,6 +2,7 @@
 
 namespace App\Support\Game\Abilities;
 use App\Exceptions\GameActionException;
+use App\Models\Game;
 
 class AssassinDisableResolver implements TargetedAbilityResolver
 {
@@ -18,7 +19,7 @@ class AssassinDisableResolver implements TargetedAbilityResolver
         return empty($needed) ? null : ['ability_code' => 'disable_one_lord_per_opponent', 'actor_seat' => $actorSeat, 'needed' => $needed];
     }
 
-    public function resolve(array &$state, array $pendingPayload, array $input): void
+    public function resolve(array &$state, array $pendingPayload, array $input, Game $game): void
     {
         $selections = collect($input['selections'] ?? []);
         foreach ($pendingPayload['needed'] as $need) {

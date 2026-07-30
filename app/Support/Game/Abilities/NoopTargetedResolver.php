@@ -1,6 +1,8 @@
 <?php
 
 namespace App\Support\Game\Abilities;
+
+use App\Models\Game;
 use Illuminate\Support\Facades\Log;
 
 class NoopTargetedResolver implements TargetedAbilityResolver
@@ -11,5 +13,5 @@ class NoopTargetedResolver implements TargetedAbilityResolver
         return null; // no pending created — recruit completes, power silently doesn't fire
     }
 
-    public function resolve(array &$state, array $pendingPayload, array $input): void {}
+    public function resolve(array &$state, array $pendingPayload, array $input, Game $game): void {}
 }

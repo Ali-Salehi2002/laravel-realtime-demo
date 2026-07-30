@@ -2,6 +2,7 @@
 
 namespace App\Support\Game\Abilities;
 use App\Exceptions\GameActionException;
+use App\Models\Game;
 use Illuminate\Support\Str;
 
 class SchemerReplaceResolver implements TargetedAbilityResolver
@@ -15,7 +16,7 @@ class SchemerReplaceResolver implements TargetedAbilityResolver
         return empty($eligible) ? null : ['ability_code' => 'replace_own_lord_with_deck_top', 'actor_seat' => $actorSeat, 'eligible_lord_instance_ids' => $eligible];
     }
 
-    public function resolve(array &$state, array $pendingPayload, array $input): void
+    public function resolve(array &$state, array $pendingPayload, array $input, Game $game): void
     {
         $targetId = $input['lord_instance_id'] ?? null;
         if ($targetId === null) return; // actor may decline
