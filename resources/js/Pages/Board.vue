@@ -10,8 +10,13 @@ import { sendAction } from '../gameActions';
 import ExplorePanel from '../Components/ExplorePanel.vue';
 import PendingInteractionOverlay from '../Components/PendingInteractionOverlay.vue';
 import RecruitLordPanel from '../Components/RecruitLordPanel.vue';
+import ControlLocationPanel from '../Components/ControlLocationPanel.vue';
 
 const props = defineProps({ roomCode: String, seatNames: Object });
+
+const showControlLocation = computed(() =>
+  isMyTurn.value && state.value?.turn?.phase === 'must_control_location'
+);
 
 const state = ref(null);
 const hand = ref([]);
@@ -167,12 +172,17 @@ async function doRequestSupport(race) {
 
       <ExplorePanel :state="state" :mySeat="mySeat" :roomCode="roomCode" :isMyTurn="isMyTurn" />
 
-      <p v-if="isMyTurn && state.turn.phase === 'must_control_location'" class="mini-label">
-        باید یک منطقه را کنترل کنید (رابط کاربری هنوز ساخته نشده)
-      </p>
       <p v-if="!isMyTurn" class="mini-label">منتظر نوبت خود بمانید</p>
       <p v-if="actionError" class="action-error">{{ actionError }}</p>
     </section>
+
+    <ControlLocationPanel
+      v-if="showControlLocation"
+      :state="state"
+      :lordDefs="lordDefs"
+      :mySeat="mySeat"
+      :roomCode="roomCode"
+    />
 
     <PendingInteractionOverlay
       v-if="state.pending"
