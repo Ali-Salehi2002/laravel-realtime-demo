@@ -2,6 +2,9 @@
 
 namespace App\Support\Game;
 
+use App\Models\Game;
+use App\Support\Game\Abilities\PassiveModifiers;
+
 class ExplorationEngine
 {
     public static function revealNextCard(array &$state, int $activeSeat, int $playerCount): array
@@ -12,20 +15,21 @@ class ExplorationEngine
         }
 
         $state['board']['exploration_track'][] = ['card' => $card, 'status' => 'revealed'];
+        $lastIndex = count($state['board']['exploration_track']) - 1;
         $trackFull = count($state['board']['exploration_track']) >= 7;
 
         if ($card['type'] === 'ally') {
             $queue = self::buyerQueue($activeSeat, $playerCount, $state['turn']['purchases_this_turn']);
 
             if ($trackFull || empty($queue)) {
-                $state['board']['exploration_track'][count($state['board']['exploration_track']) - 1]['status'] = 'unsold'; 
+                $state['board']['exploration_track'][$lastIndex]['status'] = 'unsold'; // no one to even offer it to — same fix as the pass-through-empty-queue case
                 $state['pending'] = null;
                 $state['turn']['forced_take'] = $trackFull;
             } else {
                 $state['pending'] = [
                     'type' => 'ally_buy_offer',
                     'payload' => [
-                        'card_index' => count($state['board']['exploration_track']) - 1,
+                        'card_index' => $lastIndex,
                         'price' => $state['turn']['current_price'],
                         'queue' => $queue,
                         'current_seat' => $queue[0],
@@ -40,7 +44,7 @@ class ExplorationEngine
         return ['card' => $card, 'track_full' => $trackFull];
     }
 
-    public static function sweepAndAdvanceTurn(\App\Models\Game $game, int $actingSeat): void
+    public static function sweepAndAdvanceTurn(Game $game, int $actingSeat): void
     {
         $state = $game->state;
         $sweptCount = 0;
@@ -53,7 +57,7 @@ class ExplorationEngine
         }
         $state['board']['exploration_track'] = [];
 
-        if ($sweptCount > 0 && \App\Support\Game\Abilities\PassiveModifiers::hasFreeLord($state, $actingSeat, 'harbormaster')) {
+        if ($sweptCount > 0 && PassiveModifiers::hasFreeLord($state, $actingSeat, 'harbormaster')) {
             foreach ($state['seats_public'] as &$sp) {
                 if ($sp['seat_index'] === $actingSeat) $sp['pearls'] += $sweptCount;
             }

@@ -24,7 +24,7 @@ class ExplorePassAction implements GameAction
         array_shift($queue);
 
         if (empty($queue)) {
-            $state['board']['exploration_track'][$cardIndex]['status'] = 'unsold'; // was missing — this is the actual bug
+            $state['board']['exploration_track'][$cardIndex]['status'] = 'unsold'; 
             $state['pending'] = null;
         } else {
             $state['pending']['payload']['queue'] = $queue;
@@ -32,6 +32,7 @@ class ExplorePassAction implements GameAction
         }
 
         $game->state = $state;
+
         return ['type' => 'ally_passed', 'payload' => ['seat_index' => $seat->seat_index]];
     }
 }
