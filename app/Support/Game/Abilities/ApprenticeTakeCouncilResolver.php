@@ -9,7 +9,7 @@ class ApprenticeTakeCouncilResolver implements TargetedAbilityResolver
 {
     private const RACES = ['octopus', 'crab', 'seahorse', 'jellyfish', 'nautilus'];
 
-    public function computePending(array $state, string $sourceLordInstanceId, int $actorSeat): ?array
+    public function computePending(array &$state, string $sourceLordInstanceId, int $actorSeat, array $params): ?array
     {
         $eligible = collect(self::RACES)->filter(fn ($race) => count($state['board']['council'][$race] ?? []) > 0)->values()->all();
         return empty($eligible) ? null : ['ability_code' => 'take_council_stack_to_hand', 'actor_seat' => $actorSeat, 'eligible_races' => $eligible];

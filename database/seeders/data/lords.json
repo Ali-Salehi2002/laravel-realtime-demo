@@ -40,7 +40,7 @@
       "text_fa": "دو تایل از مناطق را بردارید و رو کنید. سپس یکی از آن‌ها را انتخاب کرده و با استفاده از همین کارت، کنترل آن را به دست بگیرید.",
       "ability_code": "draw_and_take_location",
       "trigger": "on_recruit",
-      "target": "none",
+      "target": "location_draw_choice",
       "params": {
         "draw_count": 2
       },
@@ -66,7 +66,7 @@
       "text_fa": "سه تایل از مناطق را بردارید و رو کنید. سپس یکی از آن‌ها را انتخاب کرده و با استفاده از همین کارت، کنترل آن را به دست بگیرید.",
       "ability_code": "draw_and_take_location",
       "trigger": "on_recruit",
-      "target": "none",
+      "target": "location_draw_choice",
       "params": {
         "draw_count": 3
       },

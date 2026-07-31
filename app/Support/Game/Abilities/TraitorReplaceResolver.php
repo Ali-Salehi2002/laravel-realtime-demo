@@ -7,7 +7,7 @@ use Illuminate\Support\Str;
 
 class TraitorReplaceResolver implements TargetedAbilityResolver
 {
-    public function computePending(array $state, string $sourceLordInstanceId, int $actorSeat): ?array
+    public function computePending(array &$state, string $sourceLordInstanceId, int $actorSeat, array $params): ?array
     {
         $sp = collect($state['seats_public'])->firstWhere('seat_index', $actorSeat);
         $eligibleOwn = collect($sp['recruited_lords'])->where('status', 'free')

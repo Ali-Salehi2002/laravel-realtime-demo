@@ -6,7 +6,7 @@ use App\Models\Game;
 
 class HunterStealResolver implements TargetedAbilityResolver
 {
-    public function computePending(array $state, string $sourceLordInstanceId, int $actorSeat): ?array
+    public function computePending(array &$state, string $sourceLordInstanceId, int $actorSeat, array $params): ?array
     {
         $eligible = collect($state['seats_public'])
             ->where('seat_index', '!=', $actorSeat)

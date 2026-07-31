@@ -53,6 +53,7 @@ class TurnEngine
             'phase' => 'plot_at_court',
             'purchases_this_turn' => [],
             'current_price' => 1,
+            'activated_this_turn' => [],
         ];
 
         if (PassiveModifiers::hasFreeLord($state, $nextSeat, 'proprietor')) {

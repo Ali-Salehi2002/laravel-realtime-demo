@@ -7,7 +7,7 @@ use Illuminate\Support\Str;
 
 class CorruptorDiscountResolver implements TargetedAbilityResolver
 {
-    public function computePending(array $state, string $sourceLordInstanceId, int $actorSeat): ?array
+    public function computePending(array &$state, string $sourceLordInstanceId, int $actorSeat, array $params): ?array
     {
         $court = $state['board']['court'];
         if (count($court) < 2) return null;

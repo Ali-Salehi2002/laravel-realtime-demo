@@ -6,7 +6,7 @@ use App\Models\Game;
 
 class AssassinDisableResolver implements TargetedAbilityResolver
 {
-    public function computePending(array $state, string $sourceLordInstanceId, int $actorSeat): ?array
+    public function computePending(array &$state, string $sourceLordInstanceId, int $actorSeat, array $params): ?array
     {
         $needed = [];
         foreach ($state['seats_public'] as $sp) {

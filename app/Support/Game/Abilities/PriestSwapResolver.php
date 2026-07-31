@@ -6,7 +6,7 @@ use App\Models\Game;
 
 class PriestSwapResolver implements TargetedAbilityResolver
 {
-    public function computePending(array $state, string $sourceLordInstanceId, int $actorSeat): ?array
+    public function computePending(array &$state, string $sourceLordInstanceId, int $actorSeat, array $params): ?array
     {
         $sp = collect($state['seats_public'])->firstWhere('seat_index', $actorSeat);
         $own = $sp['controlled_locations'] ?? [];

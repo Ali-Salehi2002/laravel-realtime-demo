@@ -134,7 +134,7 @@ class RecruitLordAction implements GameAction
                     }
                 } else {
                     $resolver = TargetedAbilityRegistry::resolve($ability['ability_code']);
-                    $pendingPayload = $resolver->computePending($state, $instanceId, $seat->seat_index);
+                    $pendingPayload = $resolver->computePending($state, $instanceId, $seat->seat_index, $ability['params']);
                     if ($pendingPayload !== null) {
                         $state['pending'] = ['type' => 'ability_target_choice', 'payload' => $pendingPayload];
                     }

@@ -8,6 +8,8 @@ class AbilityRegistry
         'gain_pearls' => GainPearlsHandler::class,
         'opponents_pay_pearls' => OpponentsPayPearlsHandler::class,
         'extra_turn' => ExtraTurnHandler::class,
+        'take_location_free' => TakeAvailableLocationHandler::class,
+        'draw_and_take_location' => DrawAndChooseLocationResolver::class,
     ];
 
     public static function resolve(string $code): LordAbilityHandler

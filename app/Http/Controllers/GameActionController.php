@@ -27,6 +27,9 @@ class GameActionController extends Controller
         'resolve_location_swap' => \App\Actions\Game\ResolveLocationSwapAction::class,
         'resolve_hand_discard' => \App\Actions\Game\ResolveHandDiscardAction::class,
         'resolve_seat_discard' => \App\Actions\Game\ResolveSeatDiscardAction::class,
+        'opportunist_refresh_court' => \App\Actions\Game\OpportunistRefreshCourtAction::class,
+        'oracle_discard_council' => \App\Actions\Game\OracleDiscardCouncilAction::class,
+        'slaver_discard_for_pearls' => \App\Actions\Game\SlaverDiscardForPearlsAction::class,
     ];
 
     public function handle(Request $request, string $roomCode)

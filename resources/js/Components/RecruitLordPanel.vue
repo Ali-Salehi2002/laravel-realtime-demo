@@ -11,7 +11,7 @@ const props = defineProps({
   armedDiscount: { type: Number, default: 0 },
   mySeat: { type: Object, required: true },
   roomCode: { type: String, required: true },
-  call: hasMasterOfMagic: { type: Boolean, default: false }
+  hasMasterOfMagic: { type: Boolean, default: false },
 });
 
 const affiliateChoice = ref(null);
