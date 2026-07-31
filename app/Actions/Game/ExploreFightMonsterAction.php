@@ -10,7 +10,6 @@ use App\Support\Game\ExplorationEngine;
 
 class ExploreFightMonsterAction implements GameAction
 {
-    
     private const THREAT_REWARDS = [
         1 => ['keys' => 0, 'icons' => 1],
         2 => ['keys' => 0, 'icons' => 2],
@@ -23,7 +22,10 @@ class ExploreFightMonsterAction implements GameAction
     public function authorize(Game $game, GameSeat $seat, array $input): void
     {
         if ($game->state['turn']['active_seat'] !== $seat->seat_index) throw new GameActionException('It is not your turn.');
-        $last = end($game->state['board']['exploration_track']);
+
+        $track = $game->state['board']['exploration_track']; // read into a real local variable first
+        $last = $track[count($track) - 1] ?? null;            // then index it directly — no end(), no by-ref issue
+
         if (! $last || $last['card']['type'] !== 'monster' || ($last['status'] ?? null) === 'fought') {
             throw new GameActionException('There is no Monster to fight.');
         }
@@ -48,7 +50,7 @@ class ExploreFightMonsterAction implements GameAction
 
         foreach ($state['seats_public'] as &$sp) {
             if ($sp['seat_index'] === $seat->seat_index) $sp['keys_held'] += $reward['keys'];
-            // NOTE: 3+ Keys should force Control Location — still not wired up.
+            // NOTE: 3+ Keys should force Control Location — still not wired up here.
         }
         unset($sp);
 
@@ -59,13 +61,13 @@ class ExploreFightMonsterAction implements GameAction
                 'type' => 'monster_reward_choice',
                 'payload' => ['icons' => $reward['icons'], 'actor_seat' => $seat->seat_index],
             ];
+            $game->state = $state;
+            // Turn intentionally does NOT end here — ExploreMonsterRewardChoiceAction
+            // sweeps the track and ends the turn once the split is actually chosen.
         } else {
-            \App\Support\Game\ExplorationEngine::sweepAndAdvanceTurn($state, $seat->seat_index ,$game->player_count);
+            $game->state = $state;
+            ExplorationEngine::sweepAndAdvanceTurn($game, $seat->seat_index);
         }
-
-        $game->state = $state;
-        
-        ExplorationEngine::sweepAndAdvanceTurn($game, $seat->seat_index);
 
         return ['type' => 'monster_fought', 'payload' => ['seat_index' => $seat->seat_index, 'reward_position' => $position]];
     }

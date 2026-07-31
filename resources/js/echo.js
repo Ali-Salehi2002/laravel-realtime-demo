@@ -4,6 +4,8 @@ import Pusher from 'pusher-js';
 window.Pusher = Pusher;
 
 export function makeEcho(rejoinToken) {
+    const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content;
+
     return new Echo({
         broadcaster: 'reverb',
         key: import.meta.env.VITE_REVERB_APP_KEY,
@@ -11,6 +13,11 @@ export function makeEcho(rejoinToken) {
         wsPort: import.meta.env.VITE_REVERB_PORT,
         forceTLS: false,
         enabledTransports: ['ws'],
-        auth: { headers: rejoinToken ? { 'X-Rejoin-Token': rejoinToken } : {} },
+        auth: {
+            headers: {
+                'X-CSRF-TOKEN': csrfToken, // was missing — this is what /broadcasting/auth actually checks
+                ...(rejoinToken ? { 'X-Rejoin-Token': rejoinToken } : {}),
+            },
+        },
     });
 }

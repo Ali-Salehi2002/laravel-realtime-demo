@@ -12,6 +12,7 @@ class TargetedAbilityRegistry
         'swap_own_location_with_available' => PriestSwapResolver::class,
         'take_council_stack_to_hand' => ApprenticeTakeCouncilResolver::class,
         'discount_recruit_second_court_slot' => CorruptorDiscountResolver::class,
+        'draw_and_take_location' => DrawAndChooseLocationResolver::class,
     ];
 
     public static function resolve(string $code): TargetedAbilityResolver

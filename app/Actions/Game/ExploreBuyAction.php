@@ -6,6 +6,7 @@ use App\Actions\Game\Contracts\GameAction;
 use App\Exceptions\GameActionException;
 use App\Models\Game;
 use App\Models\GameSeat;
+use App\Support\Game\CardId;
 use App\Support\Game\ExplorationEngine;
 
 class ExploreBuyAction implements GameAction
@@ -30,8 +31,8 @@ class ExploreBuyAction implements GameAction
         $card = $state['board']['exploration_track'][$cardIndex]['card'];
 
         foreach ($state['seats_public'] as &$sp) {
-            if ($sp['seat_index'] === $seat->seat_index) $sp['pearls'] -= $price; // pearls go to the exploring
-            if ($sp['seat_index'] === $activeSeat) $sp['pearls'] += $price;       // player, not the bank
+            if ($sp['seat_index'] === $seat->seat_index) $sp['pearls'] -= $price;
+            if ($sp['seat_index'] === $activeSeat) $sp['pearls'] += $price;
         }
         unset($sp);
 
@@ -39,14 +40,14 @@ class ExploreBuyAction implements GameAction
         $state['board']['exploration_track'][$cardIndex]['owner_seat'] = $seat->seat_index;
 
         $private = $seat->private_state;
-        $private['hand'][] = $card;
+        $private['hand'][] = CardId::tag($card); // the fix — was missing this, card had no id
         $seat->update(['private_state' => $private]);
 
         $state['turn']['purchases_this_turn'][] = $seat->seat_index;
         $state['turn']['current_price'] += 1;
         $state['pending'] = null;
 
-        ExplorationEngine::revealNextCard($state, $activeSeat, $game->player_count); // active player auto-continues after a sale
+        ExplorationEngine::revealNextCard($state, $activeSeat, $game->player_count);
         $game->state = $state;
 
         return ['type' => 'ally_bought', 'payload' => ['buyer_seat' => $seat->seat_index, 'price' => $price, 'card' => $card]];
