@@ -36,8 +36,7 @@ class ExploreBuyAction implements GameAction
         }
         unset($sp);
 
-        $state['board']['exploration_track'][$cardIndex]['status'] = 'sold';
-        $state['board']['exploration_track'][$cardIndex]['owner_seat'] = $seat->seat_index;
+        array_splice($state['board']['exploration_track'], $cardIndex, 1);
 
         $private = $seat->private_state;
         $private['hand'][] = CardId::tag($card); // the fix — was missing this, card had no id

@@ -22,7 +22,7 @@ class ExplorationEngine
             $queue = self::buyerQueue($activeSeat, $playerCount, $state['turn']['purchases_this_turn']);
 
             if ($trackFull || empty($queue)) {
-                $state['board']['exploration_track'][$lastIndex]['status'] = 'unsold'; // no one to even offer it to — same fix as the pass-through-empty-queue case
+                $state['board']['exploration_track'][$lastIndex]['status'] = 'unsold';
                 $state['pending'] = null;
                 $state['turn']['forced_take'] = $trackFull;
             } else {
@@ -49,8 +49,11 @@ class ExplorationEngine
         $state = $game->state;
         $sweptCount = 0;
 
+        // Anything still in the array here was never bought/taken/fought (those are already
+        // spliced out the instant they resolve) — so every Ally left over genuinely needs
+        // sweeping to Council, and leftover Monster cards are simply dropped.
         foreach ($state['board']['exploration_track'] as $entry) {
-            if ($entry['card']['type'] === 'ally' && in_array($entry['status'], ['revealed', 'unsold'], true)) {
+            if ($entry['card']['type'] === 'ally') {
                 $state['board']['council'][$entry['card']['race']][] = $entry['card'];
                 $sweptCount++;
             }
