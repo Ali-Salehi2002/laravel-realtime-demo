@@ -70,7 +70,13 @@ class GameActionController extends Controller
                 event(new \App\Events\GameStateUpdated($roomCode, $game->state, $game->event_seq, $event, $game->status));
                 event(new \App\Events\SeatHandUpdated($roomCode, $seat->seat_index, $seat->fresh()->private_state['hand'] ?? []));
 
-                return response()->json(['state' => $game->state, 'event_seq' => $game->event_seq]);
+                $freshHand = $seat->fresh()->private_state['hand'] ?? [];
+
+                return response()->json([
+                    'state' => $game->state,
+                    'event_seq' => $game->event_seq,
+                    'hand' => $freshHand,
+                ]);
             });
         } catch (GameActionException $e) {
             abort(422, $e->getMessage());

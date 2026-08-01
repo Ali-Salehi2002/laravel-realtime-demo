@@ -12,7 +12,7 @@ import ScoreboardOverlay from '../Components/ScoreboardOverlay.vue';
 import ActivatedPowersPanel from '../Components/ActivatedPowersPanel.vue';
 import { makeEcho } from '../echo';
 import { findMySeat } from '../seatIdentity';
-import { sendAction } from '../gameActions';
+import { sendAction, registerHandUpdater } from '../gameActions';
 import BuyOfferStrip from '../Components/BuyOfferStrip.vue';
 
 const props = defineProps({ roomCode: String, seatNames: Object });
@@ -60,6 +60,8 @@ async function loadLordDefs() {
 }
 
 onMounted(async () => {
+  registerHandUpdater((h) => { hand.value = h; });
+
   await Promise.all([loadState(), loadHand(), loadLordDefs()]);
 
   echo = makeEcho(mySeat.value?.token ?? null);

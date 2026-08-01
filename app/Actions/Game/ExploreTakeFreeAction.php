@@ -29,9 +29,8 @@ class ExploreTakeFreeAction implements GameAction
         $state = $game->state;
 
         $lastIndex = count($state['board']['exploration_track']) - 1;
-        array_splice($state['board']['exploration_track'], $lastIndex, 1);
         $card = $state['board']['exploration_track'][$lastIndex]['card'];
-        $state['board']['exploration_track'][$lastIndex]['status'] = 'taken';
+        array_splice($state['board']['exploration_track'], $lastIndex, 1);
 
         $private = $seat->private_state;
         $private['hand'][] = CardId::tag($card);
