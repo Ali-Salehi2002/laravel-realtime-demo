@@ -39,7 +39,7 @@ class ExploreBuyAction implements GameAction
         array_splice($state['board']['exploration_track'], $cardIndex, 1);
 
         $private = $seat->private_state;
-        $private['hand'][] = CardId::tag($card); // the fix — was missing this, card had no id
+        $private['hand'][] = CardId::tag($card);
         $seat->update(['private_state' => $private]);
 
         $state['turn']['purchases_this_turn'][] = $seat->seat_index;

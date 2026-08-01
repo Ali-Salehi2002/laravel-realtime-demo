@@ -35,7 +35,7 @@ class RequestSupportAction implements GameAction
 
         $private = $seat->private_state;
         foreach ($cards as $card) {
-            $private['hand'][] = CardId::tag($card); // Council cards never had an instance id — tag now, same as any card entering a hand
+            $private['hand'][] = CardId::tag($card);
         }
         $seat->update(['private_state' => $private]);
 

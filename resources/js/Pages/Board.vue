@@ -10,10 +10,12 @@ import RecruitLordPanel from '../Components/RecruitLordPanel.vue';
 import ControlLocationPanel from '../Components/ControlLocationPanel.vue';
 import ScoreboardOverlay from '../Components/ScoreboardOverlay.vue';
 import ActivatedPowersPanel from '../Components/ActivatedPowersPanel.vue';
+import PlayerTableau from '../Components/PlayerTableau.vue';
+import LordZoomOverlay from '../Components/LordZoomOverlay.vue';
+import SeatAlliesOverlay from '../Components/SeatAlliesOverlay.vue';
 import { makeEcho } from '../echo';
 import { findMySeat } from '../seatIdentity';
 import { sendAction, registerHandUpdater } from '../gameActions';
-import BuyOfferStrip from '../Components/BuyOfferStrip.vue';
 
 const props = defineProps({ roomCode: String, seatNames: Object });
 
@@ -24,6 +26,9 @@ const lordDefs = ref({});
 const mySeat = ref(findMySeat(props.roomCode));
 const actionError = ref('');
 const recruitTarget = ref(null);
+const buyBusy = ref(false);
+const zoomLordSlug = ref(null);
+const expandedSeat = ref(null);
 let echo;
 
 const RACES = ['octopus', 'crab', 'seahorse', 'jellyfish', 'nautilus'];
@@ -37,6 +42,8 @@ function padSlots(arr, size) {
   while (out.length < size) out.push(null);
   return out;
 }
+
+registerHandUpdater((newHand) => { hand.value = newHand; });
 
 async function loadState() {
   const res = await fetch(`/rooms/${props.roomCode}/state`);
@@ -60,8 +67,6 @@ async function loadLordDefs() {
 }
 
 onMounted(async () => {
-  registerHandUpdater((h) => { hand.value = h; });
-
   await Promise.all([loadState(), loadHand(), loadLordDefs()]);
 
   echo = makeEcho(mySeat.value?.token ?? null);
@@ -105,11 +110,40 @@ const availableCouncilRaces = computed(() => {
 const courtSlots = computed(() => padSlots(state.value?.board?.court, 6));
 const trackSlots = computed(() => padSlots(state.value?.board?.exploration_track, 7));
 
+const zoomCanRecruit = computed(() =>
+  canRecruitNow.value && zoomLordSlug.value && state.value?.board?.court?.includes(zoomLordSlug.value)
+);
+const expandedSeatPublic = computed(() =>
+  expandedSeat.value !== null ? state.value.seats_public.find((s) => s.seat_index === expandedSeat.value) : null
+);
+
 function seatLabel(seatIndex) { return props.seatNames?.[seatIndex] || `بازیکن ${seatIndex + 1}`; }
 function raceIcon(race) { return RACE_ICONS[race]; }
 
-function openRecruit(slug) {
-  if (canRecruitNow.value && slug) recruitTarget.value = slug;
+function isOfferedSlot(i) {
+  return state.value.pending?.type === 'ally_buy_offer' && state.value.pending.payload.card_index === i;
+}
+const isMyBuyDecision = computed(() =>
+  state.value.pending?.type === 'ally_buy_offer' && mySeat.value && state.value.pending.payload.current_seat === mySeat.value.seatIndex
+);
+
+async function buyCard() {
+  buyBusy.value = true; actionError.value = '';
+  try { await sendAction(props.roomCode, mySeat.value, 'explore_buy'); }
+  catch (e) { actionError.value = e.message; }
+  finally { buyBusy.value = false; }
+}
+async function passCard() {
+  buyBusy.value = true; actionError.value = '';
+  try { await sendAction(props.roomCode, mySeat.value, 'explore_pass'); }
+  catch (e) { actionError.value = e.message; }
+  finally { buyBusy.value = false; }
+}
+
+function openLordZoom(slug) { if (slug) zoomLordSlug.value = slug; }
+function confirmRecruitFromZoom() {
+  recruitTarget.value = zoomLordSlug.value;
+  zoomLordSlug.value = null;
 }
 
 async function doPlot() {
@@ -117,7 +151,6 @@ async function doPlot() {
   try { await sendAction(props.roomCode, mySeat.value, 'plot_at_court'); }
   catch (e) { actionError.value = e.message; }
 }
-
 async function doRequestSupport(race) {
   actionError.value = '';
   try { await sendAction(props.roomCode, mySeat.value, 'request_support', { race }); }
@@ -129,87 +162,98 @@ async function doRequestSupport(race) {
   <div v-if="state" class="board">
     <header class="topbar">
       <span class="room-tag">{{ roomCode }}</span>
-      <span class="turn-indicator" :class="{ mine: isMyTurn }">
-        نوبت: {{ seatLabel(activeSeatIndex) }} — {{ state.turn.phase }}
-      </span>
-      <ThreatGauge :position="state.board.threat_track_position" />
+      <span class="turn-indicator" :class="{ mine: isMyTurn }">نوبت: {{ seatLabel(activeSeatIndex) }}</span>
     </header>
 
     <div class="board-main">
       <section class="zone zone-court">
-        <h2 class="zone-label">دربار <span class="deck-count">پشته: {{ state.board.lord_deck_count }}</span></h2>
+        <h2 class="zone-label">دربار</h2>
         <div class="slot-row">
           <div v-for="(slug, i) in courtSlots" :key="'court-' + i"
-               class="slot lord-slot" :class="{ filled: slug, selectable: slug && canRecruitNow }"
-               @click="openRecruit(slug)">
+               class="slot lord-slot" :class="{ filled: slug, selectable: slug }"
+               @click="openLordZoom(slug)">
             <LordCard v-if="slug" v-bind="lordDefs[slug] || { name_fa: slug }" />
             <span v-else class="slot-index">{{ i + 1 }}</span>
           </div>
         </div>
       </section>
 
-      <section class="zone zone-track">
-        <h2 class="zone-label">مسیر اکتشاف <span class="deck-count">پشته: {{ state.board.exploration_deck_count }}</span></h2>
-        <div class="slot-row">
-          <div v-for="(entry, i) in trackSlots" :key="'track-' + i" class="slot card-slot" :class="{ filled: entry }">
-            <GameCard v-if="entry" :race="entry.card.race ?? null" :value="entry.card.value ?? null" :type="entry.card.type" />
-            <span v-else class="slot-index">{{ i + 1 }}</span>
-          </div>
-        </div>
-
-        <BuyOfferStrip
-          v-if="state.pending?.type === 'ally_buy_offer'"
-          :state="state" :mySeat="mySeat" :roomCode="roomCode" :seatLabel="seatLabel"
-        />
-      </section>
-
       <section class="zone zone-council">
         <h2 class="zone-label">شورا</h2>
         <div class="pile-row">
           <div v-for="race in RACES" :key="race" class="pile">
-            <Icon :icon="raceIcon(race)" width="28" height="28" :style="{ color: `var(--race-${race})` }" />
+            <Icon :icon="raceIcon(race)" width="18" height="18" :style="{ color: `var(--race-${race})` }" />
             <span class="pile-count">{{ state.board.council[race] }}</span>
           </div>
         </div>
       </section>
 
-      <section class="zone zone-locations">
-        <h2 class="zone-label">مناطق <span class="deck-count">پشته: {{ state.board.location_deck_count }}</span></h2>
+      <section class="zone zone-track">
+        <h2 class="zone-label">مسیر اکتشاف</h2>
         <div class="slot-row">
-          <div v-for="(slug, i) in padSlots(state.board.available_locations, 1)" :key="'loc-' + i" class="slot loc-slot" :class="{ filled: slug }">
-            <span v-if="slug" class="loc-name">{{ slug }}</span>
-            <span v-else class="slot-index">—</span>
+          <div v-for="(entry, i) in trackSlots" :key="'track-' + i"
+               class="slot card-slot" :class="{ filled: entry, offered: isOfferedSlot(i) }">
+            <GameCard v-if="entry" :race="entry.card.race ?? null" :value="entry.card.value ?? null" :type="entry.card.type" />
+            <span v-else class="slot-index">{{ i + 1 }}</span>
+
+            <div v-if="isOfferedSlot(i)" class="offer-inline">
+              <template v-if="isMyBuyDecision">
+                <button class="mini-btn amber" :disabled="buyBusy" @click="buyCard">خرید</button>
+                <button class="mini-btn outline" :disabled="buyBusy" @click="passCard">رد</button>
+              </template>
+              <span v-else class="mini-note">{{ seatLabel(state.pending.payload.current_seat) }}...</span>
+            </div>
           </div>
         </div>
       </section>
+
+      <aside class="zone zone-sidebar">
+        <div class="sidebar-block">
+          <h2 class="zone-label">هیولا / تهدید</h2>
+          <ThreatGauge :position="state.board.threat_track_position" />
+        </div>
+        <div class="sidebar-block">
+          <h2 class="zone-label">مناطق</h2>
+          <div class="loc-list">
+            <div v-for="(slug, i) in padSlots(state.board.available_locations, 1)" :key="'loc-' + i" class="slot loc-slot" :class="{ filled: slug }">
+              <span v-if="slug" class="loc-name">{{ slug }}</span>
+              <span v-else class="slot-index">—</span>
+            </div>
+          </div>
+        </div>
+      </aside>
     </div>
 
+    <section v-if="mySeat" class="action-toolbar">
+      <template v-if="isMyTurn && state.turn.phase === 'plot_at_court'">
+        <button class="btn-outline small" :disabled="!canPlot" @click="doPlot">نشستن در دربار</button>
+        <button v-for="race in availableCouncilRaces" :key="race" class="race-btn small" @click="doRequestSupport(race)">
+          <Icon :icon="raceIcon(race)" width="13" height="13" /> {{ state.board.council[race] }}
+        </button>
+        <ActivatedPowersPanel :state="state" :hand="hand" :mySeat="mySeat" :roomCode="roomCode" />
+      </template>
+      <ExplorePanel :state="state" :mySeat="mySeat" :roomCode="roomCode" :isMyTurn="isMyTurn" />
+      <span v-if="!isMyTurn" class="mini-label">منتظر نوبت خود بمانید</span>
+      <p v-if="actionError" class="action-error">{{ actionError }}</p>
+    </section>
+
     <section class="seats-strip">
-      <div v-for="sp in state.seats_public" :key="sp.seat_index" class="seat-chip" :class="{ active: sp.seat_index === activeSeatIndex }">
-        <span class="seat-name">{{ seatLabel(sp.seat_index) }}</span>
-        <span class="seat-stat"><Icon icon="mdi:circle-outline" width="12" height="12" /> {{ sp.pearls }}</span>
-        <span class="seat-stat"><Icon icon="mdi:key" width="12" height="12" /> {{ sp.keys_held }}</span>
-        <span class="seat-stat">🏰 {{ sp.controlled_locations.length }}</span>
+      <div
+        v-for="sp in state.seats_public" :key="'seat-' + sp.seat_index"
+        class="seat-block" :class="{ active: sp.seat_index === activeSeatIndex }"
+        @click="expandedSeat = sp.seat_index"
+      >
+        <div class="seat-stats">
+          <span class="seat-name">{{ seatLabel(sp.seat_index) }}</span>
+          <span class="seat-stat"><Icon icon="mdi:circle-outline" width="13" height="13" /> {{ sp.pearls }}</span>
+          <span class="seat-stat"><Icon icon="mdi:key" width="13" height="13" /> {{ sp.keys_held }}</span>
+        </div>
+        <PlayerTableau :seatPublic="sp" :lordDefs="lordDefs" @zoom-lord="openLordZoom" />
       </div>
     </section>
 
     <section v-if="mySeat" class="hand-dock">
-      <div class="hand-header">
-        <span class="hand-label">دست شما — {{ seatLabel(mySeat.seatIndex) }}</span>
-
-        <template v-if="isMyTurn && state.turn.phase === 'plot_at_court'">
-          <button class="btn-outline small" :disabled="!canPlot" @click="doPlot">نشستن در دربار</button>
-          <button v-for="race in availableCouncilRaces" :key="race" class="race-btn small" @click="doRequestSupport(race)">
-            <Icon :icon="raceIcon(race)" width="14" height="14" /> {{ state.board.council[race] }}
-          </button>
-        </template>
-        <span v-else-if="!isMyTurn" class="mini-label">منتظر نوبت خود بمانید</span>
-      </div>
-
-      <ActivatedPowersPanel v-if="isMyTurn && state.turn.phase === 'plot_at_court'" :state="state" :hand="hand" :mySeat="mySeat" :roomCode="roomCode" />
-      <ExplorePanel :state="state" :mySeat="mySeat" :roomCode="roomCode" :isMyTurn="isMyTurn" />
-      <p v-if="actionError" class="action-error">{{ actionError }}</p>
-
+      <span class="hand-label">دست شما</span>
       <div class="hand-fan">
         <div v-for="(card, i) in hand" :key="card.id" class="fan-slot" :style="{ '--i': i, '--n': hand.length }">
           <GameCard :race="card.race" :value="card.value" type="ally" />
@@ -219,10 +263,7 @@ async function doRequestSupport(race) {
     </section>
 
     <ControlLocationPanel v-if="showControlLocation" :state="state" :lordDefs="lordDefs" :mySeat="mySeat" :roomCode="roomCode" />
-    <PendingInteractionOverlay
-      v-if="state.pending && state.pending.type !== 'ally_buy_offer'"
-      :pending="state.pending" :state="state" :mySeat="mySeat" :lordDefs="lordDefs" :roomCode="roomCode" :hand="hand"
-    />
+    <PendingInteractionOverlay v-if="state.pending && state.pending.type !== 'ally_buy_offer'" :pending="state.pending" :state="state" :mySeat="mySeat" :lordDefs="lordDefs" :roomCode="roomCode" :hand="hand" />
     <RecruitLordPanel
       v-if="recruitTarget"
       :lordSlug="recruitTarget"
@@ -235,133 +276,97 @@ async function doRequestSupport(race) {
       :hasMasterOfMagic="state.seats_public.find(s => s.seat_index === mySeat?.seatIndex)?.recruited_lords.some(rl => rl.lord_slug === 'master_of_magic' && rl.status === 'free')"
       @close="recruitTarget = null"
     />
+    <LordZoomOverlay
+      v-if="zoomLordSlug"
+      :lordDef="lordDefs[zoomLordSlug] || { name_fa: zoomLordSlug }"
+      :canRecruit="zoomCanRecruit"
+      @close="zoomLordSlug = null"
+      @recruit="confirmRecruitFromZoom"
+    />
+    <SeatAlliesOverlay
+      v-if="expandedSeatPublic"
+      :seatPublic="expandedSeatPublic"
+      :seatName="seatLabel(expandedSeat)"
+      @close="expandedSeat = null"
+    />
     <ScoreboardOverlay v-if="gameStatus === 'finished' && state.final_scores" :finalScores="state.final_scores" :winnerSeat="state.winner_seat" :seatNames="seatNames" />
   </div>
   <div v-else class="loading">در حال بارگذاری...</div>
 </template>
 
 <style scoped>
-.board {
-  height: 100vh;
-  display: flex;
-  flex-direction: column;
-  background: var(--color-abyss);
-  color: var(--color-pearl);
-  overflow: hidden;
-}
+.board { min-height: 100vh; display: flex; flex-direction: column; background: var(--color-abyss); color: var(--color-pearl); }
 
-.topbar {
-  flex: 0 0 auto;
-  display: flex; align-items: center; gap: 1.5rem;
-  padding: 0.75rem 1.5rem;
-  border-bottom: 1px solid var(--color-current);
-  font-family: var(--font-mono);
-}
+.topbar { display: flex; align-items: center; gap: 1rem; padding: 0.4rem 1.25rem; border-bottom: 1px solid var(--color-current); font-family: var(--font-mono); font-size: 0.85rem; }
 .room-tag { color: var(--color-teal); }
-.turn-indicator { color: var(--color-pearl-dim); }
+.turn-indicator { color: var(--color-pearl-dim); font-family: var(--font-fa); }
 .turn-indicator.mine { color: var(--color-amber); font-weight: 600; }
 
 .board-main {
-  flex: 1 1 auto;
-  min-height: 0;
   display: grid;
-  grid-template-columns: 2fr 1fr;
-  grid-template-rows: auto 1fr;
+  grid-template-columns: 3fr 1fr;
+  grid-template-areas: "court sidebar" "council sidebar" "track sidebar";
   gap: 1px;
   background: var(--color-current);
-  overflow: auto;
 }
+.zone { background: var(--color-abyss); padding: 0.65rem 1.1rem; }
+.zone-court { grid-area: court; }
+.zone-council { grid-area: council; }
+.zone-track { grid-area: track; }
+.zone-sidebar { grid-area: sidebar; display: flex; flex-direction: column; gap: 1px; background: var(--color-current); }
+.sidebar-block { background: var(--color-abyss); padding: 0.5rem 0.85rem; }
 
-.zone {
-  background: var(--color-abyss);
-  padding: 1rem 1.25rem;
-}
-.zone-court { grid-column: 1 / 3; }
-.zone-track { grid-column: 1; }
-.zone-council { grid-column: 2; }
-.zone-locations { grid-column: 2; }
+.zone-label { font-family: var(--font-fa); font-size: 0.72rem; color: var(--color-pearl-dim); margin-bottom: 0.4rem; }
 
-.zone-label {
-  font-family: var(--font-fa); font-size: 0.8rem; color: var(--color-pearl-dim);
-  margin-bottom: 0.6rem; display: flex; justify-content: space-between;
-}
-.deck-count { font-family: var(--font-mono); font-size: 0.7rem; color: var(--color-pearl-dim); }
-
-.slot-row { display: flex; gap: 0.6rem; flex-wrap: wrap; }
-
-.slot {
-  display: flex; align-items: center; justify-content: center;
-  border: 1.5px dashed var(--color-current);
-  border-radius: 10px;
-  color: var(--color-pearl-dim);
-}
-.lord-slot { width: 96px; height: 132px; }
-.card-slot { width: 88px; height: 124px; }
-.loc-slot { width: 140px; height: 80px; }
+.slot-row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.slot { position: relative; display: flex; align-items: center; justify-content: center; border: 1.5px dashed var(--color-current); border-radius: 8px; color: var(--color-pearl-dim); }
+.lord-slot { width: 92px; height: 128px; } /* bumped up — Court cards need room to stay legible */
+.card-slot { width: 60px; height: 84px; }
+.loc-slot { width: 100%; height: 44px; }
 .slot.filled { border-style: solid; border-color: transparent; }
 .slot.selectable { cursor: pointer; transition: transform 0.15s ease; }
-.slot.selectable:hover { transform: translateY(-4px); }
-.slot-index { font-family: var(--font-mono); font-size: 0.9rem; opacity: 0.4; }
-.loc-name { font-family: var(--font-fa); font-size: 0.8rem; color: var(--color-pearl); }
+.slot.selectable:hover { transform: translateY(-3px); }
+.slot.offered { overflow: visible; border-color: var(--color-amber) !important; box-shadow: 0 0 10px rgba(255, 155, 74, 0.5); }
+.slot-index { font-family: var(--font-mono); font-size: 0.75rem; opacity: 0.4; }
+.loc-name { font-family: var(--font-fa); font-size: 0.72rem; color: var(--color-pearl); }
+.loc-list { display: flex; flex-direction: column; gap: 0.4rem; }
 
-.pile-row { display: flex; gap: 1rem; }
-.pile { display: flex; flex-direction: column; align-items: center; gap: 0.3rem; }
-.pile-count { font-family: var(--font-mono); font-size: 0.8rem; color: var(--color-pearl-dim); }
+.pile-row { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+.pile { display: flex; flex-direction: column; align-items: center; gap: 0.2rem; }
+.pile-count { font-family: var(--font-mono); font-size: 0.7rem; color: var(--color-pearl-dim); }
 
-.seats-strip {
-  flex: 0 0 auto;
-  display: flex; gap: 0.75rem; padding: 0.6rem 1.5rem;
-  border-top: 1px solid var(--color-current);
-  overflow-x: auto;
-}
-.seat-chip {
-  display: flex; align-items: center; gap: 0.6rem;
-  border: 1px solid var(--color-current); border-radius: 999px;
-  padding: 0.3rem 0.9rem; font-family: var(--font-fa); font-size: 0.78rem;
-  white-space: nowrap;
-}
-.seat-chip.active { border-color: var(--color-teal); box-shadow: 0 0 8px rgba(53, 216, 196, 0.3); }
-.seat-stat { display: flex; align-items: center; gap: 0.2rem; font-family: var(--font-mono); color: var(--color-pearl-dim); }
+.offer-inline { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 0.3rem; display: flex; gap: 0.3rem; white-space: nowrap; z-index: 2; }
+.mini-btn { font-family: var(--font-fa); font-size: 0.7rem; border-radius: 6px; padding: 0.2rem 0.55rem; cursor: pointer; border: none; }
+.mini-btn.amber { background: var(--color-amber); color: var(--color-abyss); font-weight: 600; }
+.mini-btn.outline { background: transparent; color: var(--color-teal); border: 1px solid var(--color-teal); }
+.mini-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.mini-note { font-family: var(--font-fa); font-size: 0.68rem; color: var(--color-amber); }
 
-.hand-dock {
-  flex: 0 0 auto;
-  border-top: 1px solid var(--color-current);
-  background: var(--color-trench);
-  padding: 0.75rem 1.5rem 1rem;
-  max-height: 42vh;
-  overflow-y: auto;
-}
-.hand-header { display: flex; align-items: center; gap: 0.75rem; margin-bottom: 0.5rem; font-family: var(--font-fa); }
-.hand-label { color: var(--color-pearl-dim); font-size: 0.85rem; }
-.mini-label { font-size: 0.8rem; color: var(--color-pearl-dim); }
-.action-error { color: var(--color-amber); font-size: 0.8rem; margin: 0.4rem 0; }
+.action-toolbar { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; padding: 0.5rem 1.25rem; border-top: 1px solid var(--color-current); border-bottom: 1px solid var(--color-current); font-family: var(--font-fa); }
+.mini-label { font-size: 0.78rem; color: var(--color-pearl-dim); }
+.action-error { color: var(--color-amber); font-size: 0.75rem; width: 100%; }
 
-.hand-fan { display: flex; justify-content: center; padding-top: 0.5rem; min-height: 130px; }
-.fan-slot {
-  margin-inline-start: -24px;
-  transform: rotate(calc((var(--i) - (var(--n) - 1) / 2) * 6deg));
-  transition: transform 0.15s ease;
-}
+.seats-strip { flex: 1 1 auto; display: flex; gap: 1.25rem; flex-wrap: wrap; align-content: flex-start; padding: 1.25rem 1.5rem; }
+.seat-block { border: 1px solid var(--color-current); border-radius: 10px; padding: 0.85rem 1.1rem; min-width: 220px; cursor: pointer; }
+.seat-block:hover { border-color: var(--color-pearl-dim); }
+.seat-block.active { border-color: var(--color-teal); box-shadow: 0 0 10px rgba(53, 216, 196, 0.3); }
+.seat-stats { display: flex; align-items: center; gap: 0.8rem; margin-bottom: 0.6rem; font-family: var(--font-fa); font-size: 0.85rem; }
+.seat-stat { display: flex; align-items: center; gap: 0.25rem; font-family: var(--font-mono); color: var(--color-pearl-dim); }
+
+.hand-dock { border-top: 1px solid var(--color-current); background: var(--color-trench); padding: 0.4rem 1.25rem 0.5rem; display: flex; align-items: center; gap: 1rem; }
+.hand-label { font-family: var(--font-fa); font-size: 0.75rem; color: var(--color-pearl-dim); flex-shrink: 0; }
+.hand-fan { display: flex; flex-wrap: wrap; align-items: center; min-height: 70px; }
+.fan-slot { margin-inline-start: -30px; transform: rotate(calc((var(--i) - (var(--n) - 1) / 2) * 5deg)) scale(0.62); transform-origin: bottom; transition: transform 0.15s ease; }
 .fan-slot:first-child { margin-inline-start: 0; }
-.fan-slot:hover { transform: rotate(calc((var(--i) - (var(--n) - 1) / 2) * 6deg)) translateY(-14px); z-index: 5; }
-.empty-hand-note { font-family: var(--font-fa); color: var(--color-pearl-dim); font-size: 0.85rem; align-self: center; }
+.fan-slot:hover { transform: rotate(calc((var(--i) - (var(--n) - 1) / 2) * 5deg)) scale(0.75) translateY(-10px); z-index: 5; }
+.empty-hand-note { font-family: var(--font-fa); color: var(--color-pearl-dim); font-size: 0.8rem; }
 
-.btn-outline, .race-btn {
-  background: transparent; color: var(--color-teal); border: 1px solid var(--color-teal);
-  border-radius: 8px; padding: 0.4rem 0.8rem; font-family: var(--font-fa); cursor: pointer;
-  display: inline-flex; align-items: center; gap: 0.3rem;
-}
-.btn-outline.small, .race-btn.small { padding: 0.3rem 0.6rem; font-size: 0.78rem; }
+.btn-outline, .race-btn { background: transparent; color: var(--color-teal); border: 1px solid var(--color-teal); border-radius: 8px; padding: 0.35rem 0.7rem; font-family: var(--font-fa); cursor: pointer; font-size: 0.8rem; display: inline-flex; align-items: center; gap: 0.25rem; }
 .btn-outline:disabled { opacity: 0.3; cursor: not-allowed; }
 
 .loading { padding: 2rem; color: var(--color-pearl-dim); font-family: var(--font-fa); min-height: 100vh; display: flex; align-items: center; justify-content: center; }
 
 @media (max-width: 900px) {
-  .board-main { grid-template-columns: 1fr; grid-template-rows: auto auto auto auto; }
-  .zone-court, .zone-track, .zone-council, .zone-locations { grid-column: 1; }
-}
-.slot.offered {
-  border-color: var(--color-amber) !important;
-  box-shadow: 0 0 14px rgba(255, 155, 74, 0.5);
+  .board-main { grid-template-columns: 1fr; grid-template-areas: "court" "council" "track" "sidebar"; }
 }
 </style>
