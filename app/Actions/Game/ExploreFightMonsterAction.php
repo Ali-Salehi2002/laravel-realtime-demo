@@ -23,8 +23,8 @@ class ExploreFightMonsterAction implements GameAction
     {
         if ($game->state['turn']['active_seat'] !== $seat->seat_index) throw new GameActionException('It is not your turn.');
 
-        $track = $game->state['board']['exploration_track']; // read into a real local variable first
-        $last = $track[count($track) - 1] ?? null;            // then index it directly — no end(), no by-ref issue
+        $track = $game->state['board']['exploration_track'];
+        $last = $track[count($track) - 1] ?? null;
 
         if (! $last || $last['card']['type'] !== 'monster' || ($last['status'] ?? null) === 'fought') {
             throw new GameActionException('There is no Monster to fight.');
@@ -35,9 +35,8 @@ class ExploreFightMonsterAction implements GameAction
     {
         $state = $game->state;
         $lastIndex = count($state['board']['exploration_track']) - 1;
-        $state['board']['exploration_track'][$lastIndex]['status'] = 'fought';
+        array_splice($state['board']['exploration_track'], $lastIndex, 1);
 
-        // Trainer's armed effect: first opponent to fight gets the reward one space worse
         $position = $state['board']['threat_track_position'];
         foreach ($state['armed_abilities'] as $i => $armed) {
             if ($armed['fires_on'] === 'opponent_fight_monster' && $armed['owner_seat'] !== $seat->seat_index) {
@@ -47,9 +46,13 @@ class ExploreFightMonsterAction implements GameAction
             }
         }
         $reward = self::THREAT_REWARDS[$position];
+        $bonusPearl = $state['turn']['forced_fight'] ?? false; // NEW — same 7th-slot bonus rule as taking an Ally free
 
         foreach ($state['seats_public'] as &$sp) {
-            if ($sp['seat_index'] === $seat->seat_index) $sp['free_keys'] += $reward['keys'];
+            if ($sp['seat_index'] === $seat->seat_index) {
+                $sp['free_keys'] += $reward['keys'];
+                if ($bonusPearl) $sp['pearls'] += 1; // NEW
+            }
         }
         unset($sp);
 
@@ -60,14 +63,14 @@ class ExploreFightMonsterAction implements GameAction
                 'type' => 'monster_reward_choice',
                 'payload' => ['icons' => $reward['icons'], 'actor_seat' => $seat->seat_index],
             ];
-            $game->state = $state;
-            // Turn intentionally does NOT end here — ExploreMonsterRewardChoiceAction
-            // sweeps the track and ends the turn once the split is actually chosen.
-        } else {
-            $game->state = $state;
+        }
+
+        $game->state = $state;
+
+        if ($reward['icons'] === 0) {
             ExplorationEngine::sweepAndAdvanceTurn($game, $seat->seat_index);
         }
 
-        return ['type' => 'monster_fought', 'payload' => ['seat_index' => $seat->seat_index, 'reward_position' => $position]];
+        return ['type' => 'monster_fought', 'payload' => ['seat_index' => $seat->seat_index, 'reward_position' => $position, 'bonus_pearl' => $bonusPearl]];
     }
 }

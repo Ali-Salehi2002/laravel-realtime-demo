@@ -1,4 +1,4 @@
-<?php 
+<?php
 
 namespace App\Actions\Game;
 
@@ -20,12 +20,14 @@ class ExplorePassAction implements GameAction
     {
         $state = $game->state;
         $cardIndex = $state['pending']['payload']['card_index'];
+        $trackFull = $state['pending']['payload']['track_full'] ?? false; // NEW
         $queue = $state['pending']['payload']['queue'];
         array_shift($queue);
 
         if (empty($queue)) {
-            $state['board']['exploration_track'][$cardIndex]['status'] = 'unsold'; 
+            $state['board']['exploration_track'][$cardIndex]['status'] = 'unsold';
             $state['pending'] = null;
+            $state['turn']['forced_take'] = $trackFull; // NEW — only known for certain once everyone's passed
         } else {
             $state['pending']['payload']['queue'] = $queue;
             $state['pending']['payload']['current_seat'] = $queue[0];

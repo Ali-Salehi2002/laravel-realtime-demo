@@ -38,10 +38,33 @@ const RACE_ICONS = {
   jellyfish: 'game-icons:jellyfish', nautilus: 'game-icons:nautilus-shell',
 };
 
+const toastMessage = ref(null);
+let toastTimer = null;
+
+function showToast(msg) {
+  toastMessage.value = msg;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { toastMessage.value = null; }, 3500);
+}
+
+const hasAlchemist = computed(() => {
+  if (!state.value || !mySeat.value) return false;
+  return state.value.seats_public.find((s) => s.seat_index === mySeat.value.seatIndex)?.recruited_lords
+    .some((rl) => rl.lord_slug === 'alchemist' && rl.status === 'free') ?? false;
+});
+const selectedSupportRaces = ref([]);
+
 function padSlots(arr, size) {
   const out = [...(arr || [])];
   while (out.length < size) out.push(null);
   return out;
+}
+
+function toggleSupportRace(race) {
+  if (!hasAlchemist.value) { doRequestSupport(race); return; }
+  const i = selectedSupportRaces.value.indexOf(race);
+  if (i === -1) { if (selectedSupportRaces.value.length < 2) selectedSupportRaces.value.push(race); }
+  else selectedSupportRaces.value.splice(i, 1);
 }
 
 function totalKeys(sp) {
@@ -58,6 +81,16 @@ async function loadState() {
   const data = await res.json();
   state.value = data.state;
   gameStatus.value = data.status;
+}
+
+async function confirmSupport() {
+  actionError.value = '';
+  try {
+    await sendAction(props.roomCode, mySeat.value, 'request_support', {
+      race: selectedSupportRaces.value[0], second_race: selectedSupportRaces.value[1] ?? null,
+    });
+    selectedSupportRaces.value = [];
+  } catch (e) { actionError.value = e.message; }
 }
 
 async function loadHand() {
@@ -81,7 +114,16 @@ onMounted(async () => {
   echo.channel(`games.${props.roomCode}`).listen('.state.updated', (e) => {
     state.value = e.state;
     gameStatus.value = e.status;
+
+    if (
+      e.last_event?.type === 'lord_recruited' &&
+      e.last_event.payload.ability_skipped &&
+      mySeat.value?.seatIndex === e.last_event.payload.seat_index
+    ) {
+      showToast('قدرت این لرد در حال حاضر هدفی برای اعمال نداشت.');
+    }
   });
+  
 
   if (mySeat.value) {
     echo.private(`games.${props.roomCode}.seat.${mySeat.value.seatIndex}`)
@@ -167,6 +209,9 @@ async function doRequestSupport(race) {
 </script>
 
 <template>
+
+<div v-if="toastMessage" class="toast">{{ toastMessage }}</div>
+
   <div v-if="state" class="board">
     <header class="topbar">
       <span class="room-tag">{{ roomCode }}</span>
@@ -233,8 +278,13 @@ async function doRequestSupport(race) {
     <section v-if="mySeat" class="action-toolbar">
       <template v-if="isMyTurn && state.turn.phase === 'plot_at_court'">
         <button class="btn-outline small" :disabled="!canPlot" @click="doPlot">نشستن در دربار</button>
-        <button v-for="race in availableCouncilRaces" :key="race" class="race-btn small" @click="doRequestSupport(race)">
+        <button v-for="race in availableCouncilRaces" :key="race" class="race-btn small"
+                :class="{ selected: selectedSupportRaces.includes(race) }"
+                @click="toggleSupportRace(race)">
           <Icon :icon="raceIcon(race)" width="13" height="13" /> {{ state.board.council[race] }}
+        </button>
+        <button v-if="hasAlchemist && selectedSupportRaces.length" class="btn-outline small" @click="confirmSupport">
+          تأیید ({{ selectedSupportRaces.length }}/۲)
         </button>
         <ActivatedPowersPanel :state="state" :hand="hand" :mySeat="mySeat" :roomCode="roomCode" />
       </template>
@@ -380,5 +430,12 @@ async function doRequestSupport(race) {
 
 @media (max-width: 900px) {
   .board-main { grid-template-columns: 1fr; grid-template-areas: "court" "track" "sidebar"; }
+}
+.race-btn.selected { border-color: var(--color-amber); color: var(--color-amber); }
+.toast {
+  position: fixed; top: 1rem; left: 50%; transform: translateX(-50%);
+  background: var(--color-trench); border: 1px solid var(--color-amber); color: var(--color-amber);
+  border-radius: 8px; padding: 0.6rem 1.2rem; font-family: var(--font-fa); font-size: 0.85rem;
+  z-index: 200; box-shadow: 0 0 12px rgba(255, 155, 74, 0.3);
 }
 </style>

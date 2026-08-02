@@ -100,6 +100,8 @@ class RecruitLordAction implements GameAction
         $seat->update(['private_state' => ['hand' => $remainingHand->all()]]);
 
         $ability = $lord->ability;
+        $abilitySkipped = false;
+
         if (($ability['trigger'] ?? null) === 'on_recruit') {
             if ($ability['resolution'] === 'armed') {
                 $state['armed_abilities'][] = [
@@ -112,9 +114,10 @@ class RecruitLordAction implements GameAction
                 ];
             } elseif ($ability['resolution'] === 'immediate') {
                 if (($ability['target'] ?? 'none') === 'none') {
-                    AbilityRegistry::resolve($ability['ability_code'])
-                        ->apply($state, $seat->seat_index, $ability['params']);
-                } } elseif ($ability['ability_code'] === 'opponents_discard_ally') {
+                    AbilityRegistry::resolve($ability['ability_code'])->apply($state, $seat->seat_index, $ability['params']);
+                } elseif ($ability['ability_code'] === 'opponents_discard_ally') {
+                    // Restored — this one's a queue of every opponent deciding in turn, not a
+                    // single targeted choice, so it never belonged in TargetedAbilityRegistry.
                     $queue = [];
                     for ($i = 0; $i < $game->player_count; $i++) {
                         if ($i !== $seat->seat_index) $queue[] = $i;
@@ -130,29 +133,36 @@ class RecruitLordAction implements GameAction
                                 'current_seat' => $queue[0],
                             ],
                         ];
+                    } else {
+                        $abilitySkipped = true; // genuinely no opponents (shouldn't happen outside a 1-player test, but safe)
                     }
                 } else {
                     $resolver = TargetedAbilityRegistry::resolve($ability['ability_code']);
                     $pendingPayload = $resolver->computePending($state, $instanceId, $seat->seat_index, $ability['params']);
                     if ($pendingPayload !== null) {
                         $state['pending'] = ['type' => 'ability_target_choice', 'payload' => $pendingPayload];
+                    } else {
+                        $abilitySkipped = true;
                     }
+                }
             }
         }
 
-        // 7th-Lord / Court-starved trigger check always runs — it only records who's still owed
-        // a final turn, it doesn't end this turn itself, so it's safe to run even if an ability
-        // above just opened a pending choice.
         EndGameEngine::checkAndMaybeStart($state, $seat->seat_index, $game->player_count);
         $game->state = $state;
 
-        // Only actually end the turn if nothing is waiting on a player decision —
-        // if $state['pending'] got set above, ResolveAbilityTargetAction ends the turn later.
         if ($state['pending'] === null) {
             TurnEngine::endAction($game, $seat->seat_index);
         }
 
-        return ['type' => 'lord_recruited', 'payload' => ['seat_index' => $seat->seat_index, 'lord_slug' => $lordSlug]];
+        return [
+            'type' => 'lord_recruited',
+            'payload' => [
+                'seat_index' => $seat->seat_index,
+                'lord_slug' => $lordSlug,
+                'ability_skipped' => $abilitySkipped,
+            ],
+        ];
     }
 
     private function armedSelfDiscount(Game $game, int $seatIndex, ?int &$index = null): int

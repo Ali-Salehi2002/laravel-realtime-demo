@@ -8,7 +8,7 @@ class KeyLedger
     /** [lord_instance_id => key_count] for every currently-free recruited Lord with keys */
     public static function lordKeyCounts(array $seatPublic): array
     {
-        $freeLords = collect($seatPublic['recruited_lords'])->where('status', 'free');
+        $freeLords = collect($seatPublic['recruited_lords'] ?? [])->where('status', 'free');
         if ($freeLords->isEmpty()) return [];
 
         $slugs = $freeLords->pluck('lord_slug')->unique()->values()->all();
@@ -24,7 +24,7 @@ class KeyLedger
 
     public static function totalAvailable(array $seatPublic): int
     {
-        return $seatPublic['free_keys'] + array_sum(self::lordKeyCounts($seatPublic));
+        return ($seatPublic['free_keys'] ?? 0) + array_sum(self::lordKeyCounts($seatPublic));
     }
 
     /**
