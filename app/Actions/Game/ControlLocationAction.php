@@ -7,6 +7,7 @@ use App\Exceptions\GameActionException;
 use App\Models\Game;
 use App\Models\GameSeat;
 use App\Support\Game\Abilities\AbilityRegistry;
+use App\Support\Game\KeyLedger;
 use App\Support\Game\TurnEngine;
 
 class ControlLocationAction implements GameAction
@@ -17,68 +18,58 @@ class ControlLocationAction implements GameAction
         if ($game->state['turn']['phase'] !== 'must_control_location') throw new GameActionException('You are not required to control a Location right now.');
         if (empty($game->state['board']['available_locations'])) throw new GameActionException('No Location is currently available.');
 
-        $sp = collect($game->state['seats_public'])->firstWhere('seat_index', $seat->seat_index);
-        $freeLords = collect($sp['recruited_lords'])->where('status', 'free');
+        $seatPublic = collect($game->state['seats_public'])->firstWhere('seat_index', $seat->seat_index);
+        $plan = KeyLedger::computeSpendPlan($seatPublic);
 
-        if ($freeLords->isNotEmpty()) {
-            $lordInstanceId = $input['cover_lord_instance_id'] ?? null;
-            if ($lordInstanceId === null || ! $freeLords->pluck('instance_id')->contains($lordInstanceId)) {
-                throw new GameActionException('You must choose one of your free Lords to cover with this Location.');
+        if ($plan['needs_choice']) {
+            $selected = $input['cover_lord_instance_ids'] ?? [];
+            foreach ($selected as $id) {
+                if (! array_key_exists($id, $plan['eligible_lords'])) throw new GameActionException('Invalid Lord selection.');
             }
+            $sum = array_sum(array_map(fn ($id) => $plan['eligible_lords'][$id], $selected));
+            if ($sum < $plan['remaining_needed']) throw new GameActionException('Selected Lords do not provide enough Keys.');
         }
-        // No free Lords at all → falls through uncovered. Genuine edge case, see note below.
     }
 
     public function apply(Game $game, GameSeat $seat, array $input): array
     {
         $state = $game->state;
+        $seatPublic = collect($state['seats_public'])->firstWhere('seat_index', $seat->seat_index);
+        $plan = KeyLedger::computeSpendPlan($seatPublic);
+
+        $coverIds = $plan['needs_choice'] ? ($input['cover_lord_instance_ids'] ?? []) : $plan['forced_cover_ids'];
+
         $locationSlug = array_shift($state['board']['available_locations']);
-        $coverLordId = $input['cover_lord_instance_id'] ?? null;
 
         foreach ($state['seats_public'] as &$sp) {
             if ($sp['seat_index'] === $seat->seat_index) {
-                $sp['keys_held'] -= 3;
+                $sp['free_keys'] -= $plan['free_keys_to_spend'];
                 $sp['controlled_locations'][] = $locationSlug;
-                if ($coverLordId !== null) {
-                    foreach ($sp['recruited_lords'] as &$rl) {
-                        if ($rl['instance_id'] === $coverLordId) $rl['status'] = 'covered';
-                    }
-                    unset($rl);
+                foreach ($sp['recruited_lords'] as &$rl) {
+                    if (in_array($rl['instance_id'], $coverIds, true)) $rl['status'] = 'covered';
                 }
+                unset($rl);
             }
         }
         unset($sp);
 
-        if ($coverLordId !== null) {
-            AbilityRegistry::voidArmedAbilities($state, $coverLordId); // covered = power stops, same as disabled
+        foreach ($coverIds as $id) {
+            AbilityRegistry::voidArmedAbilities($state, $id);
         }
 
-        // app/Actions/Game/ControlLocationAction.php — replace the tail of apply(), after the cover-lord block
         if (count($state['board']['location_deck']) > 0) {
             $state['board']['available_locations'][] = array_shift($state['board']['location_deck']);
         }
 
         if ($locationSlug === 'black_chimney') {
-            $state['pending'] = [
-                'type' => 'location_swap_choice',
-                'payload' => ['actor_seat' => $seat->seat_index],
-            ];
+            $state['pending'] = ['type' => 'location_swap_choice', 'payload' => ['actor_seat' => $seat->seat_index]];
             $game->state = $state;
-            return ['type' => 'location_controlled', 'payload' => [
-                'seat_index' => $seat->seat_index,
-                'location_slug' => $locationSlug,
-                'covered_lord_instance_id' => $coverLordId,
-            ]];
-            // turn intentionally stays put — ResolveLocationSwapAction finishes it
+            return ['type' => 'location_controlled', 'payload' => ['seat_index' => $seat->seat_index, 'location_slug' => $locationSlug, 'covered_lord_instance_ids' => $coverIds]];
         }
 
         $game->state = $state;
-        TurnEngine::endAction($game, $seat->seat_index);
+        TurnEngine::endAction($game, $seat->seat_index); // re-checks in case KeyLedger still shows >= 3
 
-        return ['type' => 'location_controlled', 'payload' => [
-            'seat_index' => $seat->seat_index,
-            'location_slug' => $locationSlug,
-            'covered_lord_instance_id' => $coverLordId,
-        ]];
+        return ['type' => 'location_controlled', 'payload' => ['seat_index' => $seat->seat_index, 'location_slug' => $locationSlug, 'covered_lord_instance_ids' => $coverIds]];
     }
 }

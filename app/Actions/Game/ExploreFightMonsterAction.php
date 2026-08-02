@@ -49,8 +49,7 @@ class ExploreFightMonsterAction implements GameAction
         $reward = self::THREAT_REWARDS[$position];
 
         foreach ($state['seats_public'] as &$sp) {
-            if ($sp['seat_index'] === $seat->seat_index) $sp['keys_held'] += $reward['keys'];
-            // NOTE: 3+ Keys should force Control Location — still not wired up here.
+            if ($sp['seat_index'] === $seat->seat_index) $sp['free_keys'] += $reward['keys'];
         }
         unset($sp);
 

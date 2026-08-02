@@ -13,7 +13,8 @@ class TurnEngine
         $state = $game->state;
         $seatPublic = collect($state['seats_public'])->firstWhere('seat_index', $actingSeat);
 
-        if ($seatPublic['keys_held'] >= 3) {
+        $total = KeyLedger::totalAvailable($seatPublic);
+        if ($total >= 3) {
             $state['turn']['phase'] = 'must_control_location';
             $game->state = $state;
             return 'must_control_location';

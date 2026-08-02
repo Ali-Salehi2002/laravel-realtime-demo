@@ -1,3 +1,4 @@
+<!-- resources/js/Components/ControlLocationPanel.vue -->
 <script setup>
 import { computed, ref } from 'vue';
 import LordCard from './LordCard.vue';
@@ -12,30 +13,45 @@ const props = defineProps({
 
 const error = ref('');
 const busy = ref(false);
-const selectedLordId = ref(null);
+const selectedIds = ref([]);
 
-const myFreeLords = computed(() => {
-  const sp = props.state.seats_public.find((s) => s.seat_index === props.mySeat.seatIndex);
-  return sp ? sp.recruited_lords.filter((rl) => rl.status === 'free') : [];
+const mySeatPublic = computed(() => props.state.seats_public.find((s) => s.seat_index === props.mySeat.seatIndex));
+
+const plan = computed(() => {
+  const sp = mySeatPublic.value;
+  const freeKeysToSpend = Math.min(sp.free_keys, 3);
+  const remaining = 3 - freeKeysToSpend;
+  const freeLords = sp.recruited_lords.filter((rl) => rl.status === 'free' && (props.lordDefs[rl.lord_slug]?.key_count ?? 0) > 0);
+  const eligible = Object.fromEntries(freeLords.map((rl) => [rl.instance_id, props.lordDefs[rl.lord_slug].key_count]));
+  const totalLordKeys = Object.values(eligible).reduce((a, b) => a + b, 0);
+
+  if (remaining <= 0) return { freeKeysToSpend, needsChoice: false, remaining: 0, eligible: {}, forcedIds: [] };
+  if (totalLordKeys <= remaining) return { freeKeysToSpend, needsChoice: false, remaining, eligible: {}, forcedIds: Object.keys(eligible) };
+  return { freeKeysToSpend, needsChoice: true, remaining, eligible, forcedIds: [] };
 });
 
-const hasFreeLords = computed(() => myFreeLords.value.length > 0);
-const canConfirm = computed(() => !hasFreeLords.value || selectedLordId.value !== null);
+const selectedSum = computed(() => selectedIds.value.reduce((sum, id) => sum + plan.value.eligible[id], 0));
+const canConfirm = computed(() => !plan.value.needsChoice || selectedSum.value >= plan.value.remaining);
+
+function toggle(id) {
+  const i = selectedIds.value.indexOf(id);
+  if (i === -1) selectedIds.value.push(id);
+  else selectedIds.value.splice(i, 1);
+}
+
+function lordSlugFor(id) {
+  return mySeatPublic.value.recruited_lords.find((rl) => rl.instance_id === id)?.lord_slug;
+}
 
 const availableLocation = computed(() => props.state.board.available_locations?.[0] ?? null);
 
 async function confirm() {
-  error.value = '';
-  busy.value = true;
+  error.value = ''; busy.value = true;
   try {
-    const input = {};
-    if (hasFreeLords.value) input.cover_lord_instance_id = selectedLordId.value;
+    const input = plan.value.needsChoice ? { cover_lord_instance_ids: selectedIds.value } : {};
     await sendAction(props.roomCode, props.mySeat, 'control_location', input);
-  } catch (e) {
-    error.value = e.message;
-  } finally {
-    busy.value = false;
-  }
+  } catch (e) { error.value = e.message; }
+  finally { busy.value = false; }
 }
 </script>
 
@@ -45,20 +61,29 @@ async function confirm() {
       <p class="overlay-title">کنترل منطقه</p>
       <p class="overlay-sub" v-if="availableLocation">شما در حال گرفتن «{{ availableLocation }}» هستید</p>
 
-      <template v-if="hasFreeLords">
-        <p class="mini-label">یکی از لردهای آزاد خود را برای پوشاندن انتخاب کنید:</p>
+      <template v-if="!plan.needsChoice && plan.forcedIds.length">
+        <p class="mini-label">این لردها زیر منطقه پوشیده می‌شوند — چاره‌ای نیست:</p>
         <div class="lord-row">
-          <div
-            v-for="rl in myFreeLords" :key="rl.instance_id"
-            class="pickable" :class="{ selected: selectedLordId === rl.instance_id }"
-            @click="selectedLordId = rl.instance_id"
-          >
-            <LordCard v-bind="lordDefs[rl.lord_slug] || { name_fa: rl.lord_slug }" />
+          <LordCard v-for="id in plan.forcedIds" :key="id" v-bind="lordDefs[lordSlugFor(id)] || {}" />
+        </div>
+      </template>
+
+      <template v-else-if="!plan.needsChoice">
+        <p class="mini-label">این منطقه بدون پوشاندن هیچ لردی، فقط با مروارید‌های آزاد گرفته می‌شود</p>
+      </template>
+
+      <template v-else>
+        <p class="mini-label">
+          {{ plan.remaining }} کلید دیگر لازم است — لردهایی برای پوشاندن انتخاب کنید
+          (انتخاب فعلی: {{ selectedSum }} کلید)
+        </p>
+        <div class="lord-row">
+          <div v-for="(kc, id) in plan.eligible" :key="id" class="pickable" :class="{ selected: selectedIds.includes(id) }" @click="toggle(id)">
+            <LordCard v-bind="lordDefs[lordSlugFor(id)] || {}" />
           </div>
         </div>
-        <p class="warning-note">لرد انتخابی قدرت خود را برای همیشه از دست می‌دهد</p>
+        <p class="warning-note">لردهای انتخابی قدرت خود را برای همیشه از دست می‌دهند</p>
       </template>
-      <p v-else class="mini-label">شما هیچ لرد آزادی ندارید — این منطقه بدون پوشش گرفته می‌شود</p>
 
       <button class="btn-amber" :disabled="busy || !canConfirm" @click="confirm">تأیید</button>
       <p v-if="error" class="overlay-error">{{ error }}</p>

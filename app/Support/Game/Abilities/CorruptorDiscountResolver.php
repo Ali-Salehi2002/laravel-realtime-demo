@@ -32,7 +32,6 @@ class CorruptorDiscountResolver implements TargetedAbilityResolver
         foreach ($state['seats_public'] as &$sp) {
             if ($sp['seat_index'] === $pendingPayload['actor_seat']) {
                 $sp['pearls'] -= 5;
-                $sp['keys_held'] += $lord->key_count;
                 $sp['recruited_lords'][] = ['instance_id' => (string) Str::uuid(), 'lord_slug' => $slug, 'status' => 'free'];
             }
         }

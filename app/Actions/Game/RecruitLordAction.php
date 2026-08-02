@@ -78,7 +78,6 @@ class RecruitLordAction implements GameAction
             if ($sp['seat_index'] === $seat->seat_index) {
                 $sp['pearls'] -= $pearlsNeeded;
                 $sp['affiliated_allies'][] = $affiliated;
-                $sp['keys_held'] += $lord->key_count;
                 $sp['recruited_lords'][] = ['instance_id' => $instanceId, 'lord_slug' => $lordSlug, 'status' => 'free'];
             }
         }

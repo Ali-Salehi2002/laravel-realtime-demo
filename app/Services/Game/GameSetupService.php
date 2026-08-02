@@ -71,7 +71,7 @@ class GameSetupService
         $seatsPublic = $game->seats()->orderBy('seat_index')->get()->map(fn ($seat) => [
             'seat_index' => $seat->seat_index,
             'pearls' => 1,
-            'keys_held' => 0,
+            'free_keys' => 0,
             'affiliated_allies' => [],
             'recruited_lords' => [],
             'controlled_locations' => [],

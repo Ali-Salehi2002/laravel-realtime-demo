@@ -1,3 +1,4 @@
+<!-- resources/js/Pages/Board.vue -->
 <script setup>
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { Icon } from '@iconify/vue';
@@ -41,6 +42,13 @@ function padSlots(arr, size) {
   const out = [...(arr || [])];
   while (out.length < size) out.push(null);
   return out;
+}
+
+function totalKeys(sp) {
+  const lordKeys = sp.recruited_lords
+    .filter((rl) => rl.status === 'free')
+    .reduce((sum, rl) => sum + (lordDefs.value[rl.lord_slug]?.key_count ?? 0), 0);
+  return sp.free_keys + lordKeys;
 }
 
 registerHandUpdater((newHand) => { hand.value = newHand; });
@@ -167,23 +175,21 @@ async function doRequestSupport(race) {
 
     <div class="board-main">
       <section class="zone zone-court">
-        <h2 class="zone-label">دربار</h2>
+        <div class="court-header">
+          <h2 class="zone-label">دربار</h2>
+          <div class="council-inline">
+            <span v-for="race in RACES" :key="race" class="council-chip">
+              <Icon :icon="raceIcon(race)" width="15" height="15" :style="{ color: `var(--race-${race})` }" />
+              {{ state.board.council[race] }}
+            </span>
+          </div>
+        </div>
         <div class="slot-row">
           <div v-for="(slug, i) in courtSlots" :key="'court-' + i"
                class="slot lord-slot" :class="{ filled: slug, selectable: slug }"
                @click="openLordZoom(slug)">
             <LordCard v-if="slug" v-bind="lordDefs[slug] || { name_fa: slug }" />
             <span v-else class="slot-index">{{ i + 1 }}</span>
-          </div>
-        </div>
-      </section>
-
-      <section class="zone zone-council">
-        <h2 class="zone-label">شورا</h2>
-        <div class="pile-row">
-          <div v-for="race in RACES" :key="race" class="pile">
-            <Icon :icon="raceIcon(race)" width="18" height="18" :style="{ color: `var(--race-${race})` }" />
-            <span class="pile-count">{{ state.board.council[race] }}</span>
           </div>
         </div>
       </section>
@@ -246,7 +252,7 @@ async function doRequestSupport(race) {
         <div class="seat-stats">
           <span class="seat-name">{{ seatLabel(sp.seat_index) }}</span>
           <span class="seat-stat"><Icon icon="mdi:circle-outline" width="13" height="13" /> {{ sp.pearls }}</span>
-          <span class="seat-stat"><Icon icon="mdi:key" width="13" height="13" /> {{ sp.keys_held }}</span>
+          <span class="seat-stat"><Icon icon="mdi:key" width="13" height="13" /> {{ totalKeys(sp) }}</span>
         </div>
         <PlayerTableau :seatPublic="sp" :lordDefs="lordDefs" @zoom-lord="openLordZoom" />
       </div>
@@ -303,37 +309,38 @@ async function doRequestSupport(race) {
 .turn-indicator.mine { color: var(--color-amber); font-weight: 600; }
 
 .board-main {
+  flex: 1 1 auto;              /* claims leftover vertical space, not seats-strip */
   display: grid;
-  grid-template-columns: 3fr 1fr;
-  grid-template-areas: "court sidebar" "council sidebar" "track sidebar";
+  grid-template-columns: 1fr 170px;
+  grid-template-areas: "court sidebar" "track sidebar";
+  align-content: center;       /* centers the two rows within that reclaimed space */
   gap: 1px;
   background: var(--color-current);
 }
-.zone { background: var(--color-abyss); padding: 0.65rem 1.1rem; }
+.zone { background: var(--color-abyss); padding: 1.25rem 1.75rem; }
 .zone-court { grid-area: court; }
-.zone-council { grid-area: council; }
 .zone-track { grid-area: track; }
 .zone-sidebar { grid-area: sidebar; display: flex; flex-direction: column; gap: 1px; background: var(--color-current); }
-.sidebar-block { background: var(--color-abyss); padding: 0.5rem 0.85rem; }
+.sidebar-block { background: var(--color-abyss); padding: 0.6rem 0.8rem; }
 
-.zone-label { font-family: var(--font-fa); font-size: 0.72rem; color: var(--color-pearl-dim); margin-bottom: 0.4rem; }
+.court-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.6rem; }
+.council-inline { display: flex; gap: 0.7rem; }
+.council-chip { display: flex; align-items: center; gap: 0.25rem; font-family: var(--font-mono); font-size: 0.72rem; color: var(--color-pearl-dim); }
 
-.slot-row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
-.slot { position: relative; display: flex; align-items: center; justify-content: center; border: 1.5px dashed var(--color-current); border-radius: 8px; color: var(--color-pearl-dim); }
-.lord-slot { width: 92px; height: 128px; } /* bumped up — Court cards need room to stay legible */
-.card-slot { width: 60px; height: 84px; }
+.zone-label { font-family: var(--font-fa); font-size: 0.75rem; color: var(--color-pearl-dim); }
+
+.slot-row { display: flex; gap: 0.75rem; flex-wrap: wrap; }
+.slot { position: relative; display: flex; align-items: center; justify-content: center; border: 1.5px dashed var(--color-current); border-radius: 10px; color: var(--color-pearl-dim); }
+.lord-slot { width: 108px; height: 150px; }
+.card-slot { width: 92px; height: 128px; }
 .loc-slot { width: 100%; height: 44px; }
 .slot.filled { border-style: solid; border-color: transparent; }
 .slot.selectable { cursor: pointer; transition: transform 0.15s ease; }
 .slot.selectable:hover { transform: translateY(-3px); }
 .slot.offered { overflow: visible; border-color: var(--color-amber) !important; box-shadow: 0 0 10px rgba(255, 155, 74, 0.5); }
-.slot-index { font-family: var(--font-mono); font-size: 0.75rem; opacity: 0.4; }
+.slot-index { font-family: var(--font-mono); font-size: 0.85rem; opacity: 0.4; }
 .loc-name { font-family: var(--font-fa); font-size: 0.72rem; color: var(--color-pearl); }
 .loc-list { display: flex; flex-direction: column; gap: 0.4rem; }
-
-.pile-row { display: flex; gap: 0.6rem; flex-wrap: wrap; }
-.pile { display: flex; flex-direction: column; align-items: center; gap: 0.2rem; }
-.pile-count { font-family: var(--font-mono); font-size: 0.7rem; color: var(--color-pearl-dim); }
 
 .offer-inline { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 0.3rem; display: flex; gap: 0.3rem; white-space: nowrap; z-index: 2; }
 .mini-btn { font-family: var(--font-fa); font-size: 0.7rem; border-radius: 6px; padding: 0.2rem 0.55rem; cursor: pointer; border: none; }
@@ -346,8 +353,13 @@ async function doRequestSupport(race) {
 .mini-label { font-size: 0.78rem; color: var(--color-pearl-dim); }
 .action-error { color: var(--color-amber); font-size: 0.75rem; width: 100%; }
 
-.seats-strip { flex: 1 1 auto; display: flex; gap: 1.25rem; flex-wrap: wrap; align-content: flex-start; padding: 1.25rem 1.5rem; }
-.seat-block { border: 1px solid var(--color-current); border-radius: 10px; padding: 0.85rem 1.1rem; min-width: 220px; cursor: pointer; }
+.seats-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); /* stretches to fill the row evenly, any player count */
+  gap: 1.25rem;
+  padding: 1.25rem 1.5rem;
+}
+.seat-block { border: 1px solid var(--color-current); border-radius: 10px; padding: 0.85rem 1.1rem; cursor: pointer; }
 .seat-block:hover { border-color: var(--color-pearl-dim); }
 .seat-block.active { border-color: var(--color-teal); box-shadow: 0 0 10px rgba(53, 216, 196, 0.3); }
 .seat-stats { display: flex; align-items: center; gap: 0.8rem; margin-bottom: 0.6rem; font-family: var(--font-fa); font-size: 0.85rem; }
@@ -367,6 +379,6 @@ async function doRequestSupport(race) {
 .loading { padding: 2rem; color: var(--color-pearl-dim); font-family: var(--font-fa); min-height: 100vh; display: flex; align-items: center; justify-content: center; }
 
 @media (max-width: 900px) {
-  .board-main { grid-template-columns: 1fr; grid-template-areas: "court" "council" "track" "sidebar"; }
+  .board-main { grid-template-columns: 1fr; grid-template-areas: "court" "track" "sidebar"; }
 }
 </style>
