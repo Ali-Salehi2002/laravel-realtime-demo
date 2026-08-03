@@ -30,6 +30,7 @@ class GameActionController extends Controller
         'opportunist_refresh_court' => \App\Actions\Game\OpportunistRefreshCourtAction::class,
         'oracle_discard_council' => \App\Actions\Game\OracleDiscardCouncilAction::class,
         'slaver_discard_for_pearls' => \App\Actions\Game\SlaverDiscardForPearlsAction::class,
+        'control_location_draw' => \App\Actions\Game\ControlLocationDrawAction::class,
     ];
 
     public function handle(Request $request, string $roomCode)

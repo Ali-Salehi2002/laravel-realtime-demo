@@ -17,6 +17,7 @@ import SeatAlliesOverlay from '../Components/SeatAlliesOverlay.vue';
 import { makeEcho } from '../echo';
 import { findMySeat } from '../seatIdentity';
 import { sendAction, registerHandUpdater } from '../gameActions';
+import LocationZoomOverlay from '../Components/LocationZoomOverlay.vue';
 
 const props = defineProps({ roomCode: String, seatNames: Object });
 
@@ -30,6 +31,8 @@ const recruitTarget = ref(null);
 const buyBusy = ref(false);
 const zoomLordSlug = ref(null);
 const expandedSeat = ref(null);
+const locationDefs = ref({});
+const zoomLocationSlug = ref(null);
 let echo;
 
 const RACES = ['octopus', 'crab', 'seahorse', 'jellyfish', 'nautilus'];
@@ -76,6 +79,10 @@ function totalKeys(sp) {
 
 registerHandUpdater((newHand) => { hand.value = newHand; });
 
+async function loadLocationDefs() {
+  locationDefs.value = await (await fetch('/locations')).json();
+}
+
 async function loadState() {
   const res = await fetch(`/rooms/${props.roomCode}/state`);
   const data = await res.json();
@@ -108,7 +115,7 @@ async function loadLordDefs() {
 }
 
 onMounted(async () => {
-  await Promise.all([loadState(), loadHand(), loadLordDefs()]);
+  await Promise.all([loadState(), loadHand(), loadLordDefs(), loadLocationDefs()]);
 
   echo = makeEcho(mySeat.value?.token ?? null);
   echo.channel(`games.${props.roomCode}`).listen('.state.updated', (e) => {
@@ -266,10 +273,10 @@ async function doRequestSupport(race) {
         <div class="sidebar-block">
           <h2 class="zone-label">مناطق</h2>
           <div class="loc-list">
-            <div v-for="(slug, i) in padSlots(state.board.available_locations, 1)" :key="'loc-' + i" class="slot loc-slot" :class="{ filled: slug }">
-              <span v-if="slug" class="loc-name">{{ slug }}</span>
-              <span v-else class="slot-index">—</span>
+            <div v-for="slug in state.board.available_locations" :key="slug" class="loc-entry" @click="zoomLocationSlug = slug">
+              {{ locationDefs[slug]?.name_fa || slug }}
             </div>
+            <p v-if="!state.board.available_locations.length" class="slot-index">—</p>
           </div>
         </div>
       </aside>
@@ -304,7 +311,10 @@ async function doRequestSupport(race) {
           <span class="seat-stat"><Icon icon="mdi:circle-outline" width="13" height="13" /> {{ sp.pearls }}</span>
           <span class="seat-stat"><Icon icon="mdi:key" width="13" height="13" /> {{ totalKeys(sp) }}</span>
         </div>
-        <PlayerTableau :seatPublic="sp" :lordDefs="lordDefs" @zoom-lord="openLordZoom" />
+        <PlayerTableau
+          :seatPublic="sp" :lordDefs="lordDefs" :locationDefs="locationDefs"
+          @zoom-lord="openLordZoom" @zoom-location="zoomLocationSlug = $event"
+        />
       </div>
     </section>
 
@@ -318,7 +328,12 @@ async function doRequestSupport(race) {
       </div>
     </section>
 
-    <ControlLocationPanel v-if="showControlLocation" :state="state" :lordDefs="lordDefs" :mySeat="mySeat" :roomCode="roomCode" />
+    <ControlLocationPanel
+      v-if="showControlLocation"
+      :state="state" :lordDefs="lordDefs" :locationDefs="locationDefs"
+      :mySeat="mySeat" :roomCode="roomCode"
+      @zoom-location="zoomLocationSlug = $event"
+    />
     <PendingInteractionOverlay v-if="state.pending && state.pending.type !== 'ally_buy_offer'" :pending="state.pending" :state="state" :mySeat="mySeat" :lordDefs="lordDefs" :roomCode="roomCode" :hand="hand" />
     <RecruitLordPanel
       v-if="recruitTarget"
@@ -338,6 +353,11 @@ async function doRequestSupport(race) {
       :canRecruit="zoomCanRecruit"
       @close="zoomLordSlug = null"
       @recruit="confirmRecruitFromZoom"
+    />
+    <LocationZoomOverlay
+      v-if="zoomLocationSlug"
+      :locationDef="locationDefs[zoomLocationSlug] || { name_fa: zoomLocationSlug, description_fa: '' }"
+      @close="zoomLocationSlug = null"
     />
     <SeatAlliesOverlay
       v-if="expandedSeatPublic"
@@ -438,4 +458,6 @@ async function doRequestSupport(race) {
   border-radius: 8px; padding: 0.6rem 1.2rem; font-family: var(--font-fa); font-size: 0.85rem;
   z-index: 200; box-shadow: 0 0 12px rgba(255, 155, 74, 0.3);
 }
+.loc-entry { font-family: var(--font-fa); font-size: 0.72rem; color: var(--color-pearl); border: 1px solid var(--color-current); border-radius: 6px; padding: 0.3rem 0.6rem; cursor: pointer; margin-bottom: 0.3rem; }
+.loc-entry:hover { border-color: var(--color-teal); }
 </style>

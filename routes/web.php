@@ -17,3 +17,4 @@ Route::get('/rooms/{roomCode}/play', [GameRoomController::class, 'play'])->name(
 Route::get('/rooms/{roomCode}/state', [GameRoomController::class, 'state'])->name('rooms.state');
 Route::post('/rooms/{roomCode}/hand', [GameRoomController::class, 'hand'])->name('rooms.hand');
 Route::get('/lords', fn () => response()->json(\App\Models\Lord::all()->keyBy('slug')))->name('lords.index');
+Route::get('/locations', fn () => response()->json(\App\Models\LocationTile::all()->keyBy('slug')))->name('locations.index');

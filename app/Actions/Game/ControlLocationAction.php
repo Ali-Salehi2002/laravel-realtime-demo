@@ -16,7 +16,11 @@ class ControlLocationAction implements GameAction
     {
         if ($game->state['turn']['active_seat'] !== $seat->seat_index) throw new GameActionException('It is not your turn.');
         if ($game->state['turn']['phase'] !== 'must_control_location') throw new GameActionException('You are not required to control a Location right now.');
-        if (empty($game->state['board']['available_locations'])) throw new GameActionException('No Location is currently available.');
+
+        $locationSlug = $input['location_slug'] ?? null;
+        if (! in_array($locationSlug, $game->state['board']['available_locations'], true)) {
+            throw new GameActionException('That Location is not currently available.');
+        }
 
         $seatPublic = collect($game->state['seats_public'])->firstWhere('seat_index', $seat->seat_index);
         $plan = KeyLedger::computeSpendPlan($seatPublic);
@@ -38,8 +42,10 @@ class ControlLocationAction implements GameAction
         $plan = KeyLedger::computeSpendPlan($seatPublic);
 
         $coverIds = $plan['needs_choice'] ? ($input['cover_lord_instance_ids'] ?? []) : $plan['forced_cover_ids'];
+        $locationSlug = $input['location_slug'];
 
-        $locationSlug = array_shift($state['board']['available_locations']);
+        $idx = array_search($locationSlug, $state['board']['available_locations'], true);
+        array_splice($state['board']['available_locations'], $idx, 1); // only the chosen tile leaves — everything else stays face-up for opponents
 
         foreach ($state['seats_public'] as &$sp) {
             if ($sp['seat_index'] === $seat->seat_index) {
@@ -57,10 +63,6 @@ class ControlLocationAction implements GameAction
             AbilityRegistry::voidArmedAbilities($state, $id);
         }
 
-        if (count($state['board']['location_deck']) > 0) {
-            $state['board']['available_locations'][] = array_shift($state['board']['location_deck']);
-        }
-
         if ($locationSlug === 'black_chimney') {
             $state['pending'] = ['type' => 'location_swap_choice', 'payload' => ['actor_seat' => $seat->seat_index]];
             $game->state = $state;
@@ -68,7 +70,7 @@ class ControlLocationAction implements GameAction
         }
 
         $game->state = $state;
-        TurnEngine::endAction($game, $seat->seat_index); // re-checks in case KeyLedger still shows >= 3
+        TurnEngine::endAction($game, $seat->seat_index);
 
         return ['type' => 'location_controlled', 'payload' => ['seat_index' => $seat->seat_index, 'location_slug' => $locationSlug, 'covered_lord_instance_ids' => $coverIds]];
     }

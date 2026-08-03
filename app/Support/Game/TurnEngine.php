@@ -5,6 +5,7 @@ namespace App\Support\Game;
 use App\Models\Game;
 use App\Support\Game\Abilities\AbilityRegistry;
 use App\Support\Game\Abilities\PassiveModifiers;
+use App\Support\Game\KeyLedger;
 
 class TurnEngine
 {
@@ -16,6 +17,7 @@ class TurnEngine
         $total = KeyLedger::totalAvailable($seatPublic);
         if ($total >= 3) {
             $state['turn']['phase'] = 'must_control_location';
+            $state['turn']['location_draw_used'] = false; // reset each time this resolution begins
             $game->state = $state;
             return 'must_control_location';
         }
