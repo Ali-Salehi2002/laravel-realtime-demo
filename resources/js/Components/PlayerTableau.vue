@@ -36,13 +36,229 @@ defineEmits(['zoom-lord', 'zoom-location']);
 </template>
 
 <style scoped>
-.tableau { display: flex; flex-direction: column; gap: 0.5rem; font-family: var(--font-fa); }
-.tableau-row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
-.lord-wrap { position: relative; cursor: pointer; transition: transform 0.15s ease; }
-.lord-wrap:hover { transform: translateY(-3px); }
-.lord-wrap.covered, .lord-wrap.disabled { opacity: 0.45; }
-.status-tag { position: absolute; bottom: 2px; left: 2px; right: 2px; font-size: 0.6rem; text-align: center; color: var(--color-amber); background: rgba(5, 10, 15, 0.85); border-radius: 4px; padding: 1px 2px; }
-.loc-chip { border: 1px solid var(--color-teal); border-radius: 999px; padding: 0.2rem 0.7rem; font-size: 0.75rem; color: var(--color-teal); cursor: pointer; }
-.loc-chip:hover { background: rgba(53, 216, 196, 0.1); }
-.empty-note { font-size: 0.78rem; color: var(--color-pearl-dim); }
+.tableau {
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.38rem;
+
+  font-family: var(--font-fa);
+}
+
+.tableau-row {
+  min-width: 0;
+  min-height: 0;
+
+  display: flex;
+  align-items: center;
+  gap: 0.32rem;
+
+  overflow: hidden;
+}
+
+/* =========================================================
+   RECRUITED LORDS
+   ========================================================= */
+
+.lord-wrap {
+  position: relative;
+  flex: 0 1 clamp(38px, 4vw, 58px);
+
+  min-width: 34px;
+  max-width: 58px;
+  aspect-ratio: 108 / 150;
+
+  overflow: hidden;
+
+  border: 1px solid transparent;
+  border-radius: 7px;
+
+  cursor: pointer;
+
+  transition:
+    transform 150ms ease,
+    filter 150ms ease,
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.lord-wrap :deep(.lord-card) {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.lord-wrap:hover {
+  z-index: 3;
+
+  transform: translateY(-3px) scale(1.035);
+  filter: brightness(1.08);
+
+  border-color: color-mix(
+    in srgb,
+    var(--color-teal) 50%,
+    transparent
+  );
+
+  box-shadow:
+    0 7px 15px rgba(0, 0, 0, 0.28),
+    0 0 10px color-mix(
+      in srgb,
+      var(--color-teal) 18%,
+      transparent
+    );
+}
+
+.lord-wrap.covered,
+.lord-wrap.disabled {
+  opacity: 0.48;
+  filter: grayscale(0.3);
+}
+
+.lord-wrap.covered:hover,
+.lord-wrap.disabled:hover {
+  opacity: 0.7;
+}
+
+.status-tag {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  left: 2px;
+
+  overflow: hidden;
+
+  padding: 1px 2px;
+
+  border: 1px solid color-mix(
+    in srgb,
+    var(--color-amber) 30%,
+    transparent
+  );
+  border-radius: 4px;
+
+  background: rgba(5, 10, 15, 0.88);
+  color: var(--color-amber);
+
+  font-size: clamp(0.48rem, 0.55vw, 0.58rem);
+  line-height: 1.3;
+  text-align: center;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  pointer-events: none;
+}
+
+/* =========================================================
+   CONTROLLED LOCATIONS
+   ========================================================= */
+
+.loc-chip {
+  min-width: 0;
+  max-width: 150px;
+  overflow: hidden;
+
+  display: inline-flex;
+  align-items: center;
+
+  padding: 0.2rem 0.52rem;
+
+  border: 1px solid color-mix(
+    in srgb,
+    var(--color-teal) 60%,
+    var(--color-current)
+  );
+  border-radius: 999px;
+
+  background: color-mix(
+    in srgb,
+    var(--color-teal) 5%,
+    transparent
+  );
+
+  color: var(--color-teal);
+  font-size: clamp(0.58rem, 0.67vw, 0.7rem);
+
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+
+  transition:
+    background 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    transform 150ms ease;
+}
+
+.loc-chip::before {
+  content: "";
+  width: 5px;
+  height: 5px;
+  flex: 0 0 auto;
+
+  margin-inline-end: 0.3rem;
+
+  border-radius: 50%;
+  background: currentColor;
+
+  box-shadow: 0 0 5px currentColor;
+}
+
+.loc-chip:hover {
+  border-color: var(--color-teal);
+
+  background: color-mix(
+    in srgb,
+    var(--color-teal) 12%,
+    transparent
+  );
+
+  color: var(--color-pearl);
+  transform: translateY(-1px);
+}
+
+/* =========================================================
+   EMPTY STATE
+   ========================================================= */
+
+.empty-note {
+  margin: auto;
+
+  color: var(--color-pearl-dim);
+  font-size: 0.7rem;
+  opacity: 0.65;
+  text-align: center;
+}
+
+/* =========================================================
+   COMPACT SCREENS
+   ========================================================= */
+
+@media (max-width: 1100px), (max-height: 760px) {
+  .tableau {
+    gap: 0.25rem;
+  }
+
+  .tableau-row {
+    gap: 0.22rem;
+  }
+
+  .lord-wrap {
+    flex-basis: clamp(32px, 3.5vw, 45px);
+    max-width: 45px;
+  }
+
+  .loc-chip {
+    max-width: 110px;
+    padding: 0.14rem 0.4rem;
+    font-size: 0.6rem;
+  }
+}
 </style>

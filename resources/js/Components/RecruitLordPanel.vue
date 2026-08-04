@@ -126,21 +126,609 @@ async function confirm() {
 </template>
 
 <style scoped>
-.overlay-backdrop { position: fixed; inset: 0; background: rgba(5,10,15,0.8); display: flex; align-items: center; justify-content: center; z-index: 60; }
-.overlay-panel { background: var(--color-trench); border: 1px solid var(--color-current); border-radius: 16px; padding: 2rem; width: min(92vw, 640px); font-family: var(--font-fa); text-align: center; max-height: 85vh; overflow-y: auto; }
-.overlay-title { font-family: var(--font-display); font-size: 1.2rem; color: var(--color-pearl); margin-bottom: 0.4rem; }
-.overlay-sub { color: var(--color-pearl-dim); font-size: 0.82rem; margin-bottom: 1rem; }
-.hand-row { display: flex; gap: 0.6rem; flex-wrap: wrap; justify-content: center; margin-bottom: 1rem; }
-.pickable { cursor: pointer; border-radius: 10px; padding: 3px; transition: box-shadow 0.15s ease; }
-.pickable.selected { box-shadow: 0 0 0 2px var(--color-teal); }
-.affiliate-picker { border-top: 1px dashed var(--color-current); padding-top: 0.75rem; margin-bottom: 1rem; }
-.mini-label { font-size: 0.8rem; color: var(--color-amber); margin-bottom: 0.5rem; }
-.status-row { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; font-size: 0.78rem; color: var(--color-amber); margin-bottom: 1rem; }
-.status-row .ok { color: var(--color-teal); }
-.overlay-actions { display: flex; gap: 0.75rem; justify-content: center; }
-.btn-amber { background: var(--color-amber); color: var(--color-abyss); border: none; border-radius: 8px; padding: 0.55rem 1.2rem; font-weight: 600; cursor: pointer; font-family: var(--font-fa); }
-.btn-amber:disabled { opacity: 0.35; cursor: not-allowed; }
-.btn-outline { background: transparent; color: var(--color-teal); border: 1px solid var(--color-teal); border-radius: 8px; padding: 0.55rem 1.2rem; cursor: pointer; font-family: var(--font-fa); }
-.overlay-error { color: var(--color-amber); font-size: 0.8rem; margin-top: 0.75rem; }
-.pickable.group-start { margin-inline-start: 10px; }
+/* =========================================================
+   OVERLAY
+   ========================================================= */
+
+.overlay-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+
+  display: grid;
+  place-items: center;
+
+  padding: clamp(0.65rem, 2vw, 1.5rem);
+
+  background:
+    radial-gradient(
+      circle at 50% 35%,
+      color-mix(in srgb, var(--color-teal) 7%, transparent),
+      transparent 40%
+    ),
+    rgba(3, 8, 13, 0.86);
+
+  backdrop-filter: blur(6px);
+}
+
+.overlay-panel {
+  width: min(94vw, 760px);
+  max-height: min(90vh, 760px);
+  max-height: min(90dvh, 760px);
+  min-width: 0;
+  overflow: hidden;
+
+  display: grid;
+  grid-template-rows: auto auto minmax(0, 1fr) auto auto auto;
+  gap: 0.75rem;
+
+  padding: clamp(1rem, 2.3vw, 1.6rem);
+
+  border: 1px solid color-mix(
+    in srgb,
+    var(--color-current) 72%,
+    var(--color-teal) 28%
+  );
+  border-radius: 16px;
+
+  background:
+    linear-gradient(
+      145deg,
+      color-mix(in srgb, var(--color-trench) 94%, var(--color-teal) 6%),
+      color-mix(in srgb, var(--color-abyss) 88%, var(--color-trench))
+    );
+
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.04),
+    0 24px 70px rgba(0, 0, 0, 0.52),
+    0 0 30px color-mix(
+      in srgb,
+      var(--color-teal) 8%,
+      transparent
+    );
+
+  font-family: var(--font-fa);
+  text-align: center;
+}
+
+/* =========================================================
+   HEADER
+   ========================================================= */
+
+.overlay-title {
+  margin: 0;
+
+  color: var(--color-pearl);
+  font-family: var(--font-display);
+  font-size: clamp(1rem, 2vw, 1.25rem);
+  font-weight: 700;
+}
+
+.overlay-title::after {
+  content: "";
+  display: block;
+
+  width: 42px;
+  height: 2px;
+
+  margin: 0.45rem auto 0;
+
+  border-radius: 999px;
+
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--color-teal),
+    transparent
+  );
+}
+
+.overlay-sub {
+  margin: 0;
+
+  color: var(--color-pearl-dim);
+  font-size: clamp(0.7rem, 1.25vw, 0.82rem);
+  line-height: 1.8;
+}
+
+/* =========================================================
+   CARD SELECTION AREA
+   ========================================================= */
+
+.hand-row {
+  min-width: 0;
+  min-height: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 0.5rem;
+
+  padding: 0.55rem 0.4rem 0.75rem;
+  margin: 0;
+
+  border: 1px solid color-mix(
+    in srgb,
+    var(--color-current) 76%,
+    transparent
+  );
+  border-radius: 11px;
+
+  background: color-mix(
+    in srgb,
+    var(--color-abyss) 60%,
+    transparent
+  );
+
+  scrollbar-width: thin;
+  scrollbar-color:
+    var(--color-current)
+    transparent;
+}
+
+.hand-row::-webkit-scrollbar {
+  height: 6px;
+}
+
+.hand-row::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.hand-row::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--color-current);
+}
+
+.pickable {
+  position: relative;
+  flex: 0 0 clamp(68px, 10vw, 92px);
+
+  width: clamp(68px, 10vw, 92px);
+  aspect-ratio: 92 / 128;
+
+  padding: 3px;
+
+  border: 1px solid transparent;
+  border-radius: 11px;
+
+  cursor: pointer;
+
+  transition:
+    transform 150ms ease,
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    filter 150ms ease,
+    background 150ms ease;
+}
+
+.pickable :deep(.game-card) {
+  width: 100% !important;
+  height: 100% !important;
+  max-width: 100%;
+  max-height: 100%;
+}
+
+.pickable:hover {
+  z-index: 3;
+
+  transform: translateY(-4px);
+  filter: brightness(1.07);
+
+  border-color: color-mix(
+    in srgb,
+    var(--color-teal) 45%,
+    transparent
+  );
+
+  background: color-mix(
+    in srgb,
+    var(--color-teal) 5%,
+    transparent
+  );
+}
+
+.pickable.selected {
+  transform: translateY(-5px);
+
+  border-color: var(--color-teal);
+
+  background: color-mix(
+    in srgb,
+    var(--color-teal) 9%,
+    transparent
+  );
+
+  box-shadow:
+    0 0 0 2px color-mix(
+      in srgb,
+      var(--color-teal) 35%,
+      transparent
+    ),
+    0 8px 18px rgba(0, 0, 0, 0.28),
+    0 0 15px color-mix(
+      in srgb,
+      var(--color-teal) 24%,
+      transparent
+    );
+}
+
+.pickable.selected::after {
+  content: "✓";
+
+  position: absolute;
+  top: -7px;
+  right: -7px;
+
+  width: 22px;
+  height: 22px;
+
+  display: grid;
+  place-items: center;
+
+  border: 2px solid var(--color-trench);
+  border-radius: 50%;
+
+  background: var(--color-teal);
+  color: var(--color-abyss);
+
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  font-weight: 900;
+}
+
+.pickable.group-start {
+  margin-inline-start: 0.65rem;
+}
+
+.pickable.group-start::before {
+  content: "";
+
+  position: absolute;
+  top: 10%;
+  bottom: 10%;
+  inset-inline-start: -0.62rem;
+
+  width: 1px;
+
+  background: linear-gradient(
+    transparent,
+    var(--color-current),
+    transparent
+  );
+}
+
+/* =========================================================
+   AFFILIATE SELECTION
+   ========================================================= */
+
+.affiliate-picker {
+  min-width: 0;
+  overflow: hidden;
+
+  padding: 0.7rem;
+
+  border: 1px solid color-mix(
+    in srgb,
+    var(--color-amber) 28%,
+    var(--color-current)
+  );
+  border-radius: 11px;
+
+  background: color-mix(
+    in srgb,
+    var(--color-amber) 5%,
+    transparent
+  );
+}
+
+.affiliate-picker .hand-row {
+  max-height: 150px;
+
+  border-color: color-mix(
+    in srgb,
+    var(--color-amber) 20%,
+    var(--color-current)
+  );
+}
+
+.mini-label {
+  margin: 0 0 0.5rem;
+
+  color: var(--color-amber);
+  font-size: 0.76rem;
+  line-height: 1.7;
+}
+
+/* =========================================================
+   REQUIREMENT STATUS
+   ========================================================= */
+
+.status-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+
+  margin: 0;
+}
+
+.status-row span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+
+  padding: 0.27rem 0.55rem;
+
+  border: 1px solid color-mix(
+    in srgb,
+    var(--color-amber) 35%,
+    var(--color-current)
+  );
+  border-radius: 999px;
+
+  background: color-mix(
+    in srgb,
+    var(--color-amber) 6%,
+    transparent
+  );
+
+  color: var(--color-amber);
+  font-size: clamp(0.64rem, 1.1vw, 0.74rem);
+  white-space: nowrap;
+}
+
+.status-row span::before {
+  content: "×";
+
+  width: 15px;
+  height: 15px;
+
+  display: grid;
+  place-items: center;
+
+  border-radius: 50%;
+
+  background: color-mix(
+    in srgb,
+    var(--color-amber) 17%,
+    transparent
+  );
+
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+}
+
+.status-row .ok {
+  border-color: color-mix(
+    in srgb,
+    var(--color-teal) 40%,
+    var(--color-current)
+  );
+
+  background: color-mix(
+    in srgb,
+    var(--color-teal) 7%,
+    transparent
+  );
+
+  color: var(--color-teal);
+}
+
+.status-row .ok::before {
+  content: "✓";
+
+  background: color-mix(
+    in srgb,
+    var(--color-teal) 17%,
+    transparent
+  );
+}
+
+/* =========================================================
+   ACTIONS
+   ========================================================= */
+
+.overlay-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+}
+
+.btn-amber,
+.btn-outline {
+  min-width: 105px;
+  min-height: 38px;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 0.45rem 1rem;
+
+  border-radius: 8px;
+
+  font-family: var(--font-fa);
+  font-size: 0.78rem;
+  font-weight: 600;
+
+  cursor: pointer;
+
+  transition:
+    transform 150ms ease,
+    filter 150ms ease,
+    background 150ms ease,
+    border-color 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.btn-amber {
+  border: 1px solid var(--color-amber);
+
+  background: var(--color-amber);
+  color: var(--color-abyss);
+
+  box-shadow: 0 5px 14px color-mix(
+    in srgb,
+    var(--color-amber) 18%,
+    transparent
+  );
+}
+
+.btn-amber:hover:not(:disabled) {
+  transform: translateY(-2px);
+  filter: brightness(1.08);
+
+  box-shadow: 0 8px 20px color-mix(
+    in srgb,
+    var(--color-amber) 25%,
+    transparent
+  );
+}
+
+.btn-amber:disabled {
+  opacity: 0.32;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+.btn-outline {
+  border: 1px solid var(--color-teal);
+
+  background: color-mix(
+    in srgb,
+    var(--color-teal) 3%,
+    transparent
+  );
+
+  color: var(--color-teal);
+}
+
+.btn-outline:hover:not(:disabled) {
+  transform: translateY(-2px);
+
+  background: color-mix(
+    in srgb,
+    var(--color-teal) 11%,
+    transparent
+  );
+
+  box-shadow: 0 7px 16px color-mix(
+    in srgb,
+    var(--color-teal) 13%,
+    transparent
+  );
+}
+
+.btn-outline:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* =========================================================
+   ERROR
+   ========================================================= */
+
+.overlay-error {
+  margin: 0;
+
+  padding: 0.42rem 0.7rem;
+
+  border: 1px solid color-mix(
+    in srgb,
+    var(--color-amber) 35%,
+    transparent
+  );
+  border-radius: 7px;
+
+  background: color-mix(
+    in srgb,
+    var(--color-amber) 6%,
+    transparent
+  );
+
+  color: var(--color-amber);
+  font-size: 0.74rem;
+}
+
+/* =========================================================
+   RESPONSIVE
+   ========================================================= */
+
+@media (max-width: 640px) {
+  .overlay-backdrop {
+    align-items: end;
+    padding: 0;
+  }
+
+  .overlay-panel {
+    width: 100%;
+    max-height: 94dvh;
+
+    gap: 0.6rem;
+    padding: 0.9rem;
+
+    border-right: none;
+    border-bottom: none;
+    border-left: none;
+    border-radius: 16px 16px 0 0;
+  }
+
+  .pickable {
+    flex-basis: 70px;
+    width: 70px;
+  }
+
+  .status-row {
+    justify-content: flex-start;
+  }
+
+  .overlay-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .btn-amber,
+  .btn-outline {
+    width: 100%;
+    min-width: 0;
+  }
+}
+
+@media (max-height: 700px) {
+  .overlay-panel {
+    max-height: 96dvh;
+    gap: 0.5rem;
+    padding: 0.8rem 1rem;
+  }
+
+  .overlay-title::after {
+    margin-top: 0.25rem;
+  }
+
+  .overlay-sub {
+    line-height: 1.5;
+  }
+
+  .hand-row {
+    padding-block: 0.35rem 0.55rem;
+  }
+
+  .pickable {
+    flex-basis: 72px;
+    width: 72px;
+  }
+
+  .affiliate-picker {
+    padding: 0.5rem;
+  }
+
+  .btn-amber,
+  .btn-outline {
+    min-height: 34px;
+  }
+}
 </style>
