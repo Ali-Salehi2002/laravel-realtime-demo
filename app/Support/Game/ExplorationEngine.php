@@ -19,16 +19,16 @@ class ExplorationEngine
         $trackFull = count($state['board']['exploration_track']) >= 7;
 
         if ($card['type'] === 'ally') {
-            $queue = self::buyerQueue($activeSeat, $playerCount, $state['turn']['purchases_this_turn']);
+            $queue = self::buyerQueue(
+                $activeSeat, $playerCount, $state['turn']['purchases_this_turn'],
+                $state['seats_public'], $state['turn']['current_price']
+            );
 
             if (empty($queue)) {
-                // Genuinely nobody left to offer it to — NOT the same thing as "track is full".
                 $state['board']['exploration_track'][$lastIndex]['status'] = 'unsold';
                 $state['pending'] = null;
                 $state['turn']['forced_take'] = $trackFull;
             } else {
-                // The 7th/last card is STILL offered for sale. trackFull only removes the
-                // "continue exploring" option afterward if nobody buys — it never skips the offer.
                 $state['pending'] = [
                     'type' => 'ally_buy_offer',
                     'payload' => [
@@ -40,7 +40,7 @@ class ExplorationEngine
                     ],
                 ];
             }
-        } else { // monster
+        } else {
             $state['pending'] = null;
             $state['turn']['forced_fight'] = $trackFull;
         }
@@ -72,12 +72,17 @@ class ExplorationEngine
         TurnEngine::endAction($game, $actingSeat);
     }
 
-    private static function buyerQueue(int $activeSeat, int $playerCount, array $alreadyPurchased): array
+    private static function buyerQueue(int $activeSeat, int $playerCount, array $alreadyPurchased, array $seatsPublic, int $price): array
     {
         $queue = [];
         for ($i = 1; $i < $playerCount; $i++) {
             $seat = ($activeSeat + $i) % $playerCount;
-            if (! in_array($seat, $alreadyPurchased, true)) $queue[] = $seat;
+            if (in_array($seat, $alreadyPurchased, true)) continue;
+
+            $sp = collect($seatsPublic)->firstWhere('seat_index', $seat);
+            if (($sp['pearls'] ?? 0) < $price) continue; // can't afford it — skip silently, don't offer
+
+            $queue[] = $seat;
         }
         return $queue;
     }

@@ -41,6 +41,21 @@ class RecruitLordAction implements GameAction
             throw new GameActionException('Missing the required race for this Lord.');
         }
 
+        // NEW — if the lowest-value card among the payment is tied between two or more
+        // (different race, same value), the player must say which one to keep affiliated.
+        if ($selected->isNotEmpty()) {
+            $hasMoM = PassiveModifiers::hasFreeLord($game->state, $seat->seat_index, 'master_of_magic');
+            $minValue = $selected->min('value');
+            $tiedIds = $selected->where('value', $minValue)->pluck('id');
+
+            if (! $hasMoM && $tiedIds->count() > 1) {
+                $chosen = $input['affiliate_card_id'] ?? null;
+                if (! $chosen || ! $tiedIds->contains($chosen)) {
+                    throw new GameActionException('Choose which tied card to keep as affiliated.');
+                }
+            }
+        }
+
         $totalValue = $selected->sum('value');
         $discount = $this->armedSelfDiscount($game, $seat->seat_index);
         $surcharge = PassiveModifiers::recruitCostAdjustment($game->state, $seat->seat_index);
@@ -66,10 +81,18 @@ class RecruitLordAction implements GameAction
         $surcharge = PassiveModifiers::recruitCostAdjustment($state, $seat->seat_index);
         $pearlsNeeded = max(0, ($lord->min_total_value - $discount + $surcharge) - $totalValue);
 
+        // Affiliation: Master of Magic may pick ANY paid card; otherwise the lowest-value
+        // card is kept automatically — UNLESS there's a tie for lowest, in which case the
+        // player's explicit choice (validated in authorize()) decides which one.
         $hasMoM = PassiveModifiers::hasFreeLord($state, $seat->seat_index, 'master_of_magic');
-        $lowest = ($hasMoM && ! empty($input['affiliate_card_id']))
-            ? ($selected->firstWhere('id', $input['affiliate_card_id']) ?? $selected->sortBy('value')->first())
-            : $selected->sortBy('value')->first(); // ties, no MoM: first encountered — tie-break choice not implemented yet
+        $minValue = $selected->min('value');
+        $tiedCandidates = $selected->where('value', $minValue);
+
+        if (! empty($input['affiliate_card_id']) && ($hasMoM || $tiedCandidates->count() > 1)) {
+            $lowest = $selected->firstWhere('id', $input['affiliate_card_id']) ?? $tiedCandidates->first();
+        } else {
+            $lowest = $tiedCandidates->first();
+        }
 
         $affiliated = collect($lowest)->except('id')->all();
         $instanceId = (string) Str::uuid();
@@ -116,8 +139,6 @@ class RecruitLordAction implements GameAction
                 if (($ability['target'] ?? 'none') === 'none') {
                     AbilityRegistry::resolve($ability['ability_code'])->apply($state, $seat->seat_index, $ability['params']);
                 } elseif ($ability['ability_code'] === 'opponents_discard_ally') {
-                    // Restored — this one's a queue of every opponent deciding in turn, not a
-                    // single targeted choice, so it never belonged in TargetedAbilityRegistry.
                     $queue = [];
                     for ($i = 0; $i < $game->player_count; $i++) {
                         if ($i !== $seat->seat_index) $queue[] = $i;
@@ -134,7 +155,7 @@ class RecruitLordAction implements GameAction
                             ],
                         ];
                     } else {
-                        $abilitySkipped = true; // genuinely no opponents (shouldn't happen outside a 1-player test, but safe)
+                        $abilitySkipped = true;
                     }
                 } else {
                     $resolver = TargetedAbilityRegistry::resolve($ability['ability_code']);
@@ -157,11 +178,7 @@ class RecruitLordAction implements GameAction
 
         return [
             'type' => 'lord_recruited',
-            'payload' => [
-                'seat_index' => $seat->seat_index,
-                'lord_slug' => $lordSlug,
-                'ability_skipped' => $abilitySkipped,
-            ],
+            'payload' => ['seat_index' => $seat->seat_index, 'lord_slug' => $lordSlug, 'ability_skipped' => $abilitySkipped],
         ];
     }
 

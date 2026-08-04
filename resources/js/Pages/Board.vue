@@ -18,6 +18,7 @@ import { makeEcho } from '../echo';
 import { findMySeat } from '../seatIdentity';
 import { sendAction, registerHandUpdater } from '../gameActions';
 import LocationZoomOverlay from '../Components/LocationZoomOverlay.vue';
+import { sortHand, isGroupStart } from '../cardSort';
 
 const props = defineProps({ roomCode: String, seatNames: Object });
 
@@ -33,6 +34,7 @@ const zoomLordSlug = ref(null);
 const expandedSeat = ref(null);
 const locationDefs = ref({});
 const zoomLocationSlug = ref(null);
+const sortedHand = computed(() => sortHand(hand.value));
 let echo;
 
 const RACES = ['octopus', 'crab', 'seahorse', 'jellyfish', 'nautilus'];
@@ -321,7 +323,11 @@ async function doRequestSupport(race) {
     <section v-if="mySeat" class="hand-dock">
       <span class="hand-label">دست شما</span>
       <div class="hand-fan">
-        <div v-for="(card, i) in hand" :key="card.id" class="fan-slot" :style="{ '--i': i, '--n': hand.length }">
+        <div
+          v-for="(card, i) in sortedHand" :key="card.id"
+          class="fan-slot" :class="{ 'group-start': isGroupStart(sortedHand, i) }"
+          :style="{ '--i': i, '--n': sortedHand.length }"
+        >
           <GameCard :race="card.race" :value="card.value" type="ally" />
         </div>
         <p v-if="!hand.length" class="empty-hand-note">دست شما خالی است</p>
@@ -460,4 +466,5 @@ async function doRequestSupport(race) {
 }
 .loc-entry { font-family: var(--font-fa); font-size: 0.72rem; color: var(--color-pearl); border: 1px solid var(--color-current); border-radius: 6px; padding: 0.3rem 0.6rem; cursor: pointer; margin-bottom: 0.3rem; }
 .loc-entry:hover { border-color: var(--color-teal); }
+.fan-slot.group-start { margin-inline-start: 4px; } /* small real gap instead of the usual overlap, marks a new race starting */
 </style>

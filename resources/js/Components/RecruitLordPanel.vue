@@ -1,7 +1,9 @@
+<!-- resources/js/Components/RecruitLordPanel.vue -->
 <script setup>
 import { computed, ref } from 'vue';
 import GameCard from './GameCard.vue';
 import { sendAction } from '../gameActions';
+import { sortHand, isGroupStart } from '../cardSort';
 
 const props = defineProps({
   lordSlug: { type: String, required: true },
@@ -13,12 +15,13 @@ const props = defineProps({
   roomCode: { type: String, required: true },
   hasMasterOfMagic: { type: Boolean, default: false },
 });
-
-const affiliateChoice = ref(null);
 const emit = defineEmits(['close']);
+
 const selectedIds = ref([]);
+const affiliateChoice = ref(null);
 const error = ref('');
 const busy = ref(false);
+const sortedHand = computed(() => sortHand(props.hand));
 
 function toggle(cardId) {
   const i = selectedIds.value.indexOf(cardId);
@@ -36,7 +39,22 @@ const mandatoryOk = computed(() => !props.lordDef.mandatory_race || distinctRace
 const effectiveCost = computed(() => Math.max(0, props.lordDef.min_total_value - props.armedDiscount));
 const pearlsNeeded = computed(() => Math.max(0, effectiveCost.value - totalValue.value));
 const pearlsOk = computed(() => props.myPearls >= pearlsNeeded.value);
-const canRecruit = computed(() => raceCountOk.value && mandatoryOk.value && pearlsOk.value);
+
+// Master of Magic: choose ANY paid card. Otherwise: only matters if 2+ cards are tied for lowest value.
+const tiedLowestCards = computed(() => {
+  if (!selectedCards.value.length) return [];
+  const minVal = Math.min(...selectedCards.value.map((c) => c.value));
+  return selectedCards.value.filter((c) => c.value === minVal);
+});
+const needsAffiliateChoice = computed(() =>
+  props.hasMasterOfMagic ? selectedCards.value.length > 1 : tiedLowestCards.value.length > 1
+);
+const affiliateCandidates = computed(() => (props.hasMasterOfMagic ? selectedCards.value : tiedLowestCards.value));
+const affiliateChoiceValid = computed(() =>
+  !needsAffiliateChoice.value || affiliateCandidates.value.some((c) => c.id === affiliateChoice.value)
+);
+
+const canRecruit = computed(() => raceCountOk.value && mandatoryOk.value && pearlsOk.value && affiliateChoiceValid.value);
 
 async function confirm() {
   error.value = '';
@@ -69,11 +87,26 @@ async function confirm() {
 
       <div class="hand-row">
         <div
-          v-for="card in hand" :key="card.id"
-          class="pickable" :class="{ selected: selectedIds.includes(card.id) }"
+          v-for="(card, i) in sortedHand" :key="card.id"
+          class="pickable" :class="{ selected: selectedIds.includes(card.id), 'group-start': isGroupStart(sortedHand, i) }"
           @click="toggle(card.id)"
         >
           <GameCard :race="card.race" :value="card.value" type="ally" />
+        </div>
+      </div>
+
+      <div v-if="needsAffiliateChoice" class="affiliate-picker">
+        <p class="mini-label">
+          {{ hasMasterOfMagic ? 'ارباب سحر و جادو — کدام کارت وابسته شود؟' : 'چند کارت هم‌ارزش انتخاب شده — کدام را نگه می‌دارید؟' }}
+        </p>
+        <div class="hand-row">
+          <div
+            v-for="card in affiliateCandidates" :key="card.id"
+            class="pickable" :class="{ selected: affiliateChoice === card.id }"
+            @click="affiliateChoice = card.id"
+          >
+            <GameCard :race="card.race" :value="card.value" type="ally" />
+          </div>
         </div>
       </div>
 
@@ -81,15 +114,6 @@ async function confirm() {
         <span :class="{ ok: raceCountOk }">نژادها: {{ distinctRaces.size }}/{{ lordDef.required_race_count }}</span>
         <span :class="{ ok: mandatoryOk }" v-if="lordDef.mandatory_race">نژاد الزامی: {{ mandatoryOk ? '✓' : '✗' }}</span>
         <span :class="{ ok: pearlsOk }">مروارید لازم: {{ pearlsNeeded }} (دارید: {{ myPearls }})</span>
-      </div>
-
-      <div v-if="hasMasterOfMagic && selectedCards.length > 1" class="mom-picker">
-        <p class="mini-label">ارباب سحر و جادو — انتخاب کارت برای وابستگی:</p>
-        <div class="hand-row">
-          <div v-for="card in selectedCards" :key="card.id" class="pickable" :class="{ selected: affiliateChoice === card.id }" @click="affiliateChoice = card.id">
-            <GameCard :race="card.race" :value="card.value" type="ally" />
-          </div>
-        </div>
       </div>
 
       <div class="overlay-actions">
@@ -109,6 +133,8 @@ async function confirm() {
 .hand-row { display: flex; gap: 0.6rem; flex-wrap: wrap; justify-content: center; margin-bottom: 1rem; }
 .pickable { cursor: pointer; border-radius: 10px; padding: 3px; transition: box-shadow 0.15s ease; }
 .pickable.selected { box-shadow: 0 0 0 2px var(--color-teal); }
+.affiliate-picker { border-top: 1px dashed var(--color-current); padding-top: 0.75rem; margin-bottom: 1rem; }
+.mini-label { font-size: 0.8rem; color: var(--color-amber); margin-bottom: 0.5rem; }
 .status-row { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; font-size: 0.78rem; color: var(--color-amber); margin-bottom: 1rem; }
 .status-row .ok { color: var(--color-teal); }
 .overlay-actions { display: flex; gap: 0.75rem; justify-content: center; }
@@ -116,4 +142,5 @@ async function confirm() {
 .btn-amber:disabled { opacity: 0.35; cursor: not-allowed; }
 .btn-outline { background: transparent; color: var(--color-teal); border: 1px solid var(--color-teal); border-radius: 8px; padding: 0.55rem 1.2rem; cursor: pointer; font-family: var(--font-fa); }
 .overlay-error { color: var(--color-amber); font-size: 0.8rem; margin-top: 0.75rem; }
+.pickable.group-start { margin-inline-start: 10px; }
 </style>
