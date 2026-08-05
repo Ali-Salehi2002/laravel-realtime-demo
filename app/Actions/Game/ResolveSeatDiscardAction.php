@@ -14,11 +14,13 @@ class ResolveSeatDiscardAction implements GameAction
     {
         $pending = $game->state['pending'] ?? null;
         if (! $pending || $pending['type'] !== 'multi_seat_discard') throw new GameActionException('No discard is pending.');
-        if ($pending['payload']['current_seat'] !== $seat->seat_index) throw new GameActionException('It is not your turn to discard.');
+
+        $current = $pending['payload']['queue'][0];
+        if ($current['seat_index'] !== $seat->seat_index) throw new GameActionException('It is not your turn to discard.');
 
         $ids = $input['card_ids'] ?? [];
-        if (count($ids) !== $pending['payload']['discard_count']) {
-            throw new GameActionException('You must discard exactly ' . $pending['payload']['discard_count'] . ' card(s).');
+        if (count($ids) !== $current['discard_count']) {
+            throw new GameActionException('You must discard exactly ' . $current['discard_count'] . ' card(s).');
         }
         $handIds = collect($seat->private_state['hand'] ?? [])->pluck('id');
         if (collect($ids)->diff($handIds)->isNotEmpty()) throw new GameActionException('Invalid card selection.');
@@ -27,10 +29,16 @@ class ResolveSeatDiscardAction implements GameAction
     public function apply(Game $game, GameSeat $seat, array $input): array
     {
         $ids = $input['card_ids'];
-        $hand = collect($seat->private_state['hand'] ?? [])->reject(fn ($c) => in_array($c['id'], $ids, true))->values();
-        $seat->update(['private_state' => ['hand' => $hand->all()]]);
+        $fullHand = collect($seat->private_state['hand'] ?? []);
+        $discarded = $fullHand->whereIn('id', $ids);
+        $remaining = $fullHand->whereNotIn('id', $ids)->values();
+        $seat->update(['private_state' => ['hand' => $remaining->all()]]);
 
         $state = $game->state;
+        foreach ($discarded as $card) {
+            $state['board']['exploration_discard'][] = collect($card)->except('id')->all();
+        }
+
         $queue = $state['pending']['payload']['queue'];
         array_shift($queue);
 
@@ -38,10 +46,9 @@ class ResolveSeatDiscardAction implements GameAction
             $actorSeat = $state['pending']['payload']['actor_seat'];
             $state['pending'] = null;
             $game->state = $state;
-            TurnEngine::endAction($game, $actorSeat); // the recruiter's turn resumes/ends, not the discarder's
+            TurnEngine::endAction($game, $actorSeat);
         } else {
             $state['pending']['payload']['queue'] = $queue;
-            $state['pending']['payload']['current_seat'] = $queue[0];
             $game->state = $state;
         }
 

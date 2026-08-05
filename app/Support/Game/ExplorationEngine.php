@@ -7,11 +7,25 @@ use App\Support\Game\Abilities\PassiveModifiers;
 
 class ExplorationEngine
 {
+    /** Reshuffles the discard pile into a fresh deck if the deck is empty and there's something to recycle. */
+    public static function ensureDeckNotEmpty(array &$state): bool
+    {
+        if (count($state['board']['exploration_deck']) > 0) return true;
+        if (empty($state['board']['exploration_discard'])) return false;
+
+        $state['board']['exploration_deck'] = $state['board']['exploration_discard'];
+        shuffle($state['board']['exploration_deck']);
+        $state['board']['exploration_discard'] = [];
+        return true;
+    }
+
     public static function revealNextCard(array &$state, int $activeSeat, int $playerCount): array
     {
+        self::ensureDeckNotEmpty($state);
+
         $card = array_shift($state['board']['exploration_deck']);
         if ($card === null) {
-            throw new \RuntimeException('Exploration deck is empty.');
+            throw new \RuntimeException('Exploration deck and discard pile are both empty.');
         }
 
         $state['board']['exploration_track'][] = ['card' => $card, 'status' => 'revealed'];
@@ -57,6 +71,9 @@ class ExplorationEngine
             if ($entry['card']['type'] === 'ally') {
                 $state['board']['council'][$entry['card']['race']][] = $entry['card'];
                 $sweptCount++;
+            } elseif ($entry['card']['type'] === 'monster') {
+                // Declined monster, never fought — recycles into the discard pile, same as a fought one.
+                $state['board']['exploration_discard'][] = $entry['card'];
             }
         }
         $state['board']['exploration_track'] = [];
@@ -80,7 +97,7 @@ class ExplorationEngine
             if (in_array($seat, $alreadyPurchased, true)) continue;
 
             $sp = collect($seatsPublic)->firstWhere('seat_index', $seat);
-            if (($sp['pearls'] ?? 0) < $price) continue; // can't afford it — skip silently, don't offer
+            if (($sp['pearls'] ?? 0) < $price) continue;
 
             $queue[] = $seat;
         }

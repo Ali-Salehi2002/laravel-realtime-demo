@@ -22,11 +22,17 @@ class OracleDiscardCouncilAction implements GameAction
     public function apply(Game $game, GameSeat $seat, array $input): array
     {
         $state = $game->state;
-        $count = count($state['board']['council'][$input['race']]);
+        $cards = $state['board']['council'][$input['race']];
+        $count = count($cards);
         $state['board']['council'][$input['race']] = [];
+    
+        foreach ($cards as $card) {
+            $state['board']['exploration_discard'][] = $card; // council cards never carry an id — nothing to strip
+        }
+    
         $state['turn']['activated_this_turn'][] = 'oracle_discard_council';
         $game->state = $state;
-
+    
         return ['type' => 'oracle_used', 'payload' => ['seat_index' => $seat->seat_index, 'race' => $input['race'], 'count' => $count]];
     }
 }

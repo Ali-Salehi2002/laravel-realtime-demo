@@ -12,13 +12,15 @@ class PublicStateSerializer
         $board['exploration_deck_count'] = count($board['exploration_deck']);
         $board['location_deck_count'] = count($board['location_deck']);
         $board['council'] = array_map('count', $board['council']); // counts only, not the cards
-
+        $board['exploration_discard_count'] = count($board['exploration_discard']); // NEW
+            
         unset(
             $board['lord_deck'],
             $board['exploration_deck'],
+            $board['exploration_discard'], // NEW — same treatment as the live deck: count visible, contents/order hidden
             $board['location_deck'],
-            $board['monster_token_bag'],      // sealed, never leaves the server
-            $board['monster_tokens_drawn'],   // sealed, even from the owner — reflected only via seats_public counts
+            $board['monster_token_bag'],
+            $board['monster_tokens_drawn'],
         );
 
         return [

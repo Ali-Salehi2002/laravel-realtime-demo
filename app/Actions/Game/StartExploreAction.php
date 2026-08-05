@@ -15,7 +15,9 @@ class StartExploreAction implements GameAction
         if ($game->status !== 'active') throw new GameActionException('Game is not active.');
         if ($game->state['turn']['active_seat'] !== $seat->seat_index) throw new GameActionException('It is not your turn.');
         if ($game->state['turn']['phase'] !== 'plot_at_court') throw new GameActionException('You have already taken your action this turn.');
-        if (count($game->state['board']['exploration_deck']) === 0) throw new GameActionException('The exploration deck is empty.');
+        if (count($game->state['board']['exploration_deck']) === 0 && empty($game->state['board']['exploration_discard'])) {
+            throw new GameActionException('The exploration deck is empty.');
+        }
     }
 
     public function apply(Game $game, GameSeat $seat, array $input): array

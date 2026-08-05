@@ -1,7 +1,8 @@
+<!-- resources/js/Components/PendingInteractionOverlay.vue -->
 <script setup>
-import { computed, ref } from 'vue';
-import { sendAction } from '../gameActions';
+import { computed, ref, watch } from 'vue';
 import GameCard from './GameCard.vue';
+import { sendAction } from '../gameActions';
 
 const props = defineProps({
   pending: { type: Object, required: true },
@@ -15,8 +16,6 @@ const props = defineProps({
 const error = ref('');
 const busy = ref(false);
 const discardIds = ref([]);
-const priestOwn = ref(null);
-const priestAvailable = ref(null);
 
 async function run(action, input) {
   error.value = '';
@@ -38,23 +37,15 @@ function findLord(seatIndex, instanceId) {
   return sp?.recruited_lords.find((rl) => rl.instance_id === instanceId);
 }
 
-// ally_buy_offer
-const isMyBuyTurn = computed(() =>
-  props.pending.type === 'ally_buy_offer' && props.mySeat && props.pending.payload.current_seat === props.mySeat.seatIndex
-);
-
-// monster_reward_choice
 const isMyRewardChoice = computed(() =>
   props.pending.type === 'monster_reward_choice' && props.mySeat && props.pending.payload.actor_seat === props.mySeat.seatIndex
 );
 const tokenSplit = ref(0);
 
-// location_swap_choice
 const isMySwapChoice = computed(() =>
   props.pending.type === 'location_swap_choice' && props.mySeat && props.pending.payload.actor_seat === props.mySeat.seatIndex
 );
 
-// ability_target_choice
 const isMyAbilityChoice = computed(() =>
   props.pending.type === 'ability_target_choice' && props.mySeat && props.pending.payload.actor_seat === props.mySeat.seatIndex
 );
@@ -76,39 +67,18 @@ function confirmAssassin() {
 const schemerChoice = ref(null);
 const traitorOwnChoice = ref(null);
 const traitorCourtChoice = ref(null);
+const priestOwn = ref(null);
+const priestAvailable = ref(null);
+
+// multi_seat_discard — reset the local selection whenever the queue moves to a different seat.
+// Placed LAST, after props/discardIds exist — this exact ordering was the bug.
+watch(() => props.pending?.payload?.queue?.[0]?.seat_index, () => { discardIds.value = []; });
 </script>
 
 <template>
   <div class="overlay-backdrop">
     <div class="overlay-panel">
-      <template v-if="pending.type === 'ally_buy_offer'">
-        <p class="overlay-title">پیشنهاد خرید هم‌پیمان</p>
-        <p class="overlay-sub">قیمت: {{ pending.payload.price }} مروارید</p>
-        <template v-if="isMyBuyTurn">
-          <div class="overlay-actions">
-            <button class="btn-amber" :disabled="busy" @click="run('explore_buy')">خرید</button>
-            <button class="btn-outline" :disabled="busy" @click="run('explore_pass')">رد کردن</button>
-          </div>
-        </template>
-        <p v-else class="waiting">در انتظار تصمیم بازیکن {{ pending.payload.current_seat + 1 }}...</p>
-      </template>
-
-      <template v-else-if="pending.type === 'multi_seat_discard'">
-        <p class="overlay-title">زندانبان</p>
-        <template v-if="mySeat && pending.payload.current_seat === mySeat.seatIndex">
-          <p class="overlay-sub">باید {{ pending.payload.discard_count }} کارت دور بریزید</p>
-          <div class="hand-row">
-            <div v-for="card in hand" :key="card.id" class="pickable" :class="{ selected: discardIds.includes(card.id) }" @click="toggleDiscard(card.id)">
-              <GameCard :race="card.race" :value="card.value" type="ally" />
-            </div>
-          </div>
-          <button class="btn-amber" :disabled="busy || discardIds.length !== pending.payload.discard_count"
-            @click="run('resolve_seat_discard', { card_ids: discardIds })">تأیید</button>
-        </template>
-        <p v-else class="waiting">در انتظار بازیکن {{ pending.payload.current_seat + 1 }}...</p>
-      </template>
-
-      <template v-else-if="pending.type === 'monster_reward_choice'">
+      <template v-if="pending.type === 'monster_reward_choice'">
         <p class="overlay-title">غنیمت هیولا</p>
         <template v-if="isMyRewardChoice">
           <p class="overlay-sub">{{ pending.payload.icons }} نماد — هرکدام مروارید یا نشان هیولا</p>
@@ -148,6 +118,53 @@ const traitorCourtChoice = ref(null);
               </div>
             </div>
             <button class="btn-amber" :disabled="busy || !assassinReady" @click="confirmAssassin">تأیید</button>
+          </template>
+
+          <template v-else-if="abilityCode === 'replace_own_lord_with_deck_top'">
+            <p class="overlay-title">دسیسه‌گر — جایگزینی</p>
+            <p class="overlay-sub">یکی از لردهای آزاد خود را با کارت روی پشته جایگزین کنید (اختیاری)</p>
+            <div class="target-group">
+              <button
+                v-for="id in pending.payload.eligible_lord_instance_ids" :key="id"
+                class="target-btn" :class="{ selected: schemerChoice === id }"
+                @click="schemerChoice = id"
+              >
+                {{ lordName(findLord(pending.payload.actor_seat, id)?.lord_slug) }}
+              </button>
+            </div>
+            <div class="overlay-actions">
+              <button class="btn-amber" :disabled="busy || !schemerChoice" @click="run('resolve_ability_target', { lord_instance_id: schemerChoice })">تأیید</button>
+              <button class="btn-outline" :disabled="busy" @click="run('resolve_ability_target', {})">صرف‌نظر</button>
+            </div>
+          </template>
+
+          <template v-else-if="abilityCode === 'replace_own_lord_with_court_choice'">
+            <p class="overlay-title">خائن — جایگزینی</p>
+            <p class="mini-label">لرد خود برای کنار گذاشتن:</p>
+            <div class="target-group">
+              <button
+                v-for="id in pending.payload.eligible_own_lord_instance_ids" :key="id"
+                class="target-btn" :class="{ selected: traitorOwnChoice === id }"
+                @click="traitorOwnChoice = id"
+              >
+                {{ lordName(findLord(pending.payload.actor_seat, id)?.lord_slug) }}
+              </button>
+            </div>
+            <p class="mini-label">لرد جدید از دربار:</p>
+            <div class="target-group">
+              <button
+                v-for="slug in pending.payload.eligible_court_slugs" :key="slug"
+                class="target-btn" :class="{ selected: traitorCourtChoice === slug }"
+                @click="traitorCourtChoice = slug"
+              >
+                {{ lordName(slug) }}
+              </button>
+            </div>
+            <div class="overlay-actions">
+              <button class="btn-amber" :disabled="busy || !traitorOwnChoice || !traitorCourtChoice"
+                @click="run('resolve_ability_target', { own_lord_instance_id: traitorOwnChoice, court_lord_slug: traitorCourtChoice })">تأیید</button>
+              <button class="btn-outline" :disabled="busy" @click="run('resolve_ability_target', {})">صرف‌نظر</button>
+            </div>
           </template>
 
           <template v-else-if="abilityCode === 'steal_monster_token'">
@@ -198,73 +215,48 @@ const traitorCourtChoice = ref(null);
             </div>
           </template>
 
-          <template v-else-if="abilityCode === 'replace_own_lord_with_deck_top'">
-            <p class="overlay-title">دسیسه‌گر — جایگزینی</p>
-            <p class="overlay-sub">یکی از لردهای آزاد خود را با کارت روی پشته جایگزین کنید (اختیاری)</p>
+          <template v-else-if="abilityCode === 'draw_and_take_location'">
+            <p class="overlay-title">انتخاب منطقه</p>
             <div class="target-group">
-              <button
-                v-for="id in pending.payload.eligible_lord_instance_ids" :key="id"
-                class="target-btn" :class="{ selected: schemerChoice === id }"
-                @click="schemerChoice = id"
-              >
-                {{ lordName(findLord(pending.payload.actor_seat, id)?.lord_slug) }}
-              </button>
-            </div>
-            <div class="overlay-actions">
-              <button class="btn-amber" :disabled="busy || !schemerChoice" @click="run('resolve_ability_target', { lord_instance_id: schemerChoice })">تأیید</button>
-              <button class="btn-outline" :disabled="busy" @click="run('resolve_ability_target', {})">صرف‌نظر</button>
-            </div>
-          </template>
-
-          <template v-else-if="pending.type === 'hand_discard_choice'">
-            <p class="overlay-title">محدودیت فرمانده</p>
-            <template v-if="mySeat && pending.payload.actor_seat === mySeat.seatIndex">
-              <p class="overlay-sub">باید {{ pending.payload.discard_count }} کارت دور بریزید</p>
-              <div class="hand-row">
-                <div
-                  v-for="card in hand" :key="card.id"
-                  class="pickable" :class="{ selected: discardIds.includes(card.id) }"
-                  @click="toggleDiscard(card.id)"
-                >
-                  <GameCard :race="card.race" :value="card.value" type="ally" />
-                </div>
-              </div>
-              <button class="btn-amber" :disabled="busy || discardIds.length !== pending.payload.discard_count"
-                @click="run('resolve_hand_discard', { card_ids: discardIds })">تأیید</button>
-            </template>
-            <p v-else class="waiting">در انتظار بازیکن {{ pending.payload.actor_seat + 1 }}...</p>
-          </template>
-
-          <template v-else-if="abilityCode === 'replace_own_lord_with_court_choice'">
-            <p class="overlay-title">خائن — جایگزینی</p>
-            <p class="mini-label">لرد خود برای کنار گذاشتن:</p>
-            <div class="target-group">
-              <button
-                v-for="id in pending.payload.eligible_own_lord_instance_ids" :key="id"
-                class="target-btn" :class="{ selected: traitorOwnChoice === id }"
-                @click="traitorOwnChoice = id"
-              >
-                {{ lordName(findLord(pending.payload.actor_seat, id)?.lord_slug) }}
-              </button>
-            </div>
-            <p class="mini-label">لرد جدید از دربار:</p>
-            <div class="target-group">
-              <button
-                v-for="slug in pending.payload.eligible_court_slugs" :key="slug"
-                class="target-btn" :class="{ selected: traitorCourtChoice === slug }"
-                @click="traitorCourtChoice = slug"
-              >
-                {{ lordName(slug) }}
-              </button>
-            </div>
-            <div class="overlay-actions">
-              <button class="btn-amber" :disabled="busy || !traitorOwnChoice || !traitorCourtChoice"
-                @click="run('resolve_ability_target', { own_lord_instance_id: traitorOwnChoice, court_lord_slug: traitorCourtChoice })">تأیید</button>
-              <button class="btn-outline" :disabled="busy" @click="run('resolve_ability_target', {})">صرف‌نظر</button>
+              <button v-for="slug in pending.payload.drawn" :key="slug" class="target-btn" @click="run('resolve_ability_target', { chosen_location_slug: slug })">{{ slug }}</button>
             </div>
           </template>
         </template>
         <p v-else class="waiting">در انتظار تصمیم بازیکن {{ pending.payload.actor_seat + 1 }}...</p>
+      </template>
+
+      <template v-else-if="pending.type === 'hand_discard_choice'">
+        <p class="overlay-title">محدودیت فرمانده</p>
+        <template v-if="mySeat && pending.payload.actor_seat === mySeat.seatIndex">
+          <p class="overlay-sub">باید {{ pending.payload.discard_count }} کارت دور بریزید</p>
+          <div class="hand-row">
+            <div
+              v-for="card in hand" :key="card.id"
+              class="pickable" :class="{ selected: discardIds.includes(card.id) }"
+              @click="toggleDiscard(card.id)"
+            >
+              <GameCard :race="card.race" :value="card.value" type="ally" />
+            </div>
+          </div>
+          <button class="btn-amber" :disabled="busy || discardIds.length !== pending.payload.discard_count"
+            @click="run('resolve_hand_discard', { card_ids: discardIds })">تأیید</button>
+        </template>
+        <p v-else class="waiting">در انتظار بازیکن {{ pending.payload.actor_seat + 1 }}...</p>
+      </template>
+
+      <template v-else-if="pending.type === 'multi_seat_discard'">
+        <p class="overlay-title">{{ pending.payload.ability_code === 'opponents_hand_limit_immediate' ? 'فرمانده' : 'زندانبان' }}</p>
+        <template v-if="mySeat && pending.payload.queue[0].seat_index === mySeat.seatIndex">
+          <p class="overlay-sub">باید {{ pending.payload.queue[0].discard_count }} کارت دور بریزید</p>
+          <div class="hand-row">
+            <div v-for="card in hand" :key="card.id" class="pickable" :class="{ selected: discardIds.includes(card.id) }" @click="toggleDiscard(card.id)">
+              <GameCard :race="card.race" :value="card.value" type="ally" />
+            </div>
+          </div>
+          <button class="btn-amber" :disabled="busy || discardIds.length !== pending.payload.queue[0].discard_count"
+            @click="run('resolve_seat_discard', { card_ids: discardIds })">تأیید</button>
+        </template>
+        <p v-else class="waiting">در انتظار بازیکن {{ pending.payload.queue[0].seat_index + 1 }}...</p>
       </template>
 
       <p v-if="error" class="overlay-error">{{ error }}</p>
@@ -285,11 +277,11 @@ const traitorCourtChoice = ref(null);
 .target-btn { background: transparent; border: 1px solid var(--color-current); color: var(--color-pearl); border-radius: 8px; padding: 0.4rem 0.8rem; cursor: pointer; font-family: var(--font-fa); }
 .target-btn.selected { border-color: var(--color-teal); color: var(--color-teal); box-shadow: 0 0 8px rgba(53,216,196,0.3); }
 .split-readout { font-family: var(--font-mono); color: var(--color-teal); margin-bottom: 0.75rem; }
+.hand-row { display: flex; gap: 0.5rem; flex-wrap: wrap; justify-content: center; margin-bottom: 1rem; }
+.pickable { cursor: pointer; border-radius: 10px; padding: 3px; }
+.pickable.selected { box-shadow: 0 0 0 2px var(--color-amber); }
 .btn-amber { background: var(--color-amber); color: var(--color-abyss); border: none; border-radius: 8px; padding: 0.55rem 1.2rem; font-weight: 600; cursor: pointer; font-family: var(--font-fa); }
 .btn-amber:disabled { opacity: 0.35; cursor: not-allowed; }
 .btn-outline { background: transparent; color: var(--color-teal); border: 1px solid var(--color-teal); border-radius: 8px; padding: 0.55rem 1.2rem; cursor: pointer; font-family: var(--font-fa); }
 .overlay-error { color: var(--color-amber); font-size: 0.8rem; margin-top: 0.75rem; }
-.hand-row { display: flex; gap: 0.5rem; flex-wrap: wrap; justify-content: center; margin-bottom: 1rem; }
-.pickable { cursor: pointer; border-radius: 10px; padding: 3px; }
-.pickable.selected { box-shadow: 0 0 0 2px var(--color-amber); }
 </style>

@@ -35,7 +35,9 @@ class ExploreFightMonsterAction implements GameAction
     {
         $state = $game->state;
         $lastIndex = count($state['board']['exploration_track']) - 1;
+        $monsterCard = $state['board']['exploration_track'][$lastIndex]['card'];
         array_splice($state['board']['exploration_track'], $lastIndex, 1);
+        $state['board']['exploration_discard'][] = $monsterCard;
 
         $position = $state['board']['threat_track_position'];
         foreach ($state['armed_abilities'] as $i => $armed) {

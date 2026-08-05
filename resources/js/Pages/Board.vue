@@ -248,7 +248,10 @@ async function doRequestSupport(race) {
       </section>
 
       <section class="zone zone-track">
-        <h2 class="zone-label">مسیر اکتشاف</h2>
+        <h2 class="zone-label">
+          مسیر اکتشاف
+          <span class="deck-count">پشته: {{ state.board.exploration_deck_count }} — دورریز: {{ state.board.exploration_discard_count }}</span>
+        </h2>
         <div class="slot-row">
           <div v-for="(entry, i) in trackSlots" :key="'track-' + i"
                class="slot card-slot" :class="{ filled: entry, offered: isOfferedSlot(i) }">

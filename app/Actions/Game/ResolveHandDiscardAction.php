@@ -27,10 +27,16 @@ class ResolveHandDiscardAction implements GameAction
     public function apply(Game $game, GameSeat $seat, array $input): array
     {
         $ids = $input['card_ids'];
-        $hand = collect($seat->private_state['hand'] ?? [])->reject(fn ($c) => in_array($c['id'], $ids, true))->values();
-        $seat->update(['private_state' => ['hand' => $hand->all()]]);
+        $fullHand = collect($seat->private_state['hand'] ?? []);
+        $discarded = $fullHand->whereIn('id', $ids);
+        $remaining = $fullHand->whereNotIn('id', $ids)->values();
+        $seat->update(['private_state' => ['hand' => $remaining->all()]]);
 
         $state = $game->state;
+        foreach ($discarded as $card) {
+            $state['board']['exploration_discard'][] = collect($card)->except('id')->all(); // NEW
+        }
+
         $state['pending'] = null;
         $game->state = $state;
         TurnEngine::endAction($game, $seat->seat_index);

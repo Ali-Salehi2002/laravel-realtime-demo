@@ -41,8 +41,6 @@ class RecruitLordAction implements GameAction
             throw new GameActionException('Missing the required race for this Lord.');
         }
 
-        // NEW — if the lowest-value card among the payment is tied between two or more
-        // (different race, same value), the player must say which one to keep affiliated.
         if ($selected->isNotEmpty()) {
             $hasMoM = PassiveModifiers::hasFreeLord($game->state, $seat->seat_index, 'master_of_magic');
             $minValue = $selected->min('value');
@@ -81,9 +79,6 @@ class RecruitLordAction implements GameAction
         $surcharge = PassiveModifiers::recruitCostAdjustment($state, $seat->seat_index);
         $pearlsNeeded = max(0, ($lord->min_total_value - $discount + $surcharge) - $totalValue);
 
-        // Affiliation: Master of Magic may pick ANY paid card; otherwise the lowest-value
-        // card is kept automatically — UNLESS there's a tie for lowest, in which case the
-        // player's explicit choice (validated in authorize()) decides which one.
         $hasMoM = PassiveModifiers::hasFreeLord($state, $seat->seat_index, 'master_of_magic');
         $minValue = $selected->min('value');
         $tiedCandidates = $selected->where('value', $minValue);
@@ -97,6 +92,12 @@ class RecruitLordAction implements GameAction
         $affiliated = collect($lowest)->except('id')->all();
         $instanceId = (string) Str::uuid();
 
+        foreach ($selected as $card) {
+            if ($card['id'] !== $lowest['id']) {
+                $state['board']['exploration_discard'][] = collect($card)->except('id')->all();
+            }
+        }
+
         foreach ($state['seats_public'] as &$sp) {
             if ($sp['seat_index'] === $seat->seat_index) {
                 $sp['pearls'] -= $pearlsNeeded;
@@ -106,7 +107,7 @@ class RecruitLordAction implements GameAction
         }
         unset($sp);
 
-        if ($discountIndex !== null) array_splice($state['armed_abilities'], $discountIndex, 1); // Treasurer, consumed
+        if ($discountIndex !== null) array_splice($state['armed_abilities'], $discountIndex, 1);
 
         $courtPos = array_search($lordSlug, $state['board']['court'], true);
         array_splice($state['board']['court'], $courtPos, 1);
@@ -136,27 +137,21 @@ class RecruitLordAction implements GameAction
                     'params' => $ability['params'],
                 ];
             } elseif ($ability['resolution'] === 'immediate') {
-                if (($ability['target'] ?? 'none') === 'none') {
-                    AbilityRegistry::resolve($ability['ability_code'])->apply($state, $seat->seat_index, $ability['params']);
-                } elseif ($ability['ability_code'] === 'opponents_discard_ally') {
+                if ($ability['ability_code'] === 'opponents_discard_ally') {
                     $queue = [];
                     for ($i = 0; $i < $game->player_count; $i++) {
-                        if ($i !== $seat->seat_index) $queue[] = $i;
+                        if ($i === $seat->seat_index) continue;
+                        $queue[] = ['seat_index' => $i, 'discard_count' => $ability['params']['count']];
                     }
                     if (! empty($queue)) {
-                        $state['pending'] = [
-                            'type' => 'multi_seat_discard',
-                            'payload' => [
-                                'ability_code' => 'opponents_discard_ally',
-                                'actor_seat' => $seat->seat_index,
-                                'discard_count' => $ability['params']['count'],
-                                'queue' => $queue,
-                                'current_seat' => $queue[0],
-                            ],
-                        ];
+                        $state['pending'] = ['type' => 'multi_seat_discard', 'payload' => [
+                            'ability_code' => 'opponents_discard_ally', 'actor_seat' => $seat->seat_index, 'queue' => $queue,
+                        ]];
                     } else {
                         $abilitySkipped = true;
                     }
+                } elseif (($ability['target'] ?? 'none') === 'none') {
+                    AbilityRegistry::resolve($ability['ability_code'])->apply($state, $seat->seat_index, $ability['params']);
                 } else {
                     $resolver = TargetedAbilityRegistry::resolve($ability['ability_code']);
                     $pendingPayload = $resolver->computePending($state, $instanceId, $seat->seat_index, $ability['params']);
@@ -166,6 +161,27 @@ class RecruitLordAction implements GameAction
                         $abilitySkipped = true;
                     }
                 }
+            }
+        }
+
+        // Commander — NOT gated by trigger==='on_recruit' (its trigger is "passive", describing
+        // the ongoing check TurnEngine already does). This is the separate, one-time sweep for
+        // opponents who are ALREADY over the limit the instant Commander comes online.
+        if ($ability['ability_code'] === 'opponents_hand_limit' && $state['pending'] === null) {
+            $limit = $ability['params']['limit'];
+            $queue = [];
+            foreach ($game->seats()->get() as $otherSeat) {
+                if ($otherSeat->seat_index === $seat->seat_index) continue;
+                if (AbilityRegistry::isImmuneToMilitary($state, $otherSeat->seat_index)) continue;
+                $handCount = count($otherSeat->private_state['hand'] ?? []);
+                if ($handCount > $limit) {
+                    $queue[] = ['seat_index' => $otherSeat->seat_index, 'discard_count' => $handCount - $limit];
+                }
+            }
+            if (! empty($queue)) {
+                $state['pending'] = ['type' => 'multi_seat_discard', 'payload' => [
+                    'ability_code' => 'opponents_hand_limit_immediate', 'actor_seat' => $seat->seat_index, 'queue' => $queue,
+                ]];
             }
         }
 

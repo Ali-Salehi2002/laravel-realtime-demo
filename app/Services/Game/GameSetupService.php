@@ -93,6 +93,7 @@ class GameSetupService
                     'key_pool_remaining' => 10,
                     'monster_token_bag' => DeckFactory::buildMonsterTokenBag(), // SEALED — strip before any client serialization
                     'monster_tokens_drawn' => [],                               // seat_index => [values], SEALED
+                    'exploration_discard' => [],
                 ],
                 'turn' => [
                     'active_seat' => random_int(0, $game->player_count - 1),
