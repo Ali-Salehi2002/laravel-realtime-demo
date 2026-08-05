@@ -286,24 +286,6 @@ async function doRequestSupport(race) {
       </aside>
     </div>
 
-    <section v-if="mySeat" class="action-toolbar">
-      <template v-if="isMyTurn && state.turn.phase === 'plot_at_court'">
-        <button class="btn-outline small" :disabled="!canPlot" @click="doPlot">نشستن در دربار</button>
-        <button v-for="race in availableCouncilRaces" :key="race" class="race-btn small"
-                :class="{ selected: selectedSupportRaces.includes(race) }"
-                @click="toggleSupportRace(race)">
-          <Icon :icon="raceIcon(race)" width="13" height="13" /> {{ state.board.council[race] }}
-        </button>
-        <button v-if="hasAlchemist && selectedSupportRaces.length" class="btn-outline small" @click="confirmSupport">
-          تأیید ({{ selectedSupportRaces.length }}/۲)
-        </button>
-        <ActivatedPowersPanel :state="state" :hand="hand" :mySeat="mySeat" :roomCode="roomCode" />
-      </template>
-      <ExplorePanel :state="state" :mySeat="mySeat" :roomCode="roomCode" :isMyTurn="isMyTurn" />
-      <span v-if="!isMyTurn" class="mini-label">منتظر نوبت خود بمانید</span>
-      <p v-if="actionError" class="action-error">{{ actionError }}</p>
-    </section>
-
     <section class="seats-strip">
       <div
         v-for="sp in state.seats_public" :key="'seat-' + sp.seat_index"
@@ -320,6 +302,24 @@ async function doRequestSupport(race) {
           @zoom-lord="openLordZoom" @zoom-location="zoomLocationSlug = $event"
         />
       </div>
+    </section>
+
+    <section v-if="mySeat" class="action-toolbar">
+      <template v-if="isMyTurn && state.turn.phase === 'plot_at_court'">
+        <button class="btn-outline small" :disabled="!canPlot" @click="doPlot">نشستن در دربار</button>
+        <button v-for="race in availableCouncilRaces" :key="race" class="race-btn small"
+                :class="{ selected: selectedSupportRaces.includes(race) }"
+                @click="toggleSupportRace(race)">
+          <Icon :icon="raceIcon(race)" width="13" height="13" /> {{ state.board.council[race] }}
+        </button>
+        <button v-if="hasAlchemist && selectedSupportRaces.length" class="btn-outline small" @click="confirmSupport">
+          تأیید ({{ selectedSupportRaces.length }}/۲)
+        </button>
+        <ActivatedPowersPanel :state="state" :hand="hand" :mySeat="mySeat" :roomCode="roomCode" />
+      </template>
+      <ExplorePanel :state="state" :mySeat="mySeat" :roomCode="roomCode" :isMyTurn="isMyTurn" />
+      <span v-if="!isMyTurn" class="mini-label">منتظر نوبت خود بمانید</span>
+      <p v-if="actionError" class="action-error">{{ actionError }}</p>
     </section>
 
     <section v-if="mySeat" class="hand-dock">
@@ -385,9 +385,9 @@ async function doRequestSupport(race) {
 
 .board {
   --topbar-height: 44px;
-  --toolbar-height: 48px;
-  --players-height: clamp(120px, 17vh, 170px);
-  --hand-height: clamp(88px, 13vh, 125px);
+  --toolbar-height: 68px;
+  --players-height: clamp(112px, 15vh, 145px);
+  --hand-height: clamp(145px, 19vh, 180px);
   --sidebar-width: clamp(175px, 15vw, 220px);
   --panel-radius: 14px;
   --panel-border: color-mix(
@@ -406,8 +406,8 @@ async function doRequestSupport(race) {
   grid-template-rows:
     var(--topbar-height)
     minmax(0, 1fr)
-    auto
     var(--players-height)
+    var(--toolbar-height)
     var(--hand-height);
 
   background:
@@ -522,7 +522,9 @@ async function doRequestSupport(race) {
 
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--sidebar-width);
-  grid-template-rows: minmax(0, 1.13fr) minmax(0, 0.87fr);
+  grid-template-rows:
+    minmax(0, 1.02fr)
+    minmax(0, 0.68fr);
   grid-template-areas:
     "court sidebar"
     "track sidebar";
@@ -917,15 +919,20 @@ async function doRequestSupport(race) {
    ========================================================= */
 
 .action-toolbar {
+  position: relative;
+  z-index: 30;
+
   min-height: 0;
-  max-height: var(--toolbar-height);
-  overflow: hidden;
+  height: var(--toolbar-height);
 
   display: flex;
   align-items: center;
   gap: 0.4rem;
 
   padding: 0.35rem 0.75rem;
+
+  overflow-x: auto;
+  overflow-y: visible;
 
   border-top: 1px solid var(--panel-border);
   border-bottom: 1px solid var(--panel-border);
@@ -938,6 +945,18 @@ async function doRequestSupport(race) {
 
   font-family: var(--font-fa);
   white-space: nowrap;
+
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-current) transparent;
+}
+
+.action-toolbar::-webkit-scrollbar {
+  height: 4px;
+}
+
+.action-toolbar::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--color-current);
 }
 
 .btn-outline,
@@ -1138,7 +1157,8 @@ async function doRequestSupport(race) {
   grid-template-columns: auto minmax(0, 1fr);
   align-items: center;
   gap: 0.8rem;
-
+  position: relative;
+  z-index: 20;
   padding: 0.3rem 0.8rem;
 
   border-top: 1px solid var(--panel-border);
@@ -1191,7 +1211,7 @@ async function doRequestSupport(race) {
         (var(--i) - (var(--n) - 1) / 2) * 3deg
       )
     )
-    scale(clamp(0.48, 7vh, 0.62));
+    scale(clamp(0.68, 10vh, 0.88));
 
   transform-origin: center bottom;
 
@@ -1215,7 +1235,7 @@ async function doRequestSupport(race) {
 
   transform:
     rotate(0deg)
-    scale(clamp(0.62, 8.5vh, 0.75))
+    scale(clamp(0.82, 11.5vh, 1))
     translateY(-7px);
 
   filter: brightness(1.08);
@@ -1292,12 +1312,14 @@ async function doRequestSupport(race) {
   .board {
     --sidebar-width: 160px;
     --players-height: clamp(108px, 15vh, 140px);
-    --hand-height: clamp(78px, 11vh, 105px);
+    --hand-height: clamp(140px, 19vh, 170px);
   }
 
   .board-main {
     gap: 0.4rem;
     padding: 0.4rem;
+    position: relative;
+    z-index: 1;
   }
 
   .zone {
@@ -1322,6 +1344,8 @@ async function doRequestSupport(race) {
   .seats-strip {
     gap: 0.4rem;
     padding: 0.4rem;
+    position: relative;
+    z-index: 2;
   }
 
   .seat-block {
@@ -1334,7 +1358,7 @@ async function doRequestSupport(race) {
     --topbar-height: 40px;
     --sidebar-width: 130px;
     --players-height: 108px;
-    --hand-height: 82px;
+    --hand-height: 132px;
   }
 
   .topbar {
@@ -1410,7 +1434,7 @@ async function doRequestSupport(race) {
   .board {
     --topbar-height: 38px;
     --players-height: 112px;
-    --hand-height: 84px;
+    --hand-height: 138px;
   }
 
   .board-main {
@@ -1431,8 +1455,8 @@ async function doRequestSupport(race) {
   }
 
   .action-toolbar {
-    max-height: 42px;
-    padding-block: 0.25rem;
+    height: var(--toolbar-height);
+    padding-block: 0.3rem;
   }
 
   .seats-strip {
@@ -1447,4 +1471,4 @@ async function doRequestSupport(race) {
     margin-bottom: 0.2rem;
   }
 }
-</style>
+</style>  

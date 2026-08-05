@@ -38,14 +38,322 @@ const raceIcon = computed(() => {
 </template>
 
 <style scoped>
-.overlay-backdrop { position: fixed; inset: 0; background: rgba(5, 10, 15, 0.82); display: flex; align-items: center; justify-content: center; z-index: 70; }
-.overlay-panel { background: var(--color-trench); border: 1px solid var(--color-current); border-radius: 16px; padding: 1.75rem; width: min(90vw, 380px); font-family: var(--font-fa); text-align: center; }
-.zoom-card { display: flex; justify-content: center; transform: scale(1.5); margin: 1.5rem 0 2rem; }
-.zoom-name { font-family: var(--font-display); font-size: 1.1rem; color: var(--color-pearl); margin-bottom: 0.4rem; }
-.zoom-cost { font-family: var(--font-mono); font-size: 0.78rem; color: var(--color-pearl-dim); margin-bottom: 0.75rem; }
-.zoom-ability { font-size: 0.85rem; color: var(--color-teal); line-height: 1.6; margin-bottom: 1.25rem; }
-.zoom-ability.dim { color: var(--color-pearl-dim); }
-.overlay-actions { display: flex; gap: 0.6rem; justify-content: center; }
-.btn-amber { background: var(--color-amber); color: var(--color-abyss); border: none; border-radius: 8px; padding: 0.5rem 1.1rem; font-weight: 600; cursor: pointer; font-family: var(--font-fa); }
-.btn-outline { background: transparent; color: var(--color-teal); border: 1px solid var(--color-teal); border-radius: 8px; padding: 0.5rem 1.1rem; cursor: pointer; font-family: var(--font-fa); }
+.overlay-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+
+  display: grid;
+  place-items: center;
+
+  padding: 1rem;
+
+  background:
+    radial-gradient(
+      circle at 50% 35%,
+      color-mix(in srgb, var(--color-teal) 8%, transparent),
+      transparent 44%
+    ),
+    rgba(3, 8, 13, 0.87);
+
+  backdrop-filter: blur(6px);
+}
+
+.overlay-panel {
+  width: min(94vw, 560px);
+  max-height: 92dvh;
+  overflow-y: auto;
+
+  display: grid;
+  grid-template-columns: 175px minmax(0, 1fr);
+  grid-template-areas:
+    "card details"
+    "actions actions";
+  align-items: center;
+  gap: 1.25rem;
+
+  padding: clamp(1.15rem, 3vw, 1.75rem);
+
+  border: 1px solid color-mix(
+    in srgb,
+    var(--color-current) 72%,
+    var(--color-teal) 28%
+  );
+  border-radius: 16px;
+
+  background:
+    linear-gradient(
+      145deg,
+      color-mix(
+        in srgb,
+        var(--color-trench) 95%,
+        var(--color-teal) 5%
+      ),
+      color-mix(
+        in srgb,
+        var(--color-abyss) 90%,
+        var(--color-trench)
+      )
+    );
+
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.04),
+    0 25px 70px rgba(0, 0, 0, 0.55),
+    0 0 30px color-mix(
+      in srgb,
+      var(--color-teal) 8%,
+      transparent
+    );
+
+  font-family: var(--font-fa);
+}
+
+.zoom-card {
+  grid-area: card;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  min-height: 225px;
+  padding: 0.8rem;
+
+  border: 1px solid color-mix(
+    in srgb,
+    var(--color-current) 74%,
+    transparent
+  );
+  border-radius: 12px;
+
+  background:
+    radial-gradient(
+      circle,
+      color-mix(
+        in srgb,
+        var(--color-teal) 8%,
+        transparent
+      ),
+      transparent 65%
+    ),
+    color-mix(
+      in srgb,
+      var(--color-abyss) 58%,
+      transparent
+    );
+}
+
+.zoom-card :deep(.lord-card) {
+  width: 126px !important;
+  min-height: 175px !important;
+
+  transform: none;
+}
+
+.zoom-details {
+  grid-area: details;
+  min-width: 0;
+  text-align: right;
+}
+
+.zoom-name {
+  margin: 0 0 0.5rem;
+
+  color: var(--color-pearl);
+  font-family: var(--font-display);
+  font-size: clamp(1.1rem, 2.5vw, 1.4rem);
+}
+
+.zoom-cost {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+
+  margin: 0 0 0.8rem;
+  padding: 0.45rem 0.6rem;
+
+  border: 1px solid var(--color-current);
+  border-radius: 8px;
+
+  background: color-mix(
+    in srgb,
+    var(--color-abyss) 65%,
+    transparent
+  );
+
+  color: var(--color-pearl-dim);
+  font-family: var(--font-fa);
+  font-size: 0.75rem;
+  line-height: 1.7;
+}
+
+.zoom-ability {
+  margin: 0;
+  padding: 0.75rem 0.8rem;
+
+  border: 1px solid color-mix(
+    in srgb,
+    var(--color-teal) 26%,
+    var(--color-current)
+  );
+  border-radius: 9px;
+
+  background: color-mix(
+    in srgb,
+    var(--color-teal) 5%,
+    var(--color-abyss)
+  );
+
+  color: var(--color-teal);
+  font-size: 0.82rem;
+  line-height: 1.9;
+}
+
+.zoom-ability.dim {
+  border-color: var(--color-current);
+
+  background: color-mix(
+    in srgb,
+    var(--color-abyss) 70%,
+    transparent
+  );
+
+  color: var(--color-pearl-dim);
+}
+
+.overlay-actions {
+  grid-area: actions;
+
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.6rem;
+
+  padding-top: 0.9rem;
+
+  border-top: 1px solid var(--color-current);
+}
+
+.btn-amber,
+.btn-outline {
+  min-width: 105px;
+  min-height: 38px;
+
+  padding: 0.45rem 1rem;
+
+  border-radius: 8px;
+
+  font-family: var(--font-fa);
+  font-size: 0.77rem;
+  font-weight: 600;
+
+  cursor: pointer;
+
+  transition:
+    transform 150ms ease,
+    filter 150ms ease,
+    background 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.btn-amber {
+  border: 1px solid var(--color-amber);
+
+  background: var(--color-amber);
+  color: var(--color-abyss);
+
+  box-shadow: 0 5px 14px color-mix(
+    in srgb,
+    var(--color-amber) 17%,
+    transparent
+  );
+}
+
+.btn-outline {
+  border: 1px solid var(--color-teal);
+
+  background: color-mix(
+    in srgb,
+    var(--color-teal) 4%,
+    transparent
+  );
+
+  color: var(--color-teal);
+}
+
+.btn-amber:hover,
+.btn-outline:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.07);
+}
+
+.btn-outline:hover {
+  background: color-mix(
+    in srgb,
+    var(--color-teal) 12%,
+    transparent
+  );
+}
+
+@media (max-width: 600px) {
+  .overlay-backdrop {
+    align-items: end;
+    padding: 0;
+  }
+
+  .overlay-panel {
+    width: 100%;
+    max-height: 95dvh;
+
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      "card"
+      "details"
+      "actions";
+    gap: 0.8rem;
+
+    padding: 1rem;
+
+    border-right: none;
+    border-bottom: none;
+    border-left: none;
+    border-radius: 16px 16px 0 0;
+  }
+
+  .zoom-card {
+    min-height: 180px;
+  }
+
+  .zoom-card :deep(.lord-card) {
+    width: 108px !important;
+    min-height: 150px !important;
+  }
+
+  .zoom-details {
+    text-align: center;
+  }
+
+  .zoom-cost {
+    justify-content: center;
+  }
+
+  .zoom-ability {
+    text-align: right;
+  }
+
+  .overlay-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .overlay-actions .btn-outline:only-child {
+    grid-column: 1 / -1;
+  }
+
+  .btn-amber,
+  .btn-outline {
+    width: 100%;
+    min-width: 0;
+  }
+}
 </style>

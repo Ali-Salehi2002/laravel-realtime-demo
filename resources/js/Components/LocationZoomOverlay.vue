@@ -15,9 +15,183 @@ const emit = defineEmits(['close']);
 </template>
 
 <style scoped>
-.overlay-backdrop { position: fixed; inset: 0; background: rgba(5, 10, 15, 0.82); display: flex; align-items: center; justify-content: center; z-index: 70; }
-.overlay-panel { background: var(--color-trench); border: 1px solid var(--color-current); border-radius: 16px; padding: 1.75rem; width: min(90vw, 420px); font-family: var(--font-fa); text-align: center; }
-.zoom-name { font-family: var(--font-display); font-size: 1.1rem; color: var(--color-pearl); margin-bottom: 0.75rem; }
-.zoom-desc { font-size: 0.85rem; color: var(--color-teal); line-height: 1.7; margin-bottom: 1.5rem; }
-.btn-outline { background: transparent; color: var(--color-teal); border: 1px solid var(--color-teal); border-radius: 8px; padding: 0.5rem 1.1rem; cursor: pointer; font-family: var(--font-fa); }
+.overlay-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+
+  display: grid;
+  place-items: center;
+
+  padding: 1rem;
+
+  background:
+    radial-gradient(
+      circle at 50% 35%,
+      color-mix(in srgb, var(--color-teal) 8%, transparent),
+      transparent 42%
+    ),
+    rgba(3, 8, 13, 0.86);
+
+  backdrop-filter: blur(6px);
+}
+
+.overlay-panel {
+  position: relative;
+
+  width: min(92vw, 480px);
+  max-height: 88dvh;
+  overflow-y: auto;
+
+  padding: clamp(1.25rem, 3vw, 2rem);
+
+  border: 1px solid color-mix(
+    in srgb,
+    var(--color-current) 72%,
+    var(--color-teal) 28%
+  );
+  border-radius: 16px;
+
+  background:
+    linear-gradient(
+      145deg,
+      color-mix(
+        in srgb,
+        var(--color-trench) 95%,
+        var(--color-teal) 5%
+      ),
+      color-mix(
+        in srgb,
+        var(--color-abyss) 91%,
+        var(--color-trench)
+      )
+    );
+
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.04),
+    0 24px 70px rgba(0, 0, 0, 0.52),
+    0 0 28px color-mix(
+      in srgb,
+      var(--color-teal) 8%,
+      transparent
+    );
+
+  font-family: var(--font-fa);
+  text-align: center;
+}
+
+.overlay-panel::before {
+  content: "";
+
+  display: block;
+
+  width: 46px;
+  height: 3px;
+
+  margin: 0 auto 1rem;
+
+  border-radius: 999px;
+
+  background: linear-gradient(
+    90deg,
+    transparent,
+    var(--color-teal),
+    transparent
+  );
+}
+
+.zoom-name {
+  margin: 0 0 0.85rem;
+
+  color: var(--color-pearl);
+  font-family: var(--font-display);
+  font-size: clamp(1.1rem, 2.5vw, 1.35rem);
+  font-weight: 700;
+}
+
+.zoom-desc {
+  margin: 0 0 1.5rem;
+  padding: 0.85rem 1rem;
+
+  border: 1px solid color-mix(
+    in srgb,
+    var(--color-teal) 24%,
+    var(--color-current)
+  );
+  border-radius: 10px;
+
+  background: color-mix(
+    in srgb,
+    var(--color-teal) 5%,
+    var(--color-abyss)
+  );
+
+  color: var(--color-teal);
+  font-size: clamp(0.78rem, 1.5vw, 0.88rem);
+  line-height: 1.9;
+  text-align: right;
+}
+
+.btn-outline {
+  min-width: 110px;
+  min-height: 38px;
+
+  padding: 0.45rem 1rem;
+
+  border: 1px solid var(--color-teal);
+  border-radius: 8px;
+
+  background: color-mix(
+    in srgb,
+    var(--color-teal) 4%,
+    transparent
+  );
+
+  color: var(--color-teal);
+  font-family: var(--font-fa);
+  font-size: 0.78rem;
+  font-weight: 600;
+
+  cursor: pointer;
+
+  transition:
+    transform 150ms ease,
+    background 150ms ease,
+    box-shadow 150ms ease;
+}
+
+.btn-outline:hover {
+  background: color-mix(
+    in srgb,
+    var(--color-teal) 12%,
+    transparent
+  );
+
+  transform: translateY(-2px);
+
+  box-shadow: 0 8px 20px color-mix(
+    in srgb,
+    var(--color-teal) 14%,
+    transparent
+  );
+}
+
+@media (max-width: 560px) {
+  .overlay-backdrop {
+    align-items: end;
+    padding: 0;
+  }
+
+  .overlay-panel {
+    width: 100%;
+    max-height: 92dvh;
+
+    padding: 1.2rem;
+
+    border-right: none;
+    border-bottom: none;
+    border-left: none;
+    border-radius: 16px 16px 0 0;
+  }
+}
 </style>

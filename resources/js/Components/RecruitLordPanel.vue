@@ -46,10 +46,21 @@ const tiedLowestCards = computed(() => {
   const minVal = Math.min(...selectedCards.value.map((c) => c.value));
   return selectedCards.value.filter((c) => c.value === minVal);
 });
-const needsAffiliateChoice = computed(() =>
-  props.hasMasterOfMagic ? selectedCards.value.length > 1 : tiedLowestCards.value.length > 1
+
+function uniqueByRaceValue(cards) {
+  const seen = new Set();
+  const out = [];
+  for (const c of cards) {
+    const key = `${c.race}:${c.value}`;
+    if (!seen.has(key)) { seen.add(key); out.push(c); }
+  }
+  return out;
+}
+
+const affiliateCandidates = computed(() =>
+  uniqueByRaceValue(props.hasMasterOfMagic ? selectedCards.value : tiedLowestCards.value)
 );
-const affiliateCandidates = computed(() => (props.hasMasterOfMagic ? selectedCards.value : tiedLowestCards.value));
+const needsAffiliateChoice = computed(() => affiliateCandidates.value.length > 1);
 const affiliateChoiceValid = computed(() =>
   !needsAffiliateChoice.value || affiliateCandidates.value.some((c) => c.id === affiliateChoice.value)
 );

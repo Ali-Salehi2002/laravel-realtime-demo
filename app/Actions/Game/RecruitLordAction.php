@@ -45,8 +45,11 @@ class RecruitLordAction implements GameAction
             $hasMoM = PassiveModifiers::hasFreeLord($game->state, $seat->seat_index, 'master_of_magic');
             $minValue = $selected->min('value');
             $tiedIds = $selected->where('value', $minValue)->pluck('id');
-
-            if (! $hasMoM && $tiedIds->count() > 1) {
+            $tiedDistinctRaces = $selected->where('value', $minValue)->pluck('race')->unique();
+        
+            // Only a real choice if the tied-lowest cards span more than one race —
+            // two same-race cards at the same value are interchangeable for affiliation.
+            if (! $hasMoM && $tiedDistinctRaces->count() > 1) {
                 $chosen = $input['affiliate_card_id'] ?? null;
                 if (! $chosen || ! $tiedIds->contains($chosen)) {
                     throw new GameActionException('Choose which tied card to keep as affiliated.');
@@ -82,8 +85,9 @@ class RecruitLordAction implements GameAction
         $hasMoM = PassiveModifiers::hasFreeLord($state, $seat->seat_index, 'master_of_magic');
         $minValue = $selected->min('value');
         $tiedCandidates = $selected->where('value', $minValue);
-
-        if (! empty($input['affiliate_card_id']) && ($hasMoM || $tiedCandidates->count() > 1)) {
+        $tiedDistinctRaces = $tiedCandidates->pluck('race')->unique();
+        
+        if (! empty($input['affiliate_card_id']) && ($hasMoM || $tiedDistinctRaces->count() > 1)) {
             $lowest = $selected->firstWhere('id', $input['affiliate_card_id']) ?? $tiedCandidates->first();
         } else {
             $lowest = $tiedCandidates->first();
