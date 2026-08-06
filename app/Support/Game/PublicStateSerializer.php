@@ -8,16 +8,17 @@ class PublicStateSerializer
     {
         $board = $state['board'];
 
-        $board['lord_deck_count'] = count($board['lord_deck']);
-        $board['exploration_deck_count'] = count($board['exploration_deck']);
-        $board['location_deck_count'] = count($board['location_deck']);
-        $board['council'] = array_map('count', $board['council']); // counts only, not the cards
-        $board['exploration_discard_count'] = count($board['exploration_discard']); // NEW
+        $board['lord_deck_count'] = count($board['lord_deck'] ?? []);
+        $board['exploration_deck_count'] = count($board['exploration_deck'] ?? []);
+        $board['location_deck_count'] = count($board['location_deck'] ?? []);
+        $board['council'] = array_map('count', $board['council'] ?? []); // counts only, not the cards
+        // Games started before the discard pile was introduced do not have this key.
+        $board['exploration_discard_count'] = count($board['exploration_discard'] ?? []);
             
         unset(
             $board['lord_deck'],
             $board['exploration_deck'],
-            $board['exploration_discard'], // NEW — same treatment as the live deck: count visible, contents/order hidden
+            $board['exploration_discard'],
             $board['location_deck'],
             $board['monster_token_bag'],
             $board['monster_tokens_drawn'],

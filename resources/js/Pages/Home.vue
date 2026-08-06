@@ -2,7 +2,12 @@
 <script setup>
 import { router } from '@inertiajs/vue3';
 import { ref } from 'vue';
-import CreatureIcon from '../Components/CreatureIcon.vue';
+import { Icon } from '@iconify/vue';
+import crabIcon from '@iconify-icons/game-icons/crab';
+import jellyfishIcon from '@iconify-icons/game-icons/jellyfish';
+import nautilusIcon from '@iconify-icons/game-icons/nautilus-shell';
+import octopusIcon from '@iconify-icons/game-icons/octopus';
+import seahorseIcon from '@iconify-icons/game-icons/seahorse';
 
 const playerCount = ref(4);
 const joinCode = ref('');
@@ -10,11 +15,11 @@ const showSettings = ref(false);
 const disableSevenLordsTrigger = ref(true);
 
 const showcase = [
-  { race: 'octopus', value: 3 },
-  { race: 'crab', value: 5 },
-  { race: 'seahorse', value: 2 },
-  { race: 'jellyfish', value: 4 },
-  { race: 'nautilus', value: 1 },
+  { race: 'octopus', value: 3, icon: octopusIcon },
+  { race: 'crab', value: 5, icon: crabIcon },
+  { race: 'seahorse', value: 2, icon: seahorseIcon },
+  { race: 'jellyfish', value: 4, icon: jellyfishIcon },
+  { race: 'nautilus', value: 1, icon: nautilusIcon },
 ];
 
 function createRoom() {
@@ -50,7 +55,7 @@ function joinRoom() {
             <article class="showcase-card" :class="card.race">
               <div class="card-frame">
                 <span class="card-value">{{ card.value }}</span>
-                <span class="card-sigil"><CreatureIcon :race="card.race" /></span>
+                <span class="card-sigil"><Icon :icon="card.icon" /></span>
                 <span class="card-race">{{ {
                   octopus: 'اختاپوس', crab: 'خرچنگ', seahorse: 'اسب دریایی',
                   jellyfish: 'عروس دریایی', nautilus: 'ناتیلوس'
@@ -162,7 +167,7 @@ function joinRoom() {
 .card-frame { height:100%; border:1px solid rgba(235,247,239,.33); border-radius:5px; display:flex; flex-direction:column; align-items:center; position:relative; overflow:hidden; background:radial-gradient(circle at 50% 42%,color-mix(in srgb,var(--race) 38%,transparent),transparent 46%),repeating-radial-gradient(circle at 50% 45%,transparent 0 10px,rgba(238,245,224,.07) 11px 12px); }
 .card-frame::before,.card-frame::after { content:""; position:absolute; width:30px; height:30px; border:1px solid rgba(239,224,176,.26); transform:rotate(45deg); } .card-frame::before { top:-19px; left:-19px; } .card-frame::after { bottom:-19px; right:-19px; }
 .card-value { align-self:flex-start; margin:5px 0 0 7px; color:#fff4d7; font:700 16px/1 Georgia,serif; text-shadow:0 1px 3px #000; }
-.card-sigil { margin-top:13px; display:grid; place-items:center; width:52px; height:52px; color:#fff3cb; filter:drop-shadow(0 0 8px color-mix(in srgb,var(--race) 70%,transparent)); }
+.card-sigil { margin-top:13px; display:grid; place-items:center; width:52px; height:52px; color:#fff3cb; filter:drop-shadow(0 0 8px color-mix(in srgb,var(--race) 70%,transparent)); } .card-sigil svg { width:47px; height:47px; }
 .card-race { margin-top:7px; font-size:7px; color:rgba(255,255,255,.78); } .card-gems { margin-top:5px; font-size:6px; color:var(--color-amber-bright); letter-spacing:2px; }
 .title-lockup { display:flex; align-items:center; justify-content:center; gap:22px; } .title-lockup h1 { margin:0; font-family:Georgia,serif; font-size:clamp(52px,7vw,78px); line-height:.9; letter-spacing:-.07em; color:transparent; background:linear-gradient(180deg,#fff9e7 5%,#dbc27b 47%,#8e622a); -webkit-background-clip:text; background-clip:text; filter:drop-shadow(0 5px 15px rgba(0,0,0,.75)); }
 .title-ornament { width:clamp(45px,7vw,80px); height:1px; position:relative; background:linear-gradient(90deg,transparent,rgba(216,168,78,.7)); } .title-ornament::after { content:"◆"; position:absolute; right:-4px; top:-7px; color:var(--color-amber); font-size:10px; } .title-ornament.reverse { transform:scaleX(-1); }

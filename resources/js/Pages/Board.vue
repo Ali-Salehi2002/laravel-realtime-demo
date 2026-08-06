@@ -23,6 +23,7 @@ import { sortHand, isGroupStart } from '../cardSort';
 
 const props = defineProps({ roomCode: String, seatNames: Object });
 const state = ref(null);
+const loadError = ref('');
 const gameStatus = ref('active');
 const hand = ref([]);
 const lordDefs = ref({});
@@ -72,26 +73,36 @@ async function proposeUndo() {
   catch (error) { showToast(error.message); }
 }
 
-async function loadLocationDefs() { locationDefs.value = await (await fetch('/locations')).json(); }
-async function loadLordDefs() { lordDefs.value = await (await fetch('/lords')).json(); }
+async function fetchJson(url, options) {
+  const response = await fetch(url, options);
+  if (!response.ok) throw new Error(`Request failed (${response.status})`);
+  return response.json();
+}
+
+async function loadLocationDefs() { locationDefs.value = await fetchJson('/locations'); }
+async function loadLordDefs() { lordDefs.value = await fetchJson('/lords'); }
 async function loadState() {
-  const response = await fetch(`/rooms/${props.roomCode}/state`);
-  const data = await response.json();
+  const data = await fetchJson(`/rooms/${props.roomCode}/state`);
   state.value = data.state;
   gameStatus.value = data.status;
 }
 async function loadHand() {
   if (!mySeat.value) return;
-  const response = await fetch(`/rooms/${props.roomCode}/hand`, {
+  const data = await fetchJson(`/rooms/${props.roomCode}/hand`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content },
     body: JSON.stringify({ seat_index: mySeat.value.seatIndex, rejoin_token: mySeat.value.token }),
   });
-  hand.value = (await response.json()).hand;
+  hand.value = data.hand;
 }
 
 onMounted(async () => {
-  await Promise.all([loadState(), loadHand(), loadLordDefs(), loadLocationDefs()]);
+  try {
+    await Promise.all([loadState(), loadHand(), loadLordDefs(), loadLocationDefs()]);
+  } catch (error) {
+    loadError.value = error instanceof Error ? error.message : 'Unable to load the game.';
+    return;
+  }
   echo = makeEcho(mySeat.value?.token ?? null);
   echo.channel(`games.${props.roomCode}`).listen('.state.updated', (event) => {
     state.value = event.state;
@@ -136,6 +147,7 @@ const expandedSeatPublic = computed(() => expandedSeat.value !== null
 const isMyBuyDecision = computed(() => state.value.pending?.type === 'ally_buy_offer' && mySeat.value && state.value.pending.payload.current_seat === mySeat.value.seatIndex);
 
 function seatLabel(seatIndex) { return props.seatNames?.[seatIndex] || `بازیکن ${seatIndex + 1}`; }
+function reloadPage() { window.location.reload(); }
 function raceIcon(race) { return RACE_ICONS[race]; }
 function isOfferedSlot(index) { return state.value.pending?.type === 'ally_buy_offer' && state.value.pending.payload.card_index === index; }
 function openLordZoom(slug) { if (slug) zoomLordSlug.value = slug; }
@@ -340,7 +352,12 @@ async function doRequestSupport(race) {
     <ScoreboardOverlay v-if="gameStatus === 'finished' && state.final_scores" :finalScores="state.final_scores" :winnerSeat="state.winner_seat" :seatNames="seatNames" />
   </main>
 
+  <div v-else-if="loadError" class="game-load-error" dir="rtl">
+    <b>بارگذاری صفحه بازی ناموفق بود</b>
+    <p>{{ loadError }}</p>
+    <button type="button" @click="reloadPage">تلاش دوباره</button>
+  </div>
   <div v-else class="game-loading">در حال بارگذاری...</div>
 </template>
 
-<style scoped src="./resources/css/play-board.css"></style>
+<style scoped src="../../css/play-board.css"></style>
