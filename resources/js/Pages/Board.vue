@@ -2,6 +2,7 @@
 <script setup>
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { Icon } from '@iconify/vue';
+import '../../css/board-components.css';
 import GameCard from '../Components/GameCard.vue';
 import LordCard from '../Components/LordCard.vue';
 import ThreatGauge from '../Components/ThreatGauge.vue';
@@ -97,6 +98,7 @@ async function loadHand() {
 }
 
 onMounted(async () => {
+  document.body.classList.add('board-active');
   try {
     await Promise.all([loadState(), loadHand(), loadLordDefs(), loadLocationDefs()]);
   } catch (error) {
@@ -116,7 +118,10 @@ onMounted(async () => {
       .listen('.hand.updated', (event) => { hand.value = event.hand; });
   }
 });
-onUnmounted(() => echo?.disconnect());
+onUnmounted(() => {
+  echo?.disconnect();
+  document.body.classList.remove('board-active');
+});
 
 const activeSeatIndex = computed(() => state.value?.turn?.active_seat);
 const isMyTurn = computed(() => mySeat.value && activeSeatIndex.value === mySeat.value.seatIndex);
@@ -202,7 +207,7 @@ async function doRequestSupport(race) {
       <button v-if="mySeat && !state.undo_request" class="undo-action" @click="proposeUndo">↺ <span>بازگشت</span></button>
     </header>
 
-    <section class="play-workspace">
+    <section class="play-workspace" :class="{ spectator: !mySeat }">
       <aside class="play-rail play-left">
         <section class="play-panel council-panel">
           <header><b>شورا</b><small>هم‌پیمانان آماده</small></header>
@@ -308,7 +313,7 @@ async function doRequestSupport(race) {
       </aside>
     </section>
 
-    <section class="play-lower">
+    <section class="play-lower" :class="{ spectator: !mySeat }">
       <section class="play-panel players-deck">
         <header><b>فرمانروایان</b><small>برای دیدن قلمرو کلیک کنید</small></header>
         <div class="player-grid">
@@ -330,7 +335,10 @@ async function doRequestSupport(race) {
       </section>
 
       <section v-if="mySeat" class="play-panel private-hand">
-        <header><span><b>دست شما</b><small>{{ hand.length }} هم‌پیمان</small></span></header>
+        <header class="hand-heading">
+          <span><small>ذخیره شخصی</small><b>دست شما</b></span>
+          <strong class="hand-count">{{ hand.length }} کارت</strong>
+        </header>
         <div class="hand-spread">
           <button
             v-for="(card, index) in sortedHand" :key="card.id"
