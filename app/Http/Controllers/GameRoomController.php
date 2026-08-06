@@ -34,8 +34,13 @@ class GameRoomController extends Controller
             'roomCode' => $game->room_code,
             'status' => $game->status,
             'playerCount' => $game->player_count,
-            'seats' => $game->seats()->orderBy('seat_index')->get(['seat_index', 'display_name'])
-                ->map(fn ($s) => ['seat_index' => $s->seat_index, 'display_name' => $s->display_name, 'claimed' => $s->display_name !== null]),
+            'seats' => $game->seats()->orderBy('seat_index')->get(['seat_index', 'display_name', 'logo'])
+                ->map(fn ($s) => [
+                    'seat_index' => $s->seat_index,
+                    'display_name' => $s->display_name,
+                    'logo' => $s->logo,
+                    'claimed' => $s->display_name !== null,
+                ]),
         ]);
     }
 
@@ -43,6 +48,7 @@ class GameRoomController extends Controller
     {
         $data = $request->validate([
             'display_name' => ['required', 'string', 'max:40'],
+            'logo' => ['required', 'string', 'in:octopus,crab,jellyfish,seahorse'],
         ]);
     
         $sessionKey = "claimed_seat:{$roomCode}";
@@ -55,13 +61,13 @@ class GameRoomController extends Controller
         $game = Game::where('room_code', $roomCode)->firstOrFail();
     
         try {
-            $result = $this->setup->claimSeat($game, $data['display_name']);
+            $result = $this->setup->claimSeat($game, $data['display_name'], $data['logo']);
         } catch (\RuntimeException $e) {
             throw ValidationException::withMessages(['display_name' => [$e->getMessage()]]);
         }
     
         $request->session()->put($sessionKey, $result['seat_index']);
-        event(new \App\Events\SeatClaimed($roomCode, $result['seat_index'], $data['display_name']));
+        event(new \App\Events\SeatClaimed($roomCode, $result['seat_index'], $data['display_name'], $data['logo']));
     
         return back()->with('rejoin_token', $result['token'])->with('claimed_seat_index', $result['seat_index']);
     }

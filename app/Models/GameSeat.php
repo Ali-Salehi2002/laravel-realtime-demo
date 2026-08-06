@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class GameSeat extends Model
 {
     protected $fillable = [
-        'game_id', 'seat_index', 'display_name',
+        'game_id', 'seat_index', 'display_name', 'logo',
         'rejoin_token_hash', 'connection_status', 'private_state',
     ];
     protected $casts = ['private_state' => 'array'];

@@ -27,6 +27,7 @@ class GameSetupService
                 $game->seats()->create([
                     'seat_index' => $i,
                     'display_name' => null,
+                    'logo' => null,
                     'rejoin_token_hash' => null,
                     'connection_status' => 'disconnected',
                     'private_state' => ['hand' => []],
@@ -38,9 +39,9 @@ class GameSetupService
     }
 
     /** Assigns the first open seat server-side — the player never picks which one. Returns [seat_index, token]. */
-    public function claimSeat(Game $game, string $displayName): array
+    public function claimSeat(Game $game, string $displayName, string $logo): array
     {
-        return DB::transaction(function () use ($game, $displayName) {
+        return DB::transaction(function () use ($game, $displayName, $logo) {
             $seat = $game->seats()->whereNull('rejoin_token_hash')->lockForUpdate()->orderBy('seat_index')->first();
             if (! $seat) {
                 throw new RuntimeException('This room is full.');
@@ -49,6 +50,7 @@ class GameSetupService
             $token = Str::random(40);
             $seat->update([
                 'display_name' => $displayName,
+                'logo' => $logo,
                 'rejoin_token_hash' => Hash::make($token),
                 'connection_status' => 'connected',
             ]);
@@ -73,6 +75,7 @@ class GameSetupService
 
         $seatsPublic = $game->seats()->orderBy('seat_index')->get()->map(fn ($seat) => [
             'seat_index' => $seat->seat_index,
+            'logo' => $seat->logo,
             'pearls' => 1,
             'free_keys' => 0,
             'affiliated_allies' => [],
