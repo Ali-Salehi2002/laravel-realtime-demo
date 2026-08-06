@@ -13,14 +13,14 @@ use RuntimeException;
 
 class GameSetupService
 {
-    public function createRoom(int $playerCount): Game
+    public function createRoom(int $playerCount, array $settings = []): Game
     {
-        return DB::transaction(function () use ($playerCount) {
+        return DB::transaction(function () use ($playerCount, $settings) {
             $game = Game::create([
                 'room_code' => $this->generateRoomCode(),
                 'status' => 'lobby',
                 'player_count' => $playerCount,
-                'state' => [],
+                'state' => ['settings' => $settings],
             ]);
 
             for ($i = 0; $i < $playerCount; $i++) {
@@ -37,23 +37,24 @@ class GameSetupService
         });
     }
 
-    /** Returns the raw rejoin token — caller must persist it client-side immediately, it's never shown again. */
-    public function claimSeat(Game $game, int $seatIndex, string $displayName): string
+    /** Assigns the first open seat server-side — the player never picks which one. Returns [seat_index, token]. */
+    public function claimSeat(Game $game, string $displayName): array
     {
-        $seat = $game->seats()->where('seat_index', $seatIndex)->firstOrFail();
+        return DB::transaction(function () use ($game, $displayName) {
+            $seat = $game->seats()->whereNull('rejoin_token_hash')->lockForUpdate()->orderBy('seat_index')->first();
+            if (! $seat) {
+                throw new RuntimeException('This room is full.');
+            }
 
-        if ($seat->rejoin_token_hash !== null) {
-            throw new RuntimeException('Seat already claimed.');
-        }
+            $token = Str::random(40);
+            $seat->update([
+                'display_name' => $displayName,
+                'rejoin_token_hash' => Hash::make($token),
+                'connection_status' => 'connected',
+            ]);
 
-        $token = Str::random(40);
-        $seat->update([
-            'display_name' => $displayName,
-            'rejoin_token_hash' => Hash::make($token),
-            'connection_status' => 'connected',
-        ]);
-
-        return $token;
+            return ['seat_index' => $seat->seat_index, 'token' => $token];
+        });
     }
 
     public function startGame(Game $game): void
@@ -61,6 +62,8 @@ class GameSetupService
         if ($game->seats()->whereNull('rejoin_token_hash')->exists()) {
             throw new RuntimeException('All seats must be claimed before starting.');
         }
+
+        $settings = $game->state['settings'] ?? []; // preserved from createRoom — startGame() overwrites state wholesale otherwise
 
         $lordSlugs = Lord::pluck('slug')->shuffle()->values();
         $locationSlugs = LocationTile::pluck('slug')->shuffle()->values();
@@ -81,25 +84,28 @@ class GameSetupService
         $game->update([
             'status' => 'active',
             'state' => [
+                'settings' => $settings,
                 'board' => [
                     'lord_deck' => $lordSlugs->values()->all(),
                     'court' => $court,
                     'exploration_deck' => DeckFactory::buildExplorationDeck(),
+                    'exploration_discard' => [],
                     'exploration_track' => [],
                     'council' => array_fill_keys(['octopus', 'crab', 'seahorse', 'jellyfish', 'nautilus'], []),
                     'location_deck' => $locationSlugs->values()->all(),
                     'available_locations' => $availableLocations,
                     'threat_track_position' => 1,
                     'key_pool_remaining' => 10,
-                    'monster_token_bag' => DeckFactory::buildMonsterTokenBag(), // SEALED — strip before any client serialization
-                    'monster_tokens_drawn' => [],                               // seat_index => [values], SEALED
-                    'exploration_discard' => [],
+                    'monster_token_bag' => DeckFactory::buildMonsterTokenBag(),
+                    'monster_tokens_drawn' => [],
+                    'undo_request' => null,
                 ],
                 'turn' => [
                     'active_seat' => random_int(0, $game->player_count - 1),
                     'phase' => 'plot_at_court',
                     'purchases_this_turn' => [],
                     'current_price' => 1,
+                    'activated_this_turn' => [],
                 ],
                 'armed_abilities' => [],
                 'pending' => null,

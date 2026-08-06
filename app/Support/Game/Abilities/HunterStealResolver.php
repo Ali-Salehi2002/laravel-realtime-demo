@@ -10,6 +10,7 @@ class HunterStealResolver implements TargetedAbilityResolver
     {
         $eligible = collect($state['seats_public'])
             ->where('seat_index', '!=', $actorSeat)
+            ->filter(fn ($sp) => ! AbilityRegistry::isImmuneToMilitary($state, $sp['seat_index'])) // NEW
             ->where('monster_tokens_held', '>', 0)
             ->pluck('seat_index')->values()->all();
 
@@ -19,7 +20,7 @@ class HunterStealResolver implements TargetedAbilityResolver
     public function resolve(array &$state, array $pendingPayload, array $input, Game $game): void
     {
         $targetSeat = $input['opponent_seat'] ?? null;
-        if ($targetSeat === null) return; // actor may decline
+        if ($targetSeat === null) return;
         if (! in_array($targetSeat, $pendingPayload['eligible_opponent_seats'], true)) throw new GameActionException('Invalid target.');
 
         $tokens = $state['board']['monster_tokens_drawn'][$targetSeat] ?? [];

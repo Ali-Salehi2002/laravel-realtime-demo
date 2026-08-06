@@ -18,6 +18,7 @@ import { findMySeat } from '../seatIdentity';
 import { sendAction, registerHandUpdater } from '../gameActions';
 import LocationZoomOverlay from '../Components/LocationZoomOverlay.vue';
 import { sortHand, isGroupStart } from '../cardSort';
+import UndoVoteOverlay from '../Components/UndoVoteOverlay.vue';
 
 const props = defineProps({ roomCode: String, seatNames: Object });
 
@@ -79,6 +80,11 @@ function totalKeys(sp) {
 }
 
 registerHandUpdater((newHand) => { hand.value = newHand; });
+
+async function proposeUndo() {
+  try { await sendAction(props.roomCode, mySeat.value, 'propose_undo'); }
+  catch (e) { showToast(e.message); } // reuses the toast mechanism already built for ability-skipped notices
+}
 
 async function loadLocationDefs() {
   locationDefs.value = await (await fetch('/locations')).json();
@@ -224,6 +230,7 @@ async function doRequestSupport(race) {
     <header class="topbar">
       <span class="room-tag">{{ roomCode }}</span>
       <span class="turn-indicator" :class="{ mine: isMyTurn }">نوبت: {{ seatLabel(activeSeatIndex) }}</span>
+      <button v-if="mySeat && !state.undo_request" class="undo-btn" @click="proposeUndo">↺ بازگشت</button>
     </header>
 
     <div class="board-main">
@@ -355,6 +362,7 @@ async function doRequestSupport(race) {
       :hasMasterOfMagic="state.seats_public.find(s => s.seat_index === mySeat?.seatIndex)?.recruited_lords.some(rl => rl.lord_slug === 'master_of_magic' && rl.status === 'free')"
       @close="recruitTarget = null"
     />
+    <UndoVoteOverlay v-if="state.undo_request" :undoRequest="state.undo_request" :mySeat="mySeat" :seatLabel="seatLabel" :roomCode="roomCode" />
     <LordZoomOverlay
       v-if="zoomLordSlug"
       :lordDef="lordDefs[zoomLordSlug] || { name_fa: zoomLordSlug }"
@@ -1471,4 +1479,6 @@ async function doRequestSupport(race) {
     margin-bottom: 0.2rem;
   }
 }
+.undo-btn { background: transparent; border: 1px solid var(--color-pearl-dim); color: var(--color-pearl-dim); border-radius: 6px; padding: 0.3rem 0.7rem; font-family: var(--font-fa); font-size: 0.78rem; cursor: pointer; }
+.undo-btn:hover { border-color: var(--color-teal); color: var(--color-teal); }
 </style>  

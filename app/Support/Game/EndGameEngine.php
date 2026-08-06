@@ -9,7 +9,8 @@ class EndGameEngine
         if (isset($state['end_game'])) return; // already triggered, don't re-trigger
 
         $sp = collect($state['seats_public'])->firstWhere('seat_index', $triggeringSeat);
-        $sevenLords = count($sp['recruited_lords']) >= 7;
+        $sevenLordsEnabled = ! ($state['settings']['disable_seven_lords_trigger'] ?? false);
+        $sevenLords = $sevenLordsEnabled && count($sp['recruited_lords']) >= 7;
         $courtStarved = count($state['board']['court']) <= 2 && count($state['board']['lord_deck']) === 0;
 
         if (! $sevenLords && ! $courtStarved) return;

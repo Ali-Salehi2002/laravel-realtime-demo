@@ -11,6 +11,7 @@ class AssassinDisableResolver implements TargetedAbilityResolver
         $needed = [];
         foreach ($state['seats_public'] as $sp) {
             if ($sp['seat_index'] === $actorSeat) continue;
+            if (AbilityRegistry::isImmuneToMilitary($state, $sp['seat_index'])) continue; // NEW
             $free = collect($sp['recruited_lords'])->where('status', 'free');
             if ($free->isNotEmpty()) {
                 $needed[] = ['opponent_seat' => $sp['seat_index'], 'eligible_lord_instance_ids' => $free->pluck('instance_id')->all()];

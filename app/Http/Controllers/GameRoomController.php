@@ -7,6 +7,7 @@ use App\Services\Game\GameSetupService;
 use App\Support\Game\PublicStateSerializer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
 class GameRoomController extends Controller
@@ -37,23 +38,28 @@ class GameRoomController extends Controller
     public function join(Request $request, string $roomCode)
     {
         $data = $request->validate([
-            'seat_index' => ['required', 'integer', 'min:0'],
             'display_name' => ['required', 'string', 'max:40'],
         ]);
-
+    
         $sessionKey = "claimed_seat:{$roomCode}";
         if ($request->session()->has($sessionKey)) {
-            abort(422, 'شما قبلاً یکی از صندلی‌های این اتاق را گرفته‌اید.');
+            throw ValidationException::withMessages([
+                'display_name' => ['شما قبلاً یکی از صندلی‌های این اتاق را گرفته‌اید.'],
+            ]);
         }
-
+    
         $game = Game::where('room_code', $roomCode)->firstOrFail();
-        $token = $this->setup->claimSeat($game, $data['seat_index'], $data['display_name']);
-
-        $request->session()->put($sessionKey, $data['seat_index']);
-
-        event(new \App\Events\SeatClaimed($roomCode, $data['seat_index'], $data['display_name']));
-
-        return back()->with('rejoin_token', $token);
+    
+        try {
+            $result = $this->setup->claimSeat($game, $data['display_name']);
+        } catch (\RuntimeException $e) {
+            throw ValidationException::withMessages(['display_name' => [$e->getMessage()]]);
+        }
+    
+        $request->session()->put($sessionKey, $result['seat_index']);
+        event(new \App\Events\SeatClaimed($roomCode, $result['seat_index'], $data['display_name']));
+    
+        return back()->with('rejoin_token', $result['token'])->with('claimed_seat_index', $result['seat_index']);
     }
     
     public function start(string $roomCode)

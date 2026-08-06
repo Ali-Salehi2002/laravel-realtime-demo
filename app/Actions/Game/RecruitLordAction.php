@@ -46,9 +46,7 @@ class RecruitLordAction implements GameAction
             $minValue = $selected->min('value');
             $tiedIds = $selected->where('value', $minValue)->pluck('id');
             $tiedDistinctRaces = $selected->where('value', $minValue)->pluck('race')->unique();
-        
-            // Only a real choice if the tied-lowest cards span more than one race —
-            // two same-race cards at the same value are interchangeable for affiliation.
+
             if (! $hasMoM && $tiedDistinctRaces->count() > 1) {
                 $chosen = $input['affiliate_card_id'] ?? null;
                 if (! $chosen || ! $tiedIds->contains($chosen)) {
@@ -86,7 +84,7 @@ class RecruitLordAction implements GameAction
         $minValue = $selected->min('value');
         $tiedCandidates = $selected->where('value', $minValue);
         $tiedDistinctRaces = $tiedCandidates->pluck('race')->unique();
-        
+
         if (! empty($input['affiliate_card_id']) && ($hasMoM || $tiedDistinctRaces->count() > 1)) {
             $lowest = $selected->firstWhere('id', $input['affiliate_card_id']) ?? $tiedCandidates->first();
         } else {
@@ -145,6 +143,7 @@ class RecruitLordAction implements GameAction
                     $queue = [];
                     for ($i = 0; $i < $game->player_count; $i++) {
                         if ($i === $seat->seat_index) continue;
+                        if (AbilityRegistry::isImmuneToMilitary($state, $i)) continue; // NEW — Witch protection
                         $queue[] = ['seat_index' => $i, 'discard_count' => $ability['params']['count']];
                     }
                     if (! empty($queue)) {
@@ -168,9 +167,6 @@ class RecruitLordAction implements GameAction
             }
         }
 
-        // Commander — NOT gated by trigger==='on_recruit' (its trigger is "passive", describing
-        // the ongoing check TurnEngine already does). This is the separate, one-time sweep for
-        // opponents who are ALREADY over the limit the instant Commander comes online.
         if ($ability['ability_code'] === 'opponents_hand_limit' && $state['pending'] === null) {
             $limit = $ability['params']['limit'];
             $queue = [];

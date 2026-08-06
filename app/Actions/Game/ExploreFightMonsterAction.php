@@ -6,6 +6,7 @@ use App\Actions\Game\Contracts\GameAction;
 use App\Exceptions\GameActionException;
 use App\Models\Game;
 use App\Models\GameSeat;
+use App\Support\Game\Abilities\AbilityRegistry;
 use App\Support\Game\ExplorationEngine;
 
 class ExploreFightMonsterAction implements GameAction
@@ -40,20 +41,28 @@ class ExploreFightMonsterAction implements GameAction
         $state['board']['exploration_discard'][] = $monsterCard;
 
         $position = $state['board']['threat_track_position'];
-        foreach ($state['armed_abilities'] as $i => $armed) {
-            if ($armed['fires_on'] === 'opponent_fight_monster' && $armed['owner_seat'] !== $seat->seat_index) {
-                $position = max(1, $position + $armed['params']['space_offset']);
-                array_splice($state['armed_abilities'], $i, 1);
-                break;
+
+        // Trainer's armed effect — skipped entirely (and NOT consumed) if the fighter is
+        // immune to Military-guild powers via Witch. Stays available for a future,
+        // non-immune opponent's fight.
+        $immune = AbilityRegistry::isImmuneToMilitary($state, $seat->seat_index);
+        if (! $immune) {
+            foreach ($state['armed_abilities'] as $i => $armed) {
+                if ($armed['fires_on'] === 'opponent_fight_monster' && $armed['owner_seat'] !== $seat->seat_index) {
+                    $position = max(1, $position + $armed['params']['space_offset']);
+                    array_splice($state['armed_abilities'], $i, 1);
+                    break;
+                }
             }
         }
+
         $reward = self::THREAT_REWARDS[$position];
-        $bonusPearl = $state['turn']['forced_fight'] ?? false; // NEW — same 7th-slot bonus rule as taking an Ally free
+        $bonusPearl = $state['turn']['forced_fight'] ?? false;
 
         foreach ($state['seats_public'] as &$sp) {
             if ($sp['seat_index'] === $seat->seat_index) {
                 $sp['free_keys'] += $reward['keys'];
-                if ($bonusPearl) $sp['pearls'] += 1; // NEW
+                if ($bonusPearl) $sp['pearls'] += 1;
             }
         }
         unset($sp);

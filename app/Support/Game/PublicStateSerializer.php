@@ -31,6 +31,8 @@ class PublicStateSerializer
             'seats_public' => $state['seats_public'],
             'final_scores' => $state['final_scores'] ?? null,
             'winner_seat' => $state['winner_seat'] ?? null,
+            'settings' => $state['settings'] ?? [],
+            'undo_request' => $state['undo_request'] ?? null,
         ];
     }
 }

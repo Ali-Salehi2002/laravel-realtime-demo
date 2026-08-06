@@ -3,6 +3,7 @@
 import { computed, ref, watch } from 'vue';
 import GameCard from './GameCard.vue';
 import { sendAction } from '../gameActions';
+import LordCard from './LordCard.vue';
 
 const props = defineProps({
   pending: { type: Object, required: true },
@@ -12,7 +13,7 @@ const props = defineProps({
   roomCode: { type: String, required: true },
   hand: { type: Array, default: () => [] },
 });
-
+defineEmits(['zoom-lord']);
 const error = ref('');
 const busy = ref(false);
 const discardIds = ref([]);
@@ -120,20 +121,33 @@ watch(() => props.pending?.payload?.queue?.[0]?.seat_index, () => { discardIds.v
             <button class="btn-amber" :disabled="busy || !assassinReady" @click="confirmAssassin">تأیید</button>
           </template>
 
-          <template v-else-if="abilityCode === 'replace_own_lord_with_deck_top'">
-            <p class="overlay-title">دسیسه‌گر — جایگزینی</p>
-            <p class="overlay-sub">یکی از لردهای آزاد خود را با کارت روی پشته جایگزین کنید (اختیاری)</p>
-            <div class="target-group">
-              <button
-                v-for="id in pending.payload.eligible_lord_instance_ids" :key="id"
-                class="target-btn" :class="{ selected: schemerChoice === id }"
-                @click="schemerChoice = id"
+         <template v-else-if="abilityCode === 'replace_own_lord_with_court_choice'">
+            <p class="overlay-title">خائن — جایگزینی</p>
+            <p class="mini-label">لرد خود برای کنار گذاشتن:</p>
+            <div class="lord-target-group">
+              <div
+                v-for="id in pending.payload.eligible_own_lord_instance_ids" :key="id"
+                class="lord-target" :class="{ selected: traitorOwnChoice === id }"
+                @click="traitorOwnChoice = id"
               >
-                {{ lordName(findLord(pending.payload.actor_seat, id)?.lord_slug) }}
-              </button>
+                <LordCard v-bind="lordDefs[findLord(pending.payload.actor_seat, id)?.lord_slug] || {}" />
+                <button class="info-btn" @click.stop="$emit('zoom-lord', findLord(pending.payload.actor_seat, id)?.lord_slug)">؟</button>
+              </div>
+            </div>
+            <p class="mini-label">لرد جدید از دربار:</p>
+            <div class="lord-target-group">
+              <div
+                v-for="slug in pending.payload.eligible_court_slugs" :key="slug"
+                class="lord-target" :class="{ selected: traitorCourtChoice === slug }"
+                @click="traitorCourtChoice = slug"
+              >
+                <LordCard v-bind="lordDefs[slug] || {}" />
+                <button class="info-btn" @click.stop="$emit('zoom-lord', slug)">؟</button>
+              </div>
             </div>
             <div class="overlay-actions">
-              <button class="btn-amber" :disabled="busy || !schemerChoice" @click="run('resolve_ability_target', { lord_instance_id: schemerChoice })">تأیید</button>
+              <button class="btn-amber" :disabled="busy || !traitorOwnChoice || !traitorCourtChoice"
+                @click="run('resolve_ability_target', { own_lord_instance_id: traitorOwnChoice, court_lord_slug: traitorCourtChoice })">تأیید</button>
               <button class="btn-outline" :disabled="busy" @click="run('resolve_ability_target', {})">صرف‌نظر</button>
             </div>
           </template>
@@ -853,5 +867,13 @@ input[type="range"] {
     flex-basis: 72px;
     width: 72px;
   }
+}
+.lord-target-group { display: flex; gap: 0.6rem; flex-wrap: wrap; justify-content: center; margin-bottom: 0.75rem; }
+.lord-target { position: relative; cursor: pointer; border-radius: 10px; padding: 3px; transition: box-shadow 0.15s ease; }
+.lord-target.selected { box-shadow: 0 0 0 2px var(--color-teal); }
+.lord-target .info-btn {
+  position: absolute; top: 2px; left: 2px;
+  background: rgba(5, 10, 15, 0.85); border: 1px solid var(--color-pearl-dim); color: var(--color-pearl-dim);
+  border-radius: 50%; width: 18px; height: 18px; font-size: 0.7rem; cursor: pointer; line-height: 1;
 }
 </style>

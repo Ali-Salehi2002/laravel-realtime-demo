@@ -2,7 +2,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Actions\Game\PlotAtCourtAction;
 use App\Exceptions\GameActionException;
 use App\Models\Game;
 use Illuminate\Http\Request;
@@ -22,6 +21,7 @@ class GameActionController extends Controller
         'explore_monster_reward_choice' => \App\Actions\Game\ExploreMonsterRewardChoiceAction::class,
         'recruit_lord' => \App\Actions\Game\RecruitLordAction::class,
         'control_location' => \App\Actions\Game\ControlLocationAction::class,
+        'control_location_draw' => \App\Actions\Game\ControlLocationDrawAction::class,
         'resolve_ability_target' => \App\Actions\Game\ResolveAbilityTargetAction::class,
         'request_support' => \App\Actions\Game\RequestSupportAction::class,
         'resolve_location_swap' => \App\Actions\Game\ResolveLocationSwapAction::class,
@@ -30,8 +30,11 @@ class GameActionController extends Controller
         'opportunist_refresh_court' => \App\Actions\Game\OpportunistRefreshCourtAction::class,
         'oracle_discard_council' => \App\Actions\Game\OracleDiscardCouncilAction::class,
         'slaver_discard_for_pearls' => \App\Actions\Game\SlaverDiscardForPearlsAction::class,
-        'control_location_draw' => \App\Actions\Game\ControlLocationDrawAction::class,
+        'propose_undo' => \App\Actions\Game\ProposeUndoAction::class,
+        'resolve_undo_vote' => \App\Actions\Game\ResolveUndoVoteAction::class,
     ];
+
+    private const META_ACTIONS = ['propose_undo', 'resolve_undo_vote'];
 
     public function handle(Request $request, string $roomCode)
     {
@@ -55,8 +58,27 @@ class GameActionController extends Controller
                     abort(403, 'Invalid seat token.');
                 }
 
+                $isMeta = in_array($data['action'], self::META_ACTIONS, true);
+                if (! $isMeta && ($game->state['undo_request'] ?? null) !== null) {
+                    abort(422, 'یک درخواست بازگشت در حال رأی‌گیری است — منتظر بمانید.');
+                }
+
                 $action = app($this->actions[$data['action']]);
                 $action->authorize($game, $seat, $data['input'] ?? []);
+
+                if (! $isMeta) {
+                    $seatsSnapshot = [];
+                    foreach ($game->seats()->get() as $s) {
+                        $seatsSnapshot[$s->seat_index] = $s->private_state;
+                    }
+                    $game->undo_snapshot = [
+                        'state' => $game->state,
+                        'status' => $game->status,
+                        'event_seq' => $game->event_seq,
+                        'seats' => $seatsSnapshot,
+                    ];
+                }
+
                 $event = $action->apply($game, $seat, $data['input'] ?? []);
 
                 $game->event_seq += 1;
@@ -69,15 +91,17 @@ class GameActionController extends Controller
                 ]);
 
                 event(new \App\Events\GameStateUpdated($roomCode, $game->state, $game->event_seq, $event, $game->status));
-                event(new \App\Events\SeatHandUpdated($roomCode, $seat->seat_index, $seat->fresh()->private_state['hand'] ?? []));
 
-                $freshHand = $seat->fresh()->private_state['hand'] ?? [];
+                if ($event['type'] === 'undo_performed') {
+                    // We don't know which seat(s) the undone action touched — broadcast every hand to be safe.
+                    foreach ($game->seats()->get() as $s) {
+                        event(new \App\Events\SeatHandUpdated($roomCode, $s->seat_index, $s->private_state['hand'] ?? []));
+                    }
+                } else {
+                    event(new \App\Events\SeatHandUpdated($roomCode, $seat->seat_index, $seat->fresh()->private_state['hand'] ?? []));
+                }
 
-                return response()->json([
-                    'state' => $game->state,
-                    'event_seq' => $game->event_seq,
-                    'hand' => $freshHand,
-                ]);
+                return response()->json(['state' => $game->state, 'event_seq' => $game->event_seq]);
             });
         } catch (GameActionException $e) {
             abort(422, $e->getMessage());
