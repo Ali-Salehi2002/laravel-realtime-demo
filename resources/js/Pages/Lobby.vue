@@ -27,6 +27,11 @@ const seatIcons = [octopusIcon, crabIcon, jellyfishIcon, seahorseIcon];
 const seatRaces = ['octopus', 'crab', 'jellyfish', 'seahorse'];
 const allClaimed = computed(() => liveSeats.value.every((seat) => seat.claimed));
 const claimedCount = computed(() => liveSeats.value.filter((seat) => seat.claimed).length);
+const startedStatuses = new Set(['active', 'final_round', 'finished']);
+
+function gameHasStarted(status) {
+  return startedStatuses.has(status);
+}
 
 function enterGame() {
   if (enteringGame) return;
@@ -45,14 +50,14 @@ async function checkGameStatus() {
     });
     if (!response.ok) return;
     const data = await response.json();
-    if (data.status !== 'waiting') enterGame();
+    if (gameHasStarted(data.status)) enterGame();
   } catch {
     // The live channel remains the primary path; polling retries automatically.
   }
 }
 
 onMounted(() => {
-  if (props.status !== 'waiting') {
+  if (gameHasStarted(props.status)) {
     enterGame();
     return;
   }

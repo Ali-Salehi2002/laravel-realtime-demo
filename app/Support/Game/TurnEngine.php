@@ -5,7 +5,6 @@ namespace App\Support\Game;
 use App\Models\Game;
 use App\Support\Game\Abilities\AbilityRegistry;
 use App\Support\Game\Abilities\PassiveModifiers;
-use App\Support\Game\KeyLedger;
 
 class TurnEngine
 {
@@ -17,8 +16,11 @@ class TurnEngine
         $total = KeyLedger::totalAvailable($seatPublic);
         if ($total >= 3) {
             $state['turn']['phase'] = 'must_control_location';
-            $state['turn']['location_draw_used'] = false; // reset each time this resolution begins
+            $state['turn']['location_draw_used'] = false;
+            $state['turn']['location_choice_mode'] = 'revealed';
+            $state['turn']['location_choice_slugs'] = array_values($state['board']['available_locations'] ?? []);
             $game->state = $state;
+
             return 'must_control_location';
         }
 
@@ -32,6 +34,7 @@ class TurnEngine
                     'payload' => ['actor_seat' => $actingSeat, 'discard_count' => $handCount - 6],
                 ];
                 $game->state = $state;
+
                 return 'must_discard';
             }
         }
@@ -39,11 +42,13 @@ class TurnEngine
         if (EndGameEngine::consumeFinalTurnIfNeeded($state, $actingSeat)) {
             $game->state = $state;
             ScoringEngine::finalize($game);
+
             return 'finished';
         }
 
         self::advanceTurn($state, $game->player_count);
         $game->state = $state;
+
         return 'continues';
     }
 
@@ -61,7 +66,9 @@ class TurnEngine
 
         if (PassiveModifiers::hasFreeLord($state, $nextSeat, 'proprietor')) {
             foreach ($state['seats_public'] as &$sp) {
-                if ($sp['seat_index'] === $nextSeat) $sp['pearls'] += 1;
+                if ($sp['seat_index'] === $nextSeat) {
+                    $sp['pearls'] += 1;
+                }
             }
             unset($sp);
         }

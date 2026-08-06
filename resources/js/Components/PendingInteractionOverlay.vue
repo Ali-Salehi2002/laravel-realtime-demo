@@ -76,6 +76,12 @@ const isMySwapChoice = computed(() =>
   props.pending.type === 'location_swap_choice' && props.mySeat && props.pending.payload.actor_seat === props.mySeat.seatIndex
 );
 
+// Compatibility for games saved before Black Chimney became an immediate replacement.
+// New actions never create this pending state, while an old one resolves without asking.
+watch(isMySwapChoice, (shouldResolve) => {
+  if (shouldResolve && !busy.value) run('resolve_location_swap', {});
+}, { immediate: true });
+
 const isMyAbilityChoice = computed(() =>
   props.pending.type === 'ability_target_choice' && props.mySeat && props.pending.payload.actor_seat === props.mySeat.seatIndex
 );
@@ -140,14 +146,7 @@ watch(() => props.pending?.payload?.queue?.[0]?.seat_index, () => { discardIds.v
 
       <template v-else-if="pending.type === 'location_swap_choice'">
         <p class="overlay-title">دودکش سیاه</p>
-        <template v-if="isMySwapChoice">
-          <p class="overlay-sub">این تایل را نگه دارید یا با تایلی روی‌نشده تعویض کنید</p>
-          <div class="overlay-actions">
-            <button class="btn-outline" :disabled="busy" @click="run('resolve_location_swap', { swap: false })">نگه‌داشتن</button>
-            <button class="btn-amber" :disabled="busy" @click="run('resolve_location_swap', { swap: true })">تعویض</button>
-          </div>
-        </template>
-        <p v-else class="waiting">در انتظار تصمیم بازیکن {{ pending.payload.actor_seat + 1 }}...</p>
+        <p class="waiting">در حال جایگزینی خودکار با یک منطقهٔ روی‌نشده...</p>
       </template>
 
       <template v-else-if="pending.type === 'ability_target_choice'">

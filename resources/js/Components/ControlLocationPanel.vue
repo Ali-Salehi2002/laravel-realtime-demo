@@ -22,7 +22,10 @@ const mySeatPublic = computed(() => props.state.seats_public.find(
   (seat) => seat.seat_index === props.mySeat.seatIndex,
 ));
 const drawUsed = computed(() => props.state.turn.location_draw_used ?? false);
-const availableLocations = computed(() => props.state.board.available_locations || []);
+const locationChoiceMode = computed(() => props.state.turn.location_choice_mode ?? 'revealed');
+const choiceLocations = computed(() => props.state.turn.location_choice_slugs
+  ?? props.state.board.available_locations
+  ?? []);
 
 const plan = computed(() => {
   const seat = mySeatPublic.value;
@@ -73,6 +76,8 @@ async function drawTiles() {
   busy.value = true;
   try {
     await sendAction(props.roomCode, props.mySeat, 'control_location_draw', { draw_count: drawCount.value });
+    selectedLocationSlug.value = null;
+    selectedLordIds.value = [];
   } catch (e) {
     error.value = e.message;
   } finally {
@@ -105,10 +110,12 @@ async function confirmTake() {
       </header>
 
       <section class="panel-section locations-section">
-        <p class="section-label">یکی از کاشی‌های روی میز را انتخاب کنید</p>
+        <p class="section-label">
+          {{ locationChoiceMode === 'drawn' ? 'فقط یکی از کاشی‌های تازه آشکارشده را انتخاب کنید' : 'یکی از کاشی‌های آشکار روی میز را انتخاب کنید' }}
+        </p>
         <div class="loc-row">
           <div
-            v-for="slug in availableLocations"
+            v-for="slug in choiceLocations"
             :key="slug"
             class="loc-pick"
             :class="{ selected: selectedLocationSlug === slug }"
@@ -120,12 +127,12 @@ async function confirmTake() {
             <span class="loc-name">{{ locationDefs[slug]?.name_fa || slug }}</span>
             <button class="info-btn" type="button" title="مشاهده منطقه" @click.stop="emit('zoom-location', slug)">؟</button>
           </div>
-          <p v-if="!availableLocations.length" class="empty-note">در حال حاضر هیچ کاشی روی میز نیست</p>
+          <p v-if="!choiceLocations.length" class="empty-note">در حال حاضر هیچ کاشی قابل انتخابی نیست</p>
         </div>
       </section>
 
       <section v-if="!drawUsed" class="draw-block">
-        <div><p class="section-label">کشف کاشی‌های جدید</p><p class="section-help">می‌توانید به‌جای یکی از مناطق فعلی، مناطق جدیدی بکشید.</p></div>
+        <div><p class="section-label">کشف کاشی‌های جدید</p><p class="section-help">این انتخاب جایگزین مناطق آشکار فعلی است؛ پس از کشف، فقط از میان ۱ تا ۴ کاشی جدید انتخاب می‌کنید.</p></div>
         <div class="draw-row">
           <label class="draw-select"><span>تعداد</span><select v-model.number="drawCount"><option v-for="n in [1, 2, 3, 4]" :key="n" :value="n">{{ n }}</option></select></label>
           <button class="btn-outline" :disabled="busy" @click="drawTiles">کشف کن</button>
