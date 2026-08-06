@@ -276,4 +276,14 @@ async function confirmTake() {
   .btn-amber { width:100%; }
   .overlay-error { margin-inline-end:0; text-align:center; }
 }
+
+/* Board 2.0 */
+.overlay-backdrop { background:rgba(0,7,11,.84); backdrop-filter:blur(12px); }
+.overlay-panel { border-color:rgba(77,229,208,.5); background:linear-gradient(145deg,rgba(255,255,255,.035),transparent 32%),radial-gradient(circle at 50% 0%,rgba(77,229,208,.07),transparent 38%),linear-gradient(155deg,rgba(10,34,43,.99),rgba(2,11,16,.99)); box-shadow:0 30px 90px rgba(0,0,0,.68),inset 0 1px rgba(255,255,255,.04); }
+.overlay-panel::before { content:""; position:absolute; top:-1px; right:24%; left:24%; height:1px; background:linear-gradient(90deg,transparent,var(--color-amber),transparent); }
+.key-summary,.key-progress,.draw-block,.payment-section { border-color:rgba(70,128,132,.3); background:rgba(1,10,14,.44); }
+.loc-pick { border-color:rgba(70,128,132,.32); background:rgba(1,10,14,.52); }
+.loc-pick.selected,.lord-card-wrap.selected { border-color:var(--color-amber); box-shadow:0 0 14px rgba(217,168,78,.15); }
+.btn-amber { border:1px solid #e6bd63; background:linear-gradient(135deg,#edc96f,#b97b2f); box-shadow:0 8px 20px rgba(185,123,47,.18); }
+.btn-outline { background:rgba(77,229,208,.045); }
 </style>

@@ -5,43 +5,66 @@ import { Icon } from '@iconify/vue';
 defineProps({ position: { type: Number, required: true } });
 
 const REWARDS = {
-  1: { keys: 0, icons: 1 },
-  2: { keys: 0, icons: 2 },
-  3: { keys: 1, icons: 0 },
-  4: { keys: 1, icons: 1 },
-  5: { keys: 1, icons: 2 },
-  6: { keys: 2, icons: 0 },
+  1: [['pearl'], ['token']],
+  2: [['pearl', 'pearl'], ['pearl', 'token'], ['token', 'token']],
+  3: [['key']],
+  4: [['key', 'pearl'], ['key', 'token']],
+  5: [
+    ['key', 'pearl', 'pearl'],
+    ['key', 'pearl', 'token'],
+    ['key', 'token', 'token'],
+  ],
+  6: [['key', 'key']],
 };
+
+const LABELS = {
+  pearl: 'مروارید',
+  token: 'نشان هیولا',
+  key: 'کلید',
+};
+
+function optionLabel(option) {
+  return option.map((reward) => LABELS[reward]).join(' و ');
+}
 </script>
 
 <template>
   <div class="gauge">
     <div v-for="n in 6" :key="n" class="space-row" :class="{ active: n === position }">
-      <span class="space-num">{{ n }}</span>
-      <span class="reward-icons">
-        <Icon v-for="k in REWARDS[n].keys" :key="'k' + k" icon="mdi:key" width="14" height="14" />
-        <span v-for="ic in REWARDS[n].icons" :key="'i' + ic" class="choice-pair">
-          <Icon icon="mdi:circle-outline" width="12" height="12" />
-          <span class="or-txt">یا</span>
-          <Icon icon="mdi:hexagon-outline" width="12" height="12" />
-        </span>
+      <span class="space-num"><i />{{ n }}</span>
+      <span class="reward-options">
+        <template v-for="(option, optionIndex) in REWARDS[n]" :key="`${n}-${optionIndex}`">
+          <small v-if="optionIndex" class="or-txt">یا</small>
+          <span class="reward-option" :title="optionLabel(option)" :aria-label="optionLabel(option)">
+            <template v-for="(reward, rewardIndex) in option" :key="`${reward}-${rewardIndex}`">
+              <i v-if="reward === 'pearl'" class="reward-pearl" aria-hidden="true" />
+              <Icon v-else-if="reward === 'key'" class="reward-key" icon="mdi:key" aria-hidden="true" />
+              <Icon v-else class="reward-token" icon="mdi:hexagon-slice-6" aria-hidden="true" />
+            </template>
+          </span>
+        </template>
       </span>
     </div>
-    <p class="legend">هر نماد = یک مروارید یا یک نشان هیولا، به انتخاب شما</p>
   </div>
 </template>
 
 <style scoped>
-.gauge { display: flex; flex-direction: column; gap: 0.3rem; }
+.gauge { height:100%; display:flex; flex-direction:column; justify-content:center; gap:.3rem; }
 .space-row {
-  display: flex; align-items: center; gap: 0.5rem;
-  border: 1px solid var(--color-current); border-radius: 6px;
-  padding: 0.25rem 0.5rem; color: var(--color-pearl-dim);
+  min-height:31px; display:flex; align-items:center; gap:.38rem;
+  border:1px solid rgba(57,106,112,.34); border-radius:6px;
+  padding:.25rem .38rem; background:rgba(1,10,14,.42); color:var(--color-pearl-dim);
 }
-.space-row.active { border-color: var(--color-amber); color: var(--color-amber); box-shadow: 0 0 8px rgba(255, 155, 74, 0.4); }
-.space-num { font-family: var(--font-mono); font-size: 0.75rem; width: 14px; flex-shrink: 0; }
-.reward-icons { display: flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
-.choice-pair { display: flex; align-items: center; }
-.or-txt { font-family: var(--font-fa); font-size: 0.58rem; margin: 0 0.15rem; }
-.legend { font-family: var(--font-fa); font-size: 0.6rem; color: var(--color-pearl-dim); margin-top: 0.3rem; line-height: 1.4; }
+.space-row.active { border-color:var(--color-amber); color:var(--color-amber); background:linear-gradient(90deg,rgba(217,168,78,.12),rgba(217,168,78,.04)); box-shadow:0 0 12px rgba(217,168,78,.18); }
+.space-num { width:22px; flex-shrink:0; display:flex; align-items:center; gap:4px; font-family:var(--font-mono); font-size:.72rem; }
+.space-num i { width:4px; height:4px; border-radius:50%; background:currentColor; opacity:.38; }
+.active .space-num i { opacity:1; box-shadow:0 0 7px currentColor; }
+.reward-options { flex:1; display:flex; align-items:center; justify-content:center; gap:3px; flex-wrap:wrap; direction:rtl; }
+.reward-option { min-height:21px; display:inline-flex; align-items:center; justify-content:center; gap:3px; padding:3px 5px; border:1px solid rgba(82,127,131,.27); border-radius:999px; background:rgba(2,13,18,.72); }
+.active .reward-option { border-color:rgba(217,168,78,.35); background:rgba(217,168,78,.055); }
+.reward-option svg { width:12px; height:12px; flex:0 0 auto; }
+.reward-pearl { width:11px; height:11px; flex:0 0 auto; display:inline-block; border:1px solid #d9d9cf; border-radius:50%; background:radial-gradient(circle at 35% 30%,#fff,#7f9ca1 70%); box-shadow:0 0 5px rgba(230,244,241,.2); }
+.reward-key { color:var(--color-amber-bright); }
+.reward-token { color:#c08270; filter:drop-shadow(0 0 3px rgba(192,130,112,.28)); }
+.or-txt { color:#607e82; font-family:var(--font-fa); font-size:.54rem; }
 </style>

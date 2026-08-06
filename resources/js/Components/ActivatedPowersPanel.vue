@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue';
+import { Icon } from '@iconify/vue';
 import GameCard from './GameCard.vue';
 import { sendAction } from '../gameActions';
 
@@ -61,10 +62,10 @@ async function run(action, input) {
     dir="rtl"
   >
     <div class="toggle-row">
-      <span class="powers-label">قدرت لردها</span>
-      <button v-if="showOpportunist" class="power-btn" :class="{ active: mode === 'opportunist' }" :disabled="busy" @click="toggleMode('opportunist')">فرصت‌طلب</button>
-      <button v-if="showOracle" class="power-btn" :class="{ active: mode === 'oracle' }" :disabled="busy" @click="toggleMode('oracle')">پیشگو</button>
-      <button v-if="showSlaver" class="power-btn" :class="{ active: mode === 'slaver' }" :disabled="busy" @click="toggleMode('slaver')">برده‌دار</button>
+      <span class="powers-label"><Icon icon="mdi:creation-outline" /> قدرت لردها</span>
+      <button v-if="showOpportunist" class="power-btn" :class="{ active: mode === 'opportunist' }" :disabled="busy" @click="toggleMode('opportunist')"><Icon icon="mdi:refresh" /><span>فرصت‌طلب</span></button>
+      <button v-if="showOracle" class="power-btn" :class="{ active: mode === 'oracle' }" :disabled="busy" @click="toggleMode('oracle')"><Icon icon="mdi:eye-outline" /><span>پیشگو</span></button>
+      <button v-if="showSlaver" class="power-btn" :class="{ active: mode === 'slaver' }" :disabled="busy" @click="toggleMode('slaver')"><Icon icon="mdi:cards-outline" /><span>برده‌دار</span></button>
     </div>
 
     <div v-if="mode" class="power-popover">
@@ -72,7 +73,7 @@ async function run(action, input) {
         <p v-if="mode === 'opportunist'" class="popover-title">لردی را برای جایگزینی انتخاب کنید</p>
         <p v-else-if="mode === 'oracle'" class="popover-title">نژادی را از شورای متحدان دور بریزید</p>
         <p v-else class="popover-title">کارتی را با دو مروارید مبادله کنید</p>
-        <button class="close-btn" type="button" :disabled="busy" aria-label="بستن" @click="mode = null">×</button>
+        <button class="close-btn" type="button" :disabled="busy" aria-label="بستن" @click="mode = null"><Icon icon="mdi:close" /></button>
       </div>
 
       <div v-if="mode === 'opportunist'" class="target-row">
@@ -186,4 +187,17 @@ button:disabled { opacity:.4; cursor:not-allowed; }
   .power-popover { right:.5rem; left:.5rem; width:auto; }
   .power-btn { padding-inline:.42rem; font-size:.64rem; }
 }
+
+/* Board 2.0 */
+.activated-panel { width:100%; padding-top:.42rem; border-top:1px solid rgba(70,128,132,.26); }
+.toggle-row { width:100%; gap:.35rem; }
+.powers-label { display:inline-flex; align-items:center; gap:.3rem; color:#789397; }
+.powers-label svg { width:14px; height:14px; color:var(--color-amber); }
+.power-btn { flex:1; min-width:0; display:inline-flex; align-items:center; justify-content:center; gap:.28rem; min-height:32px; border-color:rgba(77,229,208,.36); background:linear-gradient(180deg,rgba(77,229,208,.055),rgba(1,10,14,.52)); }
+.power-btn svg { width:14px; height:14px; flex:0 0 auto; }
+.power-popover { border-color:rgba(77,229,208,.5); background:linear-gradient(145deg,rgba(13,43,53,.98),rgba(2,11,16,.99)); box-shadow:0 26px 70px rgba(0,0,0,.64),inset 0 1px rgba(255,255,255,.04); }
+.power-popover::before { content:""; position:absolute; top:-1px; right:24%; left:24%; height:1px; background:linear-gradient(90deg,transparent,var(--color-amber),transparent); }
+.popover-title { color:#d6e1de; }
+.target-btn { border-color:rgba(64,119,124,.34); border-radius:7px; background:rgba(1,10,14,.55); }
+.pickable { background:rgba(1,10,14,.38); }
 </style>

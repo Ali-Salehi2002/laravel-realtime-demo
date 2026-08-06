@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue';
+import { Icon } from '@iconify/vue';
 import { sendAction } from '../gameActions';
 
 const props = defineProps({
@@ -26,6 +27,7 @@ async function castVote(vote) {
 <template>
   <div class="overlay-backdrop">
     <div class="overlay-panel">
+      <span class="undo-mark"><Icon icon="mdi:undo-variant" /></span>
       <p class="overlay-title">درخواست بازگشت آخرین حرکت</p>
       <p class="overlay-sub">پیشنهاد‌دهنده: {{ seatLabel(undoRequest.proposed_by_seat) }}</p>
 
@@ -48,18 +50,21 @@ async function castVote(vote) {
 </template>
 
 <style scoped>
-.overlay-backdrop { position: fixed; inset: 0; background: rgba(5, 10, 15, 0.85); display: flex; align-items: center; justify-content: center; z-index: 90; }
-.overlay-panel { background: var(--color-trench); border: 1px solid var(--color-amber); border-radius: 16px; padding: 2rem; width: min(90vw, 420px); font-family: var(--font-fa); text-align: center; }
+.overlay-backdrop { position:fixed; inset:0; padding:16px; background:rgba(0,7,11,.86); backdrop-filter:blur(12px); display:flex; align-items:center; justify-content:center; z-index:90; }
+.overlay-panel { position:relative; background:linear-gradient(145deg,rgba(255,255,255,.035),transparent 32%),linear-gradient(155deg,rgba(10,34,43,.99),rgba(2,11,16,.99)); border:1px solid rgba(217,168,78,.56); border-radius:14px; padding:2rem; width:min(90vw,430px); font-family:var(--font-fa); text-align:center; box-shadow:0 30px 90px rgba(0,0,0,.68); }
+.overlay-panel::before { content:""; position:absolute; top:-1px; right:24%; left:24%; height:1px; background:linear-gradient(90deg,transparent,var(--color-amber),transparent); }
+.undo-mark { width:44px; height:44px; display:grid; place-items:center; margin:0 auto .7rem; border:1px solid rgba(217,168,78,.38); border-radius:50%; background:rgba(217,168,78,.07); color:var(--color-amber-bright); }
+.undo-mark svg { width:23px; height:23px; }
 .overlay-title { font-family: var(--font-display); font-size: 1.15rem; color: var(--color-pearl); margin-bottom: 0.4rem; }
 .overlay-sub { color: var(--color-pearl-dim); font-size: 0.82rem; margin-bottom: 1.25rem; }
 .vote-list { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 1.25rem; }
-.vote-row { display: flex; justify-content: space-between; border: 1px solid var(--color-current); border-radius: 8px; padding: 0.4rem 0.8rem; font-size: 0.85rem; color: var(--color-pearl); }
+.vote-row { display:flex; justify-content:space-between; border:1px solid rgba(70,128,132,.3); border-radius:7px; padding:.48rem .8rem; background:rgba(1,10,14,.46); font-size:.85rem; color:var(--color-pearl); }
 .vote-status.yes { color: var(--color-teal); }
 .vote-status.no { color: var(--color-amber); }
 .overlay-actions { display: flex; gap: 0.75rem; justify-content: center; }
 .waiting { color: var(--color-pearl-dim); font-size: 0.85rem; }
-.btn-amber { background: var(--color-amber); color: var(--color-abyss); border: none; border-radius: 8px; padding: 0.55rem 1.2rem; font-weight: 600; cursor: pointer; font-family: var(--font-fa); }
+.btn-amber { background:linear-gradient(135deg,#edc96f,#b97b2f); color:var(--color-abyss); border:1px solid #e6bd63; border-radius:7px; padding:.55rem 1.2rem; font-weight:600; cursor:pointer; font-family:var(--font-fa); box-shadow:0 8px 20px rgba(185,123,47,.18); }
 .btn-amber:disabled { opacity: 0.35; cursor: not-allowed; }
-.btn-outline { background: transparent; color: var(--color-teal); border: 1px solid var(--color-teal); border-radius: 8px; padding: 0.55rem 1.2rem; cursor: pointer; font-family: var(--font-fa); }
+.btn-outline { background:rgba(77,229,208,.045); color:var(--color-teal); border:1px solid rgba(77,229,208,.62); border-radius:7px; padding:.55rem 1.2rem; cursor:pointer; font-family:var(--font-fa); }
 .overlay-error { color: var(--color-amber); font-size: 0.8rem; margin-top: 0.75rem; }
 </style>

@@ -2,7 +2,6 @@
 <script setup>
 import { ref, onMounted, onUnmounted, computed } from 'vue';
 import { Icon } from '@iconify/vue';
-import '../../css/board-components.css';
 import GameCard from '../Components/GameCard.vue';
 import LordCard from '../Components/LordCard.vue';
 import ThreatGauge from '../Components/ThreatGauge.vue';
@@ -98,7 +97,6 @@ async function loadHand() {
 }
 
 onMounted(async () => {
-  document.body.classList.add('board-active');
   try {
     await Promise.all([loadState(), loadHand(), loadLordDefs(), loadLocationDefs()]);
   } catch (error) {
@@ -120,7 +118,6 @@ onMounted(async () => {
 });
 onUnmounted(() => {
   echo?.disconnect();
-  document.body.classList.remove('board-active');
 });
 
 const activeSeatIndex = computed(() => state.value?.turn?.active_seat);
@@ -209,22 +206,8 @@ async function doRequestSupport(race) {
 
     <section class="play-workspace" :class="{ spectator: !mySeat }">
       <aside class="play-rail play-left">
-        <section class="play-panel council-panel">
-          <header><b>شورا</b><small>هم‌پیمانان آماده</small></header>
-          <div class="council-stack">
-            <button
-              v-for="race in RACES" :key="race"
-              class="council-race" :class="[race, { selected: selectedSupportRaces.includes(race) }]"
-              :disabled="!availableCouncilRaces.includes(race) || !isMyTurn"
-              @click="toggleSupportRace(race)"
-            >
-              <Icon :icon="raceIcon(race)" /><b>{{ state.board.council[race] }}</b>
-            </button>
-          </div>
-        </section>
-
         <section class="play-panel threat-panel">
-          <header><b>هیولا و تهدید</b><small>نزدیکی هیولا</small></header>
+          <header><b>هیولا</b></header>
           <ThreatGauge :position="state.board.threat_track_position" />
         </section>
 
@@ -254,6 +237,19 @@ async function doRequestSupport(race) {
               <template v-else><span>{{ index + 1 }}</span><small>جایگاه خالی</small></template>
             </button>
           </div>
+          <div class="court-council">
+            <span class="court-council-label"><b>شورا</b><small>هم‌پیمانان آماده</small></span>
+            <div class="council-stack">
+              <button
+                v-for="race in RACES" :key="race"
+                class="council-race" :class="[race, { selected: selectedSupportRaces.includes(race) }]"
+                :disabled="!availableCouncilRaces.includes(race) || !isMyTurn"
+                @click="toggleSupportRace(race)"
+              >
+                <Icon :icon="raceIcon(race)" /><b>{{ state.board.council[race] }}</b>
+              </button>
+            </div>
+          </div>
         </section>
 
         <section class="play-panel board-zone exploration-zone">
@@ -264,10 +260,15 @@ async function doRequestSupport(race) {
           <div class="explore-grid">
             <div
               v-for="(entry, index) in trackSlots" :key="`track-${index}`"
-              class="ally-board-slot" :class="{ filled: entry, empty: !entry, offered: isOfferedSlot(index) }"
+              class="ally-board-slot"
+              :class="{ filled: entry, empty: !entry, offered: isOfferedSlot(index), final: index === trackSlots.length - 1 }"
+              :title="index === trackSlots.length - 1 ? 'خانه آخر: ۱ مروارید اضافه' : undefined"
             >
               <GameCard v-if="entry" :race="entry.card.race ?? null" :value="entry.card.value ?? null" :type="entry.card.type" />
-              <span v-else>{{ index + 1 }}</span>
+              <span v-else class="slot-number">{{ index + 1 }}</span>
+              <span v-if="index === trackSlots.length - 1" class="final-slot-bonus">
+                <i class="pearl-dot" /> +۱
+              </span>
               <div v-if="isOfferedSlot(index)" class="offer-actions">
                 <template v-if="isMyBuyDecision">
                   <button :disabled="buyBusy" @click="buyCard">خرید</button>
@@ -281,11 +282,6 @@ async function doRequestSupport(race) {
       </section>
 
       <aside v-if="mySeat" class="play-rail play-right">
-        <section class="play-panel decision-panel">
-          <span>حرکت جاری</span><h2>{{ isMyTurn ? 'تصمیم شما' : 'در انتظار حریف' }}</h2>
-          <p>{{ isMyTurn ? 'حرکت بعدی خود را از گزینه‌های پایین انتخاب کنید.' : `اکنون نوبت ${seatLabel(activeSeatIndex)} است.` }}</p>
-        </section>
-
         <section class="play-panel action-panel">
           <header><b>اقدامات ممکن</b><small>{{ state.turn.phase }}</small></header>
           <template v-if="isMyTurn && state.turn.phase === 'plot_at_court'">

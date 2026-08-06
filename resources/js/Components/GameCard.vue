@@ -25,8 +25,10 @@ const iconName = computed(() => {
 
 <template>
   <div class="card" :class="type" :style="{ '--race-glow': raceColor, color: raceColor }">
+    <span class="card-rim" aria-hidden="true" />
     <span v-if="value !== null" class="value">{{ value }}</span>
     <Icon :icon="iconName" class="icon" width="48" height="48" />
+    <span class="card-kind">{{ type === 'monster' ? 'هیولا' : 'متحد' }}</span>
   </div>
 </template>
 
@@ -34,16 +36,19 @@ const iconName = computed(() => {
 .card {
   width: 88px;
   height: 124px;
-  border-radius: 10px;
-  background: linear-gradient(160deg, var(--color-trench), var(--color-abyss));
-  border: 1.5px solid var(--race-glow, var(--color-current));
-  box-shadow: 0 0 10px color-mix(in srgb, var(--race-glow, transparent) 35%, transparent);
+  position:relative;
+  overflow:hidden;
+  border-radius:9px;
+  background:radial-gradient(circle at 50% 76%,color-mix(in srgb,var(--race-glow) 17%,transparent),transparent 45%),linear-gradient(155deg,#0b2731,#020a0f 68%);
+  border:1px solid var(--race-glow,var(--color-current));
+  box-shadow:inset 0 1px rgba(255,255,255,.045),0 7px 18px rgba(0,0,0,.32),0 0 12px color-mix(in srgb,var(--race-glow) 18%,transparent);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
   padding: 0.5rem;
 }
+.card-rim { position:absolute; inset:5px; border:1px solid color-mix(in srgb,var(--race-glow) 20%,transparent); border-radius:6px; pointer-events:none; }
 
 .card.monster {
   border-style: dashed;
@@ -53,11 +58,13 @@ const iconName = computed(() => {
 }
 
 .value {
+  position:relative; z-index:1;
   font-family: var(--font-mono);
   font-size: 1.1rem;
   color: var(--color-pearl);
   align-self: flex-start;
 }
 
-.icon { flex-shrink: 0; }
+.icon { position:relative; z-index:1; flex-shrink:0; width:48%; height:48%; filter:drop-shadow(0 0 8px currentColor); }
+.card-kind { position:relative; z-index:1; align-self:flex-end; color:color-mix(in srgb,currentColor 55%,#fff); font:600 clamp(.45rem,.58vw,.62rem) var(--font-fa); }
 </style>

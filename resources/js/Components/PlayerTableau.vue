@@ -45,8 +45,8 @@ defineEmits(['zoom-lord', 'zoom-location']);
 
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  gap: 0.38rem;
+  justify-content:flex-start;
+  gap:.34rem;
 
   font-family: var(--font-fa);
 }
@@ -68,10 +68,10 @@ defineEmits(['zoom-lord', 'zoom-location']);
 
 .lord-wrap {
   position: relative;
-  flex: 0 1 clamp(38px, 4vw, 58px);
+  flex:0 1 clamp(38px,4.2vw,62px);
 
   min-width: 34px;
-  max-width: 58px;
+  max-width:62px;
   aspect-ratio: 108 / 150;
 
   overflow: hidden;
@@ -175,13 +175,9 @@ defineEmits(['zoom-lord', 'zoom-location']);
     var(--color-teal) 60%,
     var(--color-current)
   );
-  border-radius: 999px;
+  border-radius:6px;
 
-  background: color-mix(
-    in srgb,
-    var(--color-teal) 5%,
-    transparent
-  );
+  background:rgba(77,229,208,.045);
 
   color: var(--color-teal);
   font-size: clamp(0.58rem, 0.67vw, 0.7rem);

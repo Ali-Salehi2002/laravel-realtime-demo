@@ -23,6 +23,7 @@ const guildIcon = computed(() => {
 
 <template>
   <div class="lord-card" :style="{ '--guild-glow': guildColor }">
+    <span class="card-ornament" aria-hidden="true" />
     <div class="lord-header">
       <Icon :icon="guildIcon" width="18" height="18" :style="{ color: guildColor }" />
       <span class="lord-name">{{ name_fa }}</span>
@@ -86,7 +87,7 @@ const guildIcon = computed(() => {
         var(--color-trench) 94%,
         var(--card-border) 6%
       ),
-      var(--color-abyss)
+      #020b10
     );
 
   box-shadow:
@@ -100,6 +101,7 @@ const guildIcon = computed(() => {
   color: var(--color-pearl);
   font-family: var(--font-fa);
 }
+.card-ornament { position:absolute; inset:5px; border:1px solid color-mix(in srgb,var(--card-border) 12%,transparent); border-radius:6px; pointer-events:none; }
 
 .lord-card::before {
   content: "";

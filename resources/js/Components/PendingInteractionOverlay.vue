@@ -876,4 +876,13 @@ input[type="range"] {
   background: rgba(5, 10, 15, 0.85); border: 1px solid var(--color-pearl-dim); color: var(--color-pearl-dim);
   border-radius: 50%; width: 18px; height: 18px; font-size: 0.7rem; cursor: pointer; line-height: 1;
 }
+
+/* Board 2.0 */
+.overlay-backdrop { padding:clamp(14px,3vw,36px); background:rgba(0,7,11,.84); backdrop-filter:blur(12px); }
+.overlay-panel { border-color:rgba(77,229,208,.48); border-radius:14px; background:linear-gradient(145deg,rgba(255,255,255,.035),transparent 32%),radial-gradient(circle at 50% 0%,rgba(77,229,208,.07),transparent 38%),linear-gradient(155deg,rgba(10,34,43,.99),rgba(2,11,16,.99)); box-shadow:0 30px 90px rgba(0,0,0,.68),inset 0 1px rgba(255,255,255,.04); }
+.overlay-panel::before { content:""; position:absolute; top:-1px; right:24%; left:24%; height:1px; background:linear-gradient(90deg,transparent,var(--color-amber),transparent); }
+.target-btn,.lord-target { border-color:rgba(70,128,132,.32); background:rgba(1,10,14,.5); }
+.target-btn.selected,.lord-target.selected,.pickable.selected { border-color:var(--color-amber); background:rgba(217,168,78,.08); box-shadow:0 0 14px rgba(217,168,78,.15); }
+.btn-amber { background:linear-gradient(135deg,#edc96f,#b97b2f); box-shadow:0 8px 20px rgba(185,123,47,.18); }
+.btn-outline { background:rgba(77,229,208,.045); }
 </style>

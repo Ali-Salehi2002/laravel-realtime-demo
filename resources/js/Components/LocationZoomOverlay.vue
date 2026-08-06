@@ -1,5 +1,7 @@
 <!-- resources/js/Components/LocationZoomOverlay.vue — new file -->
 <script setup>
+import { Icon } from '@iconify/vue';
+
 defineProps({ locationDef: { type: Object, required: true } });
 const emit = defineEmits(['close']);
 </script>
@@ -7,9 +9,10 @@ const emit = defineEmits(['close']);
 <template>
   <div class="overlay-backdrop" @click.self="emit('close')">
     <div class="overlay-panel">
+      <span class="location-mark"><Icon icon="mdi:map-marker-radius-outline" /></span>
       <p class="zoom-name">{{ locationDef.name_fa }}</p>
       <p class="zoom-desc">{{ locationDef.description_fa }}</p>
-      <button class="btn-outline" @click="emit('close')">بستن</button>
+      <button class="btn-outline" @click="emit('close')"><Icon icon="mdi:close" /> بستن</button>
     </div>
   </div>
 </template>
@@ -194,4 +197,12 @@ const emit = defineEmits(['close']);
     border-radius: 16px 16px 0 0;
   }
 }
+
+/* Board 2.0 */
+.overlay-backdrop { background:rgba(0,7,11,.84); backdrop-filter:blur(12px); }
+.overlay-panel { border-color:rgba(77,229,208,.5); background:linear-gradient(145deg,rgba(255,255,255,.035),transparent 32%),radial-gradient(circle at 50% 0%,rgba(77,229,208,.07),transparent 38%),linear-gradient(155deg,rgba(10,34,43,.99),rgba(2,11,16,.99)); box-shadow:0 30px 90px rgba(0,0,0,.68),inset 0 1px rgba(255,255,255,.04); }
+.overlay-panel::before { content:""; position:absolute; top:-1px; right:24%; left:24%; height:1px; background:linear-gradient(90deg,transparent,var(--color-amber),transparent); }
+.location-mark { width:42px; height:42px; display:grid; place-items:center; margin:0 auto .7rem; border:1px solid rgba(217,168,78,.35); border-radius:10px; background:rgba(217,168,78,.06); color:var(--color-amber-bright); }
+.location-mark svg { width:23px; height:23px; }
+.btn-outline { display:inline-flex; align-items:center; justify-content:center; gap:.3rem; background:rgba(77,229,208,.045); }
 </style>

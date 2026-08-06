@@ -1,5 +1,6 @@
 <script setup>
 import { computed, ref } from 'vue';
+import { Icon } from '@iconify/vue';
 import { sendAction } from '../gameActions';
 
 const props = defineProps({
@@ -81,14 +82,14 @@ const forcedFight = computed(
 
 <template>
   <div v-if="showStart" class="explore-panel">
-    <span class="panel-label">اکتشاف</span>
+    <span class="panel-label"><Icon icon="mdi:compass-outline" /> اکتشاف</span>
 
     <button
       class="btn-outline"
       :disabled="busy || !canStart"
       @click="run('explore')"
     >
-      کاوش
+      <Icon icon="mdi:waves-arrow-right" /> کاوش
     </button>
 
     <span
@@ -101,7 +102,7 @@ const forcedFight = computed(
 
   <div v-else-if="isMonster" class="explore-panel alert">
     <span class="panel-status monster">
-      هیولا ظاهر شد
+      <Icon icon="mdi:skull-crossbones-outline" /> هیولا ظاهر شد
     </span>
 
     <div class="row-buttons">
@@ -110,7 +111,7 @@ const forcedFight = computed(
         :disabled="busy"
         @click="run('explore_fight')"
       >
-        مبارزه
+        <Icon icon="mdi:sword-cross" /> مبارزه
       </button>
 
       <button
@@ -119,7 +120,7 @@ const forcedFight = computed(
         :disabled="busy"
         @click="run('explore_continue')"
       >
-        ادامه کاوش
+        <Icon icon="mdi:arrow-left" /> ادامه کاوش
       </button>
     </div>
   </div>
@@ -129,7 +130,7 @@ const forcedFight = computed(
     class="explore-panel alert"
   >
     <span class="panel-status ally">
-      متحد فروخته نشد
+      <Icon icon="mdi:account-plus-outline" /> متحد فروخته نشد
     </span>
 
     <div class="row-buttons">
@@ -138,7 +139,7 @@ const forcedFight = computed(
         :disabled="busy"
         @click="run('explore_take_free')"
       >
-        برداشتن رایگان
+        <Icon icon="mdi:hand-extended-outline" /> برداشتن رایگان
       </button>
 
       <button
@@ -147,7 +148,7 @@ const forcedFight = computed(
         :disabled="busy"
         @click="run('explore_continue')"
       >
-        ادامه کاوش
+        <Icon icon="mdi:arrow-left" /> ادامه کاوش
       </button>
     </div>
   </div>
@@ -360,4 +361,18 @@ const forcedFight = computed(
     font-size: 0.64rem;
   }
 }
+
+/* Board 2.0 */
+.explore-panel { width:100%; min-height:38px; justify-content:space-between; gap:.45rem; padding:.35rem .42rem; border:1px solid rgba(60,112,118,.28); background:rgba(1,10,14,.4); }
+.explore-panel.alert { flex-direction:column; align-items:stretch; gap:.5rem; padding:.5rem; white-space:normal; }
+.panel-label,.panel-status { display:inline-flex; align-items:center; gap:.32rem; }
+.explore-panel.alert .panel-status { width:100%; max-width:none; min-height:30px; overflow:visible; justify-content:center; font-size:.74rem; text-align:center; text-overflow:clip; }
+.panel-label svg,.panel-status svg { width:15px; height:15px; flex:0 0 auto; }
+.row-buttons { margin-inline-start:auto; }
+.explore-panel.alert .row-buttons { width:100%; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.45rem; margin:0; }
+.explore-panel.alert .row-buttons > :only-child { grid-column:1 / -1; }
+.btn-amber,.btn-outline { display:inline-flex; align-items:center; justify-content:center; gap:.28rem; border-radius:6px; }
+.explore-panel.alert .btn-amber,.explore-panel.alert .btn-outline { width:100%; min-height:36px; padding:.42rem .5rem; font-size:.76rem; line-height:1.35; white-space:normal; }
+.btn-amber svg,.btn-outline svg { width:14px; height:14px; }
+.action-error { width:100%; padding:.34rem .5rem; border:1px solid rgba(209,119,110,.28); border-radius:6px; background:rgba(209,119,110,.05); color:#d9837a; white-space:normal; }
 </style>
