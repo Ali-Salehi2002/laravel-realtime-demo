@@ -1,17 +1,20 @@
-<!-- resources/js/Pages/Home.vue -->
+<!-- Drop-in replacement for resources/js/Pages/Home.vue -->
 <script setup>
 import { router } from '@inertiajs/vue3';
 import { ref } from 'vue';
-import GameCard from '../Components/GameCard.vue';
+import CreatureIcon from '../Components/CreatureIcon.vue';
 
 const playerCount = ref(4);
 const joinCode = ref('');
 const showSettings = ref(false);
-const disableSevenLordsTrigger = ref(false);
+const disableSevenLordsTrigger = ref(true);
 
 const showcase = [
-  { race: 'octopus', value: 3 }, { race: 'crab', value: 5 }, { race: 'seahorse', value: 2 },
-  { race: 'jellyfish', value: 4 }, { race: 'nautilus', value: 1 },
+  { race: 'octopus', value: 3 },
+  { race: 'crab', value: 5 },
+  { race: 'seahorse', value: 2 },
+  { race: 'jellyfish', value: 4 },
+  { race: 'nautilus', value: 1 },
 ];
 
 function createRoom() {
@@ -20,6 +23,7 @@ function createRoom() {
     disable_seven_lords_trigger: disableSevenLordsTrigger.value,
   });
 }
+
 function joinRoom() {
   const code = joinCode.value.trim().toUpperCase();
   if (code) router.visit(`/rooms/${code}`);
@@ -27,73 +31,155 @@ function joinRoom() {
 </script>
 
 <template>
-  <div class="home">
-    <section class="hero">
-      <div class="card-fan">
-        <div v-for="(c, i) in showcase" :key="i" class="fan-item" :style="{ '--i': i }">
-          <GameCard :race="c.race" :value="c.value" type="ally" />
+  <main class="home" dir="rtl">
+    <div class="surface-glow" aria-hidden="true" />
+    <div class="current-lines" aria-hidden="true" />
+    <div class="bubbles" aria-hidden="true"><i /><i /><i /><i /><i /><i /></div>
+
+    <div class="shell">
+      <section class="hero" aria-labelledby="page-title">
+        <div class="depth-label"><span />به قلمرو فراموش‌شده خوش آمدید<span /></div>
+
+        <div class="card-fan" aria-label="نژادهای بازی">
+          <div
+            v-for="(card, index) in showcase"
+            :key="card.race"
+            class="fan-item"
+            :style="{ '--card-index': index }"
+          >
+            <article class="showcase-card" :class="card.race">
+              <div class="card-frame">
+                <span class="card-value">{{ card.value }}</span>
+                <span class="card-sigil"><CreatureIcon :race="card.race" /></span>
+                <span class="card-race">{{ {
+                  octopus: 'اختاپوس', crab: 'خرچنگ', seahorse: 'اسب دریایی',
+                  jellyfish: 'عروس دریایی', nautilus: 'ناتیلوس'
+                }[card.race] }}</span>
+                <span class="card-gems">• ✦ •</span>
+              </div>
+            </article>
+          </div>
         </div>
-      </div>
-      <h1 class="title">اعماق</h1>
-      <p class="subtitle">نبردی برای فرمانروایی بر اعماق اقیانوس</p>
-    </section>
 
-    <section class="panel">
-      <div class="block">
-        <p class="eyebrow">اتاق جدید</p>
-        <label class="field">
-          تعداد بازیکنان
-          <select v-model.number="playerCount">
-            <option v-for="n in [2, 3, 4]" :key="n" :value="n">{{ n }}</option>
-          </select>
-        </label>
-
-        <button class="btn-link" @click="showSettings = !showSettings">
-          {{ showSettings ? 'بستن تنظیمات' : 'تنظیمات بازی' }}
-        </button>
-        <div v-if="showSettings" class="settings-box">
-          <label class="checkbox-field">
-            <input type="checkbox" v-model="disableSevenLordsTrigger" />
-            پایان بازی فقط با اتمام لردهای دربار (نه با هفتمین لرد بازیکن)
-          </label>
+        <div class="title-lockup">
+          <span class="title-ornament" aria-hidden="true" />
+          <h1 id="page-title">اعماق</h1>
+          <span class="title-ornament reverse" aria-hidden="true" />
         </div>
+        <p class="subtitle">نبردی برای نفوذ، افتخار و فرمانروایی بر ژرفای اقیانوس</p>
+      </section>
 
-        <button class="btn-amber" @click="createRoom">ساخت اتاق</button>
-      </div>
+      <section class="lobby-panel" aria-label="ورود به بازی">
+        <div class="panel-glint" aria-hidden="true" />
 
-      <div class="divider"></div>
+        <section class="lobby-block create-block">
+          <div class="section-heading">
+            <span class="heading-icon">✦</span>
+            <div><p>آغاز یک ماجراجویی</p><h2>اتاق جدید</h2></div>
+          </div>
 
-      <div class="block">
-        <p class="eyebrow">پیوستن به اتاق</p>
-        <input v-model="joinCode" placeholder="کد اتاق" maxlength="8" @keyup.enter="joinRoom" />
-        <button class="btn-outline" @click="joinRoom">پیوستن</button>
-      </div>
-    </section>
-  </div>
+          <label class="field-label">تعداد دریانوردان</label>
+          <div class="segmented" role="group" aria-label="تعداد بازیکنان">
+            <button
+              v-for="count in [2, 3, 4]"
+              :key="count"
+              type="button"
+              :class="{ active: playerCount === count }"
+              :aria-pressed="playerCount === count"
+              @click="playerCount = count"
+            ><b>{{ count }}</b><span>نفر</span></button>
+          </div>
+
+          <button class="settings-toggle" type="button" :aria-expanded="showSettings" @click="showSettings = !showSettings">
+            <span class="gear">✣</span>تنظیمات پیشرفته
+            <span class="chevron" :class="{ open: showSettings }">⌄</span>
+          </button>
+
+          <div class="settings-drawer" :class="{ open: showSettings }" :aria-hidden="!showSettings">
+            <label class="check-field">
+              <input v-model="disableSevenLordsTrigger" type="checkbox" />
+              <span class="custom-check">✓</span>
+              <span>پایان بازی فقط با اتمام لردهای دربار</span>
+            </label>
+          </div>
+
+          <button class="primary-button" type="button" @click="createRoom">
+            <span>ساخت اتاق</span><span class="arrow">←</span>
+          </button>
+        </section>
+
+        <div class="divider" aria-hidden="true"><span>یا</span></div>
+
+        <form class="lobby-block join-block" @submit.prevent="joinRoom">
+          <div class="section-heading">
+            <span class="heading-icon cyan">⌘</span>
+            <div><p>همراه دیگران شوید</p><h2>پیوستن به اتاق</h2></div>
+          </div>
+
+          <label class="field-label" for="room-code">نشان مخفی اتاق</label>
+          <div class="code-field">
+            <span aria-hidden="true">#</span>
+            <input
+              id="room-code"
+              v-model="joinCode"
+              placeholder="ABYSS24"
+              maxlength="8"
+              autocomplete="off"
+              aria-describedby="code-hint"
+              @input="joinCode = joinCode.toUpperCase()"
+            />
+          </div>
+          <p id="code-hint" class="field-hint">کد ۶ تا ۸ رقمی را از میزبان دریافت کنید</p>
+
+          <button class="secondary-button" type="submit">
+            <span>ورود به بازی</span><span class="arrow">←</span>
+          </button>
+        </form>
+      </section>
+
+      <footer><span /><p>در ژرفا، هر انتخاب سرنوشت یک پادشاهی را تغییر می‌دهد</p><span /></footer>
+    </div>
+  </main>
 </template>
 
 <style scoped>
-.home { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3rem; background: radial-gradient(ellipse at top, rgba(53, 216, 196, 0.07), transparent 55%), var(--color-abyss); padding: 2rem; }
-.hero { text-align: center; }
-.card-fan { display: flex; justify-content: center; margin-bottom: 1.5rem; height: 140px; }
-.fan-item { margin-inline-start: -28px; transform: rotate(calc((var(--i) - 2) * 8deg)); transition: transform 0.2s ease; }
-.fan-item:first-child { margin-inline-start: 0; }
-.fan-item:hover { transform: rotate(calc((var(--i) - 2) * 8deg)) translateY(-10px); }
-.title { font-family: var(--font-display); font-size: 3rem; letter-spacing: 0.05em; color: var(--color-pearl); margin: 0; }
-.subtitle { font-family: var(--font-fa); color: var(--color-pearl-dim); margin-top: 0.5rem; }
-.panel { background: var(--color-trench); border: 1px solid var(--color-current); border-radius: 16px; padding: 2rem 2.5rem; display: flex; gap: 2rem; align-items: flex-start; width: min(90vw, 560px); }
-.block { flex: 1; display: flex; flex-direction: column; gap: 0.75rem; text-align: center; }
-.eyebrow { font-family: var(--font-fa); font-size: 0.8rem; color: var(--color-pearl-dim); }
-.field { font-family: var(--font-fa); display: flex; flex-direction: column; gap: 0.3rem; color: var(--color-pearl-dim); font-size: 0.85rem; }
-select, input[type="text"], input:not([type]) { font-family: var(--font-mono); background: var(--color-abyss); border: 1px solid var(--color-current); border-radius: 8px; padding: 0.5rem 0.75rem; color: var(--color-pearl); text-align: center; }
-select:focus-visible, input:focus-visible { outline: 2px solid var(--color-teal); outline-offset: 2px; }
-.btn-link { background: none; border: none; color: var(--color-teal); font-family: var(--font-fa); font-size: 0.78rem; cursor: pointer; text-decoration: underline; }
-.settings-box { background: var(--color-abyss); border: 1px solid var(--color-current); border-radius: 8px; padding: 0.75rem; text-align: right; }
-.checkbox-field { display: flex; align-items: center; gap: 0.5rem; font-family: var(--font-fa); font-size: 0.8rem; color: var(--color-pearl-dim); cursor: pointer; }
-.divider { width: 1px; align-self: stretch; background: var(--color-current); }
-.btn-amber { font-family: var(--font-fa); background: var(--color-amber); color: var(--color-abyss); border: none; border-radius: 8px; padding: 0.6rem 1.2rem; font-weight: 600; cursor: pointer; }
-.btn-amber:focus-visible { outline: 2px solid var(--color-pearl); outline-offset: 2px; }
-.btn-outline { font-family: var(--font-fa); background: transparent; color: var(--color-teal); border: 1px solid var(--color-teal); border-radius: 8px; padding: 0.6rem 1.2rem; font-weight: 600; cursor: pointer; }
-.btn-outline:focus-visible { outline: 2px solid var(--color-teal); outline-offset: 2px; }
-@media (max-width: 480px) { .panel { flex-direction: column; } .divider { width: 100%; height: 1px; } }
+.home { min-height: 100svh; position: relative; isolation: isolate; overflow-x: hidden; padding: 28px clamp(20px, 4vw, 64px) 24px; background: radial-gradient(circle at 50% -15%, rgba(58,176,170,.20), transparent 35%), radial-gradient(circle at 8% 65%, rgba(19,83,94,.16), transparent 30%), linear-gradient(180deg, #071b26, #031019 45%, #01060a); }
+.home::before { content:""; position:fixed; inset:0; pointer-events:none; z-index:-3; opacity:.16; background-image:linear-gradient(30deg, transparent 49%, rgba(91,212,196,.22) 50%, transparent 51%), linear-gradient(150deg, transparent 49%, rgba(91,212,196,.22) 50%, transparent 51%); background-size:42px 72px; mask-image:linear-gradient(to bottom, black, transparent 68%); }
+.home::after { content:""; position:fixed; inset:auto 0 0; height:42%; pointer-events:none; z-index:-2; opacity:.12; background:repeating-radial-gradient(ellipse at 50% 110%, transparent 0 30px, rgba(77,229,208,.25) 31px 32px, transparent 33px 60px); }
+.surface-glow { position:fixed; width:72vw; height:240px; top:-205px; left:14vw; border-radius:50%; box-shadow:0 0 120px 60px rgba(81,226,209,.12); z-index:-1; }
+.current-lines { position:fixed; inset:10% -20% auto; height:44%; opacity:.12; transform:rotate(-8deg); background:repeating-radial-gradient(ellipse at center, transparent 0 45px, rgba(121,229,216,.23) 47px, transparent 49px 86px); mask-image:radial-gradient(ellipse, black, transparent 67%); z-index:-2; pointer-events:none; }
+.bubbles { position:fixed; inset:0; z-index:-1; pointer-events:none; }
+.bubbles i { position:absolute; width:5px; height:5px; border:1px solid rgba(132,226,217,.32); border-radius:50%; animation:rise 9s ease-in infinite; }
+.bubbles i:nth-child(1) { left:9%; bottom:18%; animation-delay:-4s; } .bubbles i:nth-child(2) { left:17%; bottom:4%; width:10px; height:10px; animation-delay:-7s; } .bubbles i:nth-child(3) { right:12%; bottom:20%; width:8px; height:8px; animation-delay:-2s; } .bubbles i:nth-child(4) { right:6%; bottom:5%; animation-delay:-6s; } .bubbles i:nth-child(5) { left:28%; bottom:0; animation-delay:-1s; } .bubbles i:nth-child(6) { right:25%; bottom:10%; width:12px; height:12px; animation-delay:-8s; }
+.shell { width:min(930px,100%); margin:0 auto; display:flex; flex-direction:column; align-items:center; }
+.hero { width:100%; text-align:center; } .depth-label { display:flex; align-items:center; justify-content:center; gap:12px; color:var(--color-amber-bright); font-size:10px; letter-spacing:.12em; }
+.depth-label span { width:34px; height:1px; background:linear-gradient(90deg, transparent, var(--color-amber)); } .depth-label span:last-child { transform:scaleX(-1); }
+.card-fan { position:relative; width:340px; height:178px; margin:15px auto -3px; direction:ltr; }
+.fan-item { --rotate:calc((var(--card-index) - 2) * 8deg); position:absolute; width:96px; height:142px; left:calc(50% - 48px + (var(--card-index) - 2) * 48px); bottom:6px; transform-origin:50% 125%; transform:rotate(var(--rotate)); transition:transform .25s ease, filter .25s ease; z-index:calc(var(--card-index) + 1); filter:drop-shadow(0 12px 12px rgba(0,0,0,.45)); }
+.fan-item:hover { transform:rotate(var(--rotate)) translateY(-13px) scale(1.03); filter:brightness(1.12) drop-shadow(0 14px 14px rgba(0,0,0,.5)); z-index:10; }
+.showcase-card { --race:#536baa; width:96px; height:142px; padding:4px; border-radius:8px; background:linear-gradient(145deg,color-mix(in srgb,var(--race) 78%,#fff 5%),#07131a 50%,color-mix(in srgb,var(--race) 55%,#000)); border:1px solid color-mix(in srgb,var(--race) 75%,#d4fff6 20%); box-shadow:0 12px 26px rgba(0,0,0,.42),0 0 18px color-mix(in srgb,var(--race) 16%,transparent); }
+.showcase-card.crab { --race:var(--race-crab); } .showcase-card.octopus { --race:var(--race-octopus); } .showcase-card.seahorse { --race:var(--race-seahorse); } .showcase-card.jellyfish { --race:var(--race-jellyfish); } .showcase-card.nautilus { --race:var(--race-nautilus); }
+.card-frame { height:100%; border:1px solid rgba(235,247,239,.33); border-radius:5px; display:flex; flex-direction:column; align-items:center; position:relative; overflow:hidden; background:radial-gradient(circle at 50% 42%,color-mix(in srgb,var(--race) 38%,transparent),transparent 46%),repeating-radial-gradient(circle at 50% 45%,transparent 0 10px,rgba(238,245,224,.07) 11px 12px); }
+.card-frame::before,.card-frame::after { content:""; position:absolute; width:30px; height:30px; border:1px solid rgba(239,224,176,.26); transform:rotate(45deg); } .card-frame::before { top:-19px; left:-19px; } .card-frame::after { bottom:-19px; right:-19px; }
+.card-value { align-self:flex-start; margin:5px 0 0 7px; color:#fff4d7; font:700 16px/1 Georgia,serif; text-shadow:0 1px 3px #000; }
+.card-sigil { margin-top:13px; display:grid; place-items:center; width:52px; height:52px; color:#fff3cb; filter:drop-shadow(0 0 8px color-mix(in srgb,var(--race) 70%,transparent)); }
+.card-race { margin-top:7px; font-size:7px; color:rgba(255,255,255,.78); } .card-gems { margin-top:5px; font-size:6px; color:var(--color-amber-bright); letter-spacing:2px; }
+.title-lockup { display:flex; align-items:center; justify-content:center; gap:22px; } .title-lockup h1 { margin:0; font-family:Georgia,serif; font-size:clamp(52px,7vw,78px); line-height:.9; letter-spacing:-.07em; color:transparent; background:linear-gradient(180deg,#fff9e7 5%,#dbc27b 47%,#8e622a); -webkit-background-clip:text; background-clip:text; filter:drop-shadow(0 5px 15px rgba(0,0,0,.75)); }
+.title-ornament { width:clamp(45px,7vw,80px); height:1px; position:relative; background:linear-gradient(90deg,transparent,rgba(216,168,78,.7)); } .title-ornament::after { content:"◆"; position:absolute; right:-4px; top:-7px; color:var(--color-amber); font-size:10px; } .title-ornament.reverse { transform:scaleX(-1); }
+.subtitle { margin:10px auto 0; color:#9db2b1; font-weight:300; font-size:clamp(12px,1.6vw,15px); }
+.lobby-panel { width:min(780px,100%); position:relative; display:grid; grid-template-columns:1fr 45px 1fr; margin-top:26px; padding:28px 34px 26px; border:1px solid rgba(77,170,166,.30); border-radius:16px; background:linear-gradient(135deg,rgba(255,255,255,.035),transparent 42%), radial-gradient(circle at 50% 0%,rgba(72,208,191,.07),transparent 48%), rgba(6,22,30,.87); box-shadow:0 25px 75px rgba(0,0,0,.46), inset 0 1px rgba(255,255,255,.04); backdrop-filter:blur(18px); }
+.lobby-panel::before,.lobby-panel::after { content:""; position:absolute; width:18px; height:18px; border-color:var(--color-amber); opacity:.65; pointer-events:none; } .lobby-panel::before { top:-1px; right:-1px; border-top:1px solid; border-right:1px solid; border-radius:0 16px 0 0; } .lobby-panel::after { bottom:-1px; left:-1px; border-bottom:1px solid; border-left:1px solid; border-radius:0 0 0 16px; }
+.panel-glint { position:absolute; top:-1px; left:30%; right:30%; height:1px; background:linear-gradient(90deg,transparent,var(--color-teal),transparent); opacity:.55; }
+.lobby-block { display:flex; min-width:0; flex-direction:column; } .section-heading { display:flex; gap:11px; align-items:center; margin-bottom:18px; text-align:right; } .heading-icon { width:36px; height:36px; flex:0 0 auto; display:grid; place-items:center; border:1px solid rgba(217,168,78,.45); color:var(--color-amber-bright); transform:rotate(45deg); font-size:13px; background:rgba(217,168,78,.05); } .heading-icon.cyan { color:var(--color-teal); border-color:rgba(77,229,208,.38); }
+.section-heading p { margin:0 0 1px; color:#748e92; font-size:9px; } .section-heading h2 { margin:0; color:#e8f2ef; font-size:18px; font-weight:700; } .field-label { display:block; color:#9db0b2; font-size:11px; margin-bottom:8px; }
+.segmented { display:grid; grid-template-columns:repeat(3,1fr); gap:5px; padding:4px; direction:ltr; border-radius:9px; background:rgba(1,8,12,.7); border:1px solid rgba(70,130,137,.28); } .segmented button { min-height:45px; border:1px solid transparent; border-radius:6px; cursor:pointer; display:flex; align-items:baseline; justify-content:center; gap:5px; background:transparent; color:#718a8f; transition:.2s ease; } .segmented button b { font:500 18px/1 Georgia,serif; } .segmented button span { font-size:8px; } .segmented button:hover { color:var(--color-pearl); background:rgba(77,229,208,.05); } .segmented button.active { border-color:rgba(217,168,78,.5); color:var(--color-amber-bright); background:linear-gradient(180deg,rgba(217,168,78,.13),rgba(217,168,78,.04)); }
+.settings-toggle { width:100%; margin:10px 0 0; padding:6px 2px; display:flex; align-items:center; gap:7px; border:0; background:none; color:#78969a; font-size:10px; cursor:pointer; } .settings-toggle:hover { color:var(--color-teal); } .gear { color:#668a8e; } .chevron { margin-right:auto; font-size:14px; transition:transform .2s; } .chevron.open { transform:rotate(180deg); }
+.settings-drawer { display:grid; grid-template-rows:0fr; opacity:0; transition:grid-template-rows .25s, opacity .2s; } .settings-drawer.open { grid-template-rows:1fr; opacity:1; } .check-field { min-height:0; overflow:hidden; display:flex; align-items:center; gap:7px; color:#8ba2a5; font-size:9px; cursor:pointer; } .check-field input { position:absolute; opacity:0; } .custom-check { width:15px; height:15px; flex:0 0 auto; display:grid; place-items:center; border:1px solid #35565d; border-radius:3px; color:transparent; } .check-field input:checked + .custom-check { background:var(--color-teal-dim); border-color:var(--color-teal); color:var(--color-abyss); }
+.primary-button,.secondary-button { width:100%; min-height:44px; margin-top:auto; display:flex; align-items:center; justify-content:center; gap:12px; border-radius:7px; font-size:12px; font-weight:700; cursor:pointer; transition:.2s ease; } .primary-button { border:1px solid #e9c66c; color:#1d170b; background:linear-gradient(135deg,#f0cf79,#b97b2f); box-shadow:0 7px 22px rgba(183,119,38,.18); } .secondary-button { border:1px solid rgba(77,229,208,.62); color:var(--color-teal); background:linear-gradient(180deg,rgba(77,229,208,.08),rgba(77,229,208,.025)); } .primary-button:hover,.secondary-button:hover { transform:translateY(-2px); filter:brightness(1.08); } .primary-button:focus-visible,.secondary-button:focus-visible,.segmented button:focus-visible,.settings-toggle:focus-visible { outline:2px solid var(--color-teal); outline-offset:3px; } .arrow { font:16px Arial,sans-serif; }
+.divider { display:flex; align-items:center; justify-content:center; position:relative; } .divider::before { content:""; position:absolute; top:0; bottom:0; width:1px; background:linear-gradient(transparent,rgba(77,146,150,.28) 20%,rgba(77,146,150,.28) 80%,transparent); } .divider span { position:relative; z-index:1; display:grid; place-items:center; width:24px; height:24px; border-radius:50%; border:1px solid rgba(77,146,150,.25); background:#071921; color:#5f7f84; font-size:8px; }
+.code-field { height:55px; display:flex; align-items:center; direction:ltr; padding:0 15px; border:1px solid rgba(62,114,122,.42); border-radius:8px; background:rgba(1,8,12,.72); transition:.2s; } .code-field:focus-within { border-color:var(--color-teal); box-shadow:0 0 0 3px rgba(77,229,208,.08); } .code-field > span { color:#3f686e; font:17px monospace; } .code-field input { width:100%; min-width:0; border:0; outline:0; color:var(--color-pearl); background:transparent; text-align:center; direction:ltr; font:500 17px/1.2 var(--font-mono); letter-spacing:.16em; text-transform:uppercase; } .code-field input::placeholder { color:#315159; opacity:.65; } .field-hint { margin:6px 0 14px; color:#56767c; font-size:8px; text-align:center; }
+footer { display:flex; align-items:center; justify-content:center; gap:13px; width:min(520px,90%); margin-top:19px; color:#516e72; font-size:8px; text-align:center; } footer span { flex:1; height:1px; background:linear-gradient(90deg,transparent,rgba(93,140,145,.25)); } footer span:last-child { transform:scaleX(-1); } footer p { margin:0; }
+@keyframes rise { 0% { transform:translateY(30px) scale(.7); opacity:0; } 15% { opacity:1; } 100% { transform:translateY(-70vh) scale(1.15); opacity:0; } }
+@media (max-width:700px) { .home { padding:20px 16px 28px; overflow-y:auto; } .shell { margin-top:0; } .card-fan { transform:scale(.85); margin-top:4px; margin-bottom:-13px; } .lobby-panel { grid-template-columns:1fr; gap:20px; padding:24px 22px; margin-top:24px; } .divider { height:25px; } .divider::before { left:0; right:0; top:50%; bottom:auto; width:auto; height:1px; background:linear-gradient(90deg,transparent,rgba(77,146,150,.28) 20%,rgba(77,146,150,.28) 80%,transparent); } .primary-button,.secondary-button { margin-top:17px; } }
+@media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; } }
 </style>
