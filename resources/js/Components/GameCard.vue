@@ -28,7 +28,7 @@ const iconName = computed(() => {
     <span class="card-rim" aria-hidden="true" />
     <span v-if="value !== null" class="value">{{ value }}</span>
     <Icon :icon="iconName" class="icon" width="48" height="48" />
-    <span class="card-kind">{{ type === 'monster' ? 'هیولا' : 'متحد' }}</span>
+    <span v-if="type === 'monster'" class="card-kind">هیولا</span>
   </div>
 </template>
 
@@ -65,6 +65,6 @@ const iconName = computed(() => {
   align-self: flex-start;
 }
 
-.icon { position:relative; z-index:1; flex-shrink:0; width:48%; height:48%; filter:drop-shadow(0 0 8px currentColor); }
+.icon { position:absolute; z-index:1; top:50%; left:50%; width:48%; height:48%; transform:translate(-50%,-50%); filter:drop-shadow(0 0 8px currentColor); }
 .card-kind { position:relative; z-index:1; align-self:flex-end; color:color-mix(in srgb,currentColor 55%,#fff); font:600 clamp(.45rem,.58vw,.62rem) var(--font-fa); }
 </style>

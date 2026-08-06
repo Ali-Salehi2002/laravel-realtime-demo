@@ -2,6 +2,29 @@
 
 namespace App\Http\Controllers;
 
+use App\Actions\Game\ControlLocationAction;
+use App\Actions\Game\ControlLocationDrawAction;
+use App\Actions\Game\ExploreBuyAction;
+use App\Actions\Game\ExploreContinueAction;
+use App\Actions\Game\ExploreFightMonsterAction;
+use App\Actions\Game\ExploreMonsterRewardChoiceAction;
+use App\Actions\Game\ExplorePassAction;
+use App\Actions\Game\ExploreTakeFreeAction;
+use App\Actions\Game\OpportunistRefreshCourtAction;
+use App\Actions\Game\OracleDiscardCouncilAction;
+use App\Actions\Game\PlotAtCourtAction;
+use App\Actions\Game\ProposeUndoAction;
+use App\Actions\Game\RecruitLordAction;
+use App\Actions\Game\RequestSupportAction;
+use App\Actions\Game\ResolveAbilityTargetAction;
+use App\Actions\Game\ResolveHandDiscardAction;
+use App\Actions\Game\ResolveLocationSwapAction;
+use App\Actions\Game\ResolveSeatDiscardAction;
+use App\Actions\Game\ResolveUndoVoteAction;
+use App\Actions\Game\SlaverDiscardForPearlsAction;
+use App\Actions\Game\StartExploreAction;
+use App\Events\GameStateUpdated;
+use App\Events\SeatHandUpdated;
 use App\Exceptions\GameActionException;
 use App\Models\Game;
 use Illuminate\Http\Request;
@@ -11,27 +34,27 @@ use Illuminate\Support\Facades\Hash;
 class GameActionController extends Controller
 {
     private array $actions = [
-        'plot_at_court' => \App\Actions\Game\PlotAtCourtAction::class,
-        'explore' => \App\Actions\Game\StartExploreAction::class,
-        'explore_buy' => \App\Actions\Game\ExploreBuyAction::class,
-        'explore_pass' => \App\Actions\Game\ExplorePassAction::class,
-        'explore_take_free' => \App\Actions\Game\ExploreTakeFreeAction::class,
-        'explore_continue' => \App\Actions\Game\ExploreContinueAction::class,
-        'explore_fight' => \App\Actions\Game\ExploreFightMonsterAction::class,
-        'explore_monster_reward_choice' => \App\Actions\Game\ExploreMonsterRewardChoiceAction::class,
-        'recruit_lord' => \App\Actions\Game\RecruitLordAction::class,
-        'control_location' => \App\Actions\Game\ControlLocationAction::class,
-        'control_location_draw' => \App\Actions\Game\ControlLocationDrawAction::class,
-        'resolve_ability_target' => \App\Actions\Game\ResolveAbilityTargetAction::class,
-        'request_support' => \App\Actions\Game\RequestSupportAction::class,
-        'resolve_location_swap' => \App\Actions\Game\ResolveLocationSwapAction::class,
-        'resolve_hand_discard' => \App\Actions\Game\ResolveHandDiscardAction::class,
-        'resolve_seat_discard' => \App\Actions\Game\ResolveSeatDiscardAction::class,
-        'opportunist_refresh_court' => \App\Actions\Game\OpportunistRefreshCourtAction::class,
-        'oracle_discard_council' => \App\Actions\Game\OracleDiscardCouncilAction::class,
-        'slaver_discard_for_pearls' => \App\Actions\Game\SlaverDiscardForPearlsAction::class,
-        'propose_undo' => \App\Actions\Game\ProposeUndoAction::class,
-        'resolve_undo_vote' => \App\Actions\Game\ResolveUndoVoteAction::class,
+        'plot_at_court' => PlotAtCourtAction::class,
+        'explore' => StartExploreAction::class,
+        'explore_buy' => ExploreBuyAction::class,
+        'explore_pass' => ExplorePassAction::class,
+        'explore_take_free' => ExploreTakeFreeAction::class,
+        'explore_continue' => ExploreContinueAction::class,
+        'explore_fight' => ExploreFightMonsterAction::class,
+        'explore_monster_reward_choice' => ExploreMonsterRewardChoiceAction::class,
+        'recruit_lord' => RecruitLordAction::class,
+        'control_location' => ControlLocationAction::class,
+        'control_location_draw' => ControlLocationDrawAction::class,
+        'resolve_ability_target' => ResolveAbilityTargetAction::class,
+        'request_support' => RequestSupportAction::class,
+        'resolve_location_swap' => ResolveLocationSwapAction::class,
+        'resolve_hand_discard' => ResolveHandDiscardAction::class,
+        'resolve_seat_discard' => ResolveSeatDiscardAction::class,
+        'opportunist_refresh_court' => OpportunistRefreshCourtAction::class,
+        'oracle_discard_council' => OracleDiscardCouncilAction::class,
+        'slaver_discard_for_pearls' => SlaverDiscardForPearlsAction::class,
+        'propose_undo' => ProposeUndoAction::class,
+        'resolve_undo_vote' => ResolveUndoVoteAction::class,
     ];
 
     private const META_ACTIONS = ['propose_undo', 'resolve_undo_vote'];
@@ -90,18 +113,24 @@ class GameActionController extends Controller
                     'payload' => $event['payload'],
                 ]);
 
-                event(new \App\Events\GameStateUpdated($roomCode, $game->state, $game->event_seq, $event, $game->status));
+                event(new GameStateUpdated($roomCode, $game->state, $game->event_seq, $event, $game->status));
+
+                $currentHand = $seat->fresh()->private_state['hand'] ?? [];
 
                 if ($event['type'] === 'undo_performed') {
                     // We don't know which seat(s) the undone action touched — broadcast every hand to be safe.
                     foreach ($game->seats()->get() as $s) {
-                        event(new \App\Events\SeatHandUpdated($roomCode, $s->seat_index, $s->private_state['hand'] ?? []));
+                        event(new SeatHandUpdated($roomCode, $s->seat_index, $s->private_state['hand'] ?? []));
                     }
                 } else {
-                    event(new \App\Events\SeatHandUpdated($roomCode, $seat->seat_index, $seat->fresh()->private_state['hand'] ?? []));
+                    event(new SeatHandUpdated($roomCode, $seat->seat_index, $currentHand));
                 }
 
-                return response()->json(['state' => $game->state, 'event_seq' => $game->event_seq]);
+                return response()->json([
+                    'state' => $game->state,
+                    'event_seq' => $game->event_seq,
+                    'hand' => $currentHand,
+                ]);
             });
         } catch (GameActionException $e) {
             abort(422, $e->getMessage());

@@ -11,7 +11,7 @@ defineEmits(['zoom-lord', 'zoom-location']);
 
 <template>
   <div class="tableau">
-    <div v-if="seatPublic.recruited_lords.length" class="tableau-row">
+    <div v-if="seatPublic.recruited_lords.length" class="tableau-row lords-row">
       <div
         v-for="rl in seatPublic.recruited_lords" :key="rl.instance_id"
         class="lord-wrap" :class="rl.status"
@@ -62,16 +62,26 @@ defineEmits(['zoom-lord', 'zoom-location']);
   overflow: hidden;
 }
 
+.lords-row {
+  flex: 1 1 auto;
+  align-items: center;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px 2px 5px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-current) transparent;
+}
+
 /* =========================================================
    RECRUITED LORDS
    ========================================================= */
 
 .lord-wrap {
   position: relative;
-  flex:0 1 clamp(38px,4.2vw,62px);
+  flex: 0 0 clamp(68px, 5.6vw, 86px);
 
-  min-width: 34px;
-  max-width:62px;
+  min-width: 68px;
+  max-width: 86px;
   aspect-ratio: 108 / 150;
 
   overflow: hidden;
@@ -91,6 +101,7 @@ defineEmits(['zoom-lord', 'zoom-location']);
 .lord-wrap :deep(.lord-card) {
   width: 100% !important;
   height: 100% !important;
+  min-height: 0 !important;
   max-width: 100%;
   max-height: 100%;
 }
@@ -247,8 +258,9 @@ defineEmits(['zoom-lord', 'zoom-location']);
   }
 
   .lord-wrap {
-    flex-basis: clamp(32px, 3.5vw, 45px);
-    max-width: 45px;
+    flex-basis: clamp(62px, 6vw, 72px);
+    min-width: 62px;
+    max-width: 72px;
   }
 
   .loc-chip {

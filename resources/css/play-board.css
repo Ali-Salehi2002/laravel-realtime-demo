@@ -196,10 +196,11 @@
 .waiting-copy { margin: auto; color: #5e7a7e; font-size: 9px; }
 .action-error { margin: 0; color: #d1776e; font-size: 8px; white-space: normal; }
 
-.resource-panel { display: grid; grid-template-columns: repeat(3,1fr); padding: 7px; gap: 4px; }
-.resource-panel > span { display: grid; grid-template-columns: 16px 1fr; grid-template-rows: auto auto; align-items: center; padding: 4px 6px; border-left: 1px solid rgba(54,99,104,.24); }
+.resource-panel { display: grid; grid-template-columns: repeat(4,1fr); padding: 7px; gap: 4px; }
+.resource-panel > span { display: grid; grid-template-columns: 14px 1fr; grid-template-rows: auto auto; align-items: center; padding: 4px 3px; border-left: 1px solid rgba(54,99,104,.24); }
 .resource-panel > span:last-child { border-left: 0; }
 .resource-panel svg, .resource-panel .pearl-dot { grid-row: 1/3; width: 14px; height: 14px; color: var(--color-amber-bright); }
+.resource-panel .token-resource svg { color: #c08270; filter: drop-shadow(0 0 3px rgba(192,130,112,.28)); }
 .pearl-dot { display: inline-block; border: 1px solid #d9d9cf; border-radius: 50%; background: radial-gradient(circle at 35% 30%,#fff,#7f9ca1 70%); }
 .resource-panel small { color: #58757a; font-size: 6px; }
 .resource-panel b { color: #dbe3e0; font: 9px var(--font-mono); }
@@ -236,10 +237,10 @@
 .hand-heading span small { margin-bottom: 2px; color: #6b8589; font-size: 7px; }
 .hand-heading span b { color: #e8eeea; font-size: 12px; }
 .hand-count { padding: 4px 8px; border: 1px solid rgba(217,168,78,.28); border-radius: 999px; color: var(--color-amber-bright); font: 8px var(--font-mono); }
-.hand-spread { min-height: 0; position: relative; display: flex; align-items: flex-end; justify-content: center; padding: 4px 20px 0; overflow: visible; direction: ltr; }
-.hand-card { --shift: calc((var(--hand-i) - (var(--hand-n) - 1) / 2)); height: 100%; max-height: 210px; aspect-ratio: 72/104; margin-left: clamp(-34px,-2.2vw,-22px); padding: 0; border: 0; background: transparent; transform: rotate(calc(var(--shift) * 2.3deg)); transform-origin: center bottom; filter: drop-shadow(0 8px 9px rgba(0,0,0,.4)); cursor: pointer; transition: .16s ease; }
-.hand-card:first-child { margin-left: 0; }
-.hand-card.group-start { margin-left: 7px; }
+.hand-spread { min-height: 0; position: relative; display: flex; align-items: center; justify-content: center; padding: 4px 20px; overflow: visible; direction: rtl; }
+.hand-card { --shift: calc((var(--hand-i) - (var(--hand-n) - 1) / 2)); height: 100%; max-height: 175px; aspect-ratio: 72/104; margin-right: clamp(-30px,-1.9vw,-19px); padding: 0; border: 0; background: transparent; transform: rotate(calc(var(--shift) * -2.3deg)); transform-origin: center; filter: drop-shadow(0 8px 9px rgba(0,0,0,.4)); cursor: pointer; transition: .16s ease; }
+.hand-card:first-child { margin-right: 0; }
+.hand-card.group-start { margin-right: 8px; }
 .hand-card:hover { z-index: 10; transform: translateY(-11px) rotate(0deg) scale(1.025); filter: brightness(1.1) drop-shadow(0 11px 12px rgba(0,0,0,.45)); }
 .hand-card :deep(.card) { width: 100% !important; height: 100% !important; max-width: 100%; max-height: 100%; object-fit: contain; }
 
@@ -260,16 +261,14 @@
   .primary-board-action { grid-template-columns: 25px 1fr auto; }
   .player-grid { gap: 4px; }
   .compact-player { padding: 5px; }
-  .hand-card { max-height: 175px; }
+  .hand-card { max-height: 155px; }
 }
 
 @media (max-height: 760px) and (min-width: 901px) {
   .play-shell { --lower-height: 220px; grid-template-rows: 42px minmax(0,1fr) var(--lower-height); }
-  .play-left { grid-template-rows: auto minmax(125px,1fr) minmax(90px,.65fr); }
-  .decision-panel { min-height: 84px; }
-  .decision-panel p { display: none; }
+  .play-left { grid-template-rows: minmax(125px,1fr) minmax(90px,.65fr); }
   .play-panel > header { margin-bottom: 4px; }
-  .hand-card { max-height: 158px; }
+  .hand-card { max-height: 140px; }
 }
 
 @media (max-width: 900px) {
@@ -297,7 +296,7 @@
   .explore-grid { grid-template-columns: repeat(7,80px); }
   .player-grid { grid-template-columns: 1fr; }
   .hand-spread { justify-content: flex-start; overflow-x: auto; }
-  .hand-card { flex: 0 0 105px; margin-left: -28px; }
+  .hand-card { flex: 0 0 90px; margin-right: -23px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

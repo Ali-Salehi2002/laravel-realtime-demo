@@ -304,6 +304,7 @@ async function doRequestSupport(race) {
         <section class="play-panel resource-panel">
           <span><i class="pearl-dot" /><small>مروارید</small><b>{{ myPearls }}</b></span>
           <span><Icon icon="mdi:key" /><small>کلیدها</small><b>{{ myTotalKeys }}</b></span>
+          <span class="token-resource"><Icon icon="mdi:hexagon-slice-6" /><small>نشان</small><b>{{ myPublicSeat?.monster_tokens_held ?? 0 }}</b></span>
           <span><Icon icon="mdi:crown" /><small>لردها</small><b>{{ myPublicSeat?.recruited_lords.length ?? 0 }}</b></span>
         </section>
       </aside>

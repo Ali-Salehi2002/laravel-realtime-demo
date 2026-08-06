@@ -1,6 +1,7 @@
 <!-- resources/js/Components/PendingInteractionOverlay.vue -->
 <script setup>
 import { computed, ref, watch } from 'vue';
+import { Icon } from '@iconify/vue';
 import GameCard from './GameCard.vue';
 import { sendAction } from '../gameActions';
 import LordCard from './LordCard.vue';
@@ -17,6 +18,13 @@ defineEmits(['zoom-lord']);
 const error = ref('');
 const busy = ref(false);
 const discardIds = ref([]);
+const RACE_NAMES_FA = {
+  octopus: 'اختاپوس',
+  crab: 'خرچنگ',
+  seahorse: 'اسب دریایی',
+  jellyfish: 'عروس دریایی',
+  nautilus: 'ناتیلوس',
+};
 
 async function run(action, input) {
   error.value = '';
@@ -33,6 +41,7 @@ function toggleDiscard(id) {
 }
 
 function lordName(slug) { return props.lordDefs[slug]?.name_fa || slug; }
+function raceName(race) { return RACE_NAMES_FA[race] || race; }
 function findLord(seatIndex, instanceId) {
   const sp = props.state.seats_public.find((s) => s.seat_index === seatIndex);
   return sp?.recruited_lords.find((rl) => rl.instance_id === instanceId);
@@ -41,7 +50,27 @@ function findLord(seatIndex, instanceId) {
 const isMyRewardChoice = computed(() =>
   props.pending.type === 'monster_reward_choice' && props.mySeat && props.pending.payload.actor_seat === props.mySeat.seatIndex
 );
-const tokenSplit = ref(0);
+const rewardOptions = computed(() => {
+  const total = props.pending.type === 'monster_reward_choice'
+    ? props.pending.payload.icons
+    : 0;
+
+  return Array.from({ length: total + 1 }, (_, numTokens) => ({
+    numTokens,
+    numPearls: total - numTokens,
+  }));
+});
+
+function faNumber(value) {
+  return Number(value).toLocaleString('fa-IR');
+}
+
+function rewardOptionLabel(option) {
+  const parts = [];
+  if (option.numPearls) parts.push(`${faNumber(option.numPearls)} مروارید`);
+  if (option.numTokens) parts.push(`${faNumber(option.numTokens)} نشان هیولا`);
+  return parts.join(' + ');
+}
 
 const isMySwapChoice = computed(() =>
   props.pending.type === 'location_swap_choice' && props.mySeat && props.pending.payload.actor_seat === props.mySeat.seatIndex
@@ -82,10 +111,29 @@ watch(() => props.pending?.payload?.queue?.[0]?.seat_index, () => { discardIds.v
       <template v-if="pending.type === 'monster_reward_choice'">
         <p class="overlay-title">غنیمت هیولا</p>
         <template v-if="isMyRewardChoice">
-          <p class="overlay-sub">{{ pending.payload.icons }} نماد — هرکدام مروارید یا نشان هیولا</p>
-          <input type="range" min="0" :max="pending.payload.icons" v-model.number="tokenSplit" />
-          <p class="split-readout">{{ tokenSplit }} نشان هیولا — {{ pending.payload.icons - tokenSplit }} مروارید</p>
-          <button class="btn-amber" :disabled="busy" @click="run('explore_monster_reward_choice', { num_tokens: tokenSplit })">تأیید</button>
+          <p class="overlay-sub">غنیمت خود را انتخاب کنید</p>
+          <div class="reward-choice-grid">
+            <button
+              v-for="option in rewardOptions"
+              :key="option.numTokens"
+              class="reward-choice-btn"
+              :disabled="busy"
+              @click="run('explore_monster_reward_choice', { num_tokens: option.numTokens })"
+            >
+              <span class="reward-choice-icons">
+                <span v-if="option.numPearls">
+                  <i class="reward-choice-pearl" />
+                  <b>{{ faNumber(option.numPearls) }}</b>
+                </span>
+                <i v-if="option.numPearls && option.numTokens" class="reward-plus">+</i>
+                <span v-if="option.numTokens">
+                  <Icon class="reward-choice-token" icon="mdi:hexagon-slice-6" />
+                  <b>{{ faNumber(option.numTokens) }}</b>
+                </span>
+              </span>
+              <small>{{ rewardOptionLabel(option) }}</small>
+            </button>
+          </div>
         </template>
         <p v-else class="waiting">در انتظار انتخاب بازیکن {{ pending.payload.actor_seat + 1 }}...</p>
       </template>
@@ -215,7 +263,7 @@ watch(() => props.pending?.payload?.queue?.[0]?.seat_index, () => { discardIds.v
             <p class="overlay-title">کارآموز — برداشتن از شورا</p>
             <div class="target-group">
               <button v-for="race in pending.payload.eligible_races" :key="race" class="target-btn"
-                @click="run('resolve_ability_target', { race })">{{ race }}</button>
+                @click="run('resolve_ability_target', { race })">{{ raceName(race) }}</button>
             </div>
             <button class="btn-outline" :disabled="busy" @click="run('resolve_ability_target', {})">صرف‌نظر</button>
           </template>
@@ -561,33 +609,89 @@ watch(() => props.pending?.payload?.queue?.[0]?.seat_index, () => { discardIds.v
   cursor: not-allowed;
 }
 
-.split-readout {
-  margin: 0.65rem 0 0.8rem;
-  padding: 0.48rem 0.65rem;
-
-  border: 1px solid color-mix(
-    in srgb,
-    var(--color-teal) 28%,
-    var(--color-current)
-  );
-  border-radius: 8px;
-
-  background: color-mix(
-    in srgb,
-    var(--color-teal) 6%,
-    transparent
-  );
-
-  color: var(--color-teal);
-  font-family: var(--font-mono);
-  font-size: 0.76rem;
+.reward-choice-grid {
+  width: min(100%, 560px);
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 0.65rem;
+  margin: 0.9rem auto 0;
 }
 
-input[type="range"] {
-  width: min(100%, 360px);
-
-  accent-color: var(--color-teal);
+.reward-choice-btn {
+  min-height: 92px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  padding: 0.75rem 0.6rem;
+  border: 1px solid rgba(217, 168, 78, 0.42);
+  border-radius: 10px;
+  background: linear-gradient(155deg, rgba(217, 168, 78, 0.1), rgba(2, 13, 18, 0.72));
+  color: var(--color-pearl);
+  font-family: var(--font-fa);
   cursor: pointer;
+  transition: transform 150ms ease, border-color 150ms ease, background 150ms ease, box-shadow 150ms ease;
+}
+
+.reward-choice-btn:hover:not(:disabled) {
+  transform: translateY(-2px);
+  border-color: var(--color-amber);
+  background: linear-gradient(155deg, rgba(217, 168, 78, 0.17), rgba(2, 13, 18, 0.78));
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+}
+
+.reward-choice-btn:disabled {
+  opacity: 0.45;
+  cursor: wait;
+}
+
+.reward-choice-icons {
+  min-height: 27px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  direction: rtl;
+}
+
+.reward-choice-icons > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.reward-choice-icons b {
+  color: var(--color-pearl);
+  font: 700 0.85rem var(--font-mono);
+}
+
+.reward-choice-pearl {
+  width: 20px;
+  height: 20px;
+  display: inline-block;
+  border: 1px solid #d9d9cf;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fff, #7f9ca1 70%);
+  box-shadow: 0 0 7px rgba(230, 244, 241, 0.22);
+}
+
+.reward-choice-token {
+  width: 24px;
+  height: 24px;
+  color: #c08270;
+  filter: drop-shadow(0 0 4px rgba(192, 130, 112, 0.32));
+}
+
+.reward-plus {
+  color: #789497;
+  font: normal 1rem var(--font-mono);
+}
+
+.reward-choice-btn small {
+  color: #b7c9c7;
+  font-size: 0.72rem;
+  white-space: nowrap;
 }
 
 .hand-row {
