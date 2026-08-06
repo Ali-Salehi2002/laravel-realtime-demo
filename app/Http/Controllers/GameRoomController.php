@@ -26,6 +26,10 @@ class GameRoomController extends Controller
     {
         $game = Game::where('room_code', $roomCode)->firstOrFail();
 
+        if ($game->status !== 'waiting') {
+            return redirect()->route('rooms.play', ['roomCode' => $game->room_code]);
+        }
+
         return Inertia::render('Lobby', [
             'roomCode' => $game->room_code,
             'status' => $game->status,
@@ -68,8 +72,8 @@ class GameRoomController extends Controller
         $this->setup->startGame($game);
     
         event(new \App\Events\GameStateUpdated($roomCode, $game->fresh()->state, 0, ['type' => 'game_started'], $game->fresh()->status));
-    
-        return back();
+
+        return redirect()->route('rooms.play', ['roomCode' => $roomCode]);
     }
     
     public function play(string $roomCode)

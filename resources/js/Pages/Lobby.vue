@@ -20,13 +20,43 @@ const mySeat = ref(findMySeat(props.roomCode));
 const joinError = ref('');
 const copied = ref(false);
 let echo;
+let statusPoll;
+let enteringGame = false;
 
 const seatIcons = [octopusIcon, crabIcon, jellyfishIcon, seahorseIcon];
 const seatRaces = ['octopus', 'crab', 'jellyfish', 'seahorse'];
 const allClaimed = computed(() => liveSeats.value.every((seat) => seat.claimed));
 const claimedCount = computed(() => liveSeats.value.filter((seat) => seat.claimed).length);
 
+function enterGame() {
+  if (enteringGame) return;
+  enteringGame = true;
+  liveStatus.value = 'active';
+  router.visit(`/rooms/${props.roomCode}/play`, {
+    replace: true,
+    onError: () => { enteringGame = false; },
+  });
+}
+
+async function checkGameStatus() {
+  try {
+    const response = await fetch(`/rooms/${props.roomCode}/state`, {
+      headers: { Accept: 'application/json' },
+    });
+    if (!response.ok) return;
+    const data = await response.json();
+    if (data.status !== 'waiting') enterGame();
+  } catch {
+    // The live channel remains the primary path; polling retries automatically.
+  }
+}
+
 onMounted(() => {
+  if (props.status !== 'waiting') {
+    enterGame();
+    return;
+  }
+
   echo = makeEcho(null);
   const channel = echo.channel(`games.${props.roomCode}`);
 
@@ -40,13 +70,17 @@ onMounted(() => {
 
   channel.listen('.state.updated', (event) => {
     if (event.last_event?.type === 'game_started') {
-      liveStatus.value = 'active';
-      router.visit(`/rooms/${props.roomCode}/play`);
+      enterGame();
     }
   });
+
+  statusPoll = window.setInterval(checkGameStatus, 2500);
 });
 
-onUnmounted(() => echo?.disconnect());
+onUnmounted(() => {
+  echo?.disconnect();
+  if (statusPoll) window.clearInterval(statusPoll);
+});
 
 function join() {
   if (!displayName.value.trim()) {
