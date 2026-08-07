@@ -82,14 +82,12 @@ const forcedFight = computed(
 
 <template>
   <div v-if="showStart" class="explore-panel">
-    <span class="panel-label"><Icon icon="mdi:compass-outline" /> اکتشاف</span>
-
     <button
       class="btn-outline"
       :disabled="busy || !canStart"
       @click="run('explore')"
     >
-      <Icon icon="mdi:waves-arrow-right" /> کاوش
+      <Icon icon="mdi:waves-arrow-right" /> کشف اعماق
     </button>
 
     <span

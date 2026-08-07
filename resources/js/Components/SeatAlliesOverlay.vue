@@ -9,11 +9,11 @@ const emit = defineEmits(['close']);
 <template>
   <div class="overlay-backdrop" @click.self="emit('close')">
     <div class="overlay-panel">
-      <p class="overlay-title"><Icon icon="mdi:account-group-outline" /> هم‌پیمانان وابسته — {{ seatName }}</p>
+      <p class="overlay-title"><Icon icon="mdi:account-group-outline" /> هم‌پیمانان معتمد — {{ seatName }}</p>
       <div v-if="seatPublic.affiliated_allies.length" class="allies-row">
         <GameCard v-for="(a, i) in seatPublic.affiliated_allies" :key="i" :race="a.race" :value="a.value" type="ally" />
       </div>
-      <p v-else class="empty-note">هنوز هیچ هم‌پیمانی وابسته نشده</p>
+      <p v-else class="empty-note"> خالی </p>
       <button class="btn-outline" @click="emit('close')"><Icon icon="mdi:close" /> بستن</button>
     </div>
   </div>

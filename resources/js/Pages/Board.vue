@@ -212,7 +212,7 @@ async function doRequestSupport(race) {
         </section>
 
         <section class="play-panel locations-panel">
-          <header><b>مناطق</b><small>{{ state.board.available_locations.length }} منطقه فعال</small></header>
+          <header><b>مناطق</b><small>{{ state.board.available_locations.length }} منطقه رو شده</small></header>
           <button
             v-for="slug in state.board.available_locations" :key="slug"
             @click="zoomLocationSlug = slug"
@@ -224,7 +224,7 @@ async function doRequestSupport(race) {
       <section class="play-center">
         <section class="play-panel board-zone court-zone">
           <header class="zone-heading">
-            <div><span class="zone-mark">♛</span><span><small>قدرت‌های اعماق</small><b>دربار لردها</b></span></div>
+            <div><span class="zone-mark">♛</span><b>لردها</b></div>
             <p><b>{{ state.board.court.length }}</b> / ۶ جایگاه</p>
           </header>
           <div class="court-grid">
@@ -283,9 +283,9 @@ async function doRequestSupport(race) {
 
       <aside v-if="mySeat" class="play-rail play-right">
         <section class="play-panel action-panel">
-          <header><b>اقدامات ممکن</b><small>{{ state.turn.phase }}</small></header>
+          <header><b>اقدامات ممکن</b></header>
           <template v-if="isMyTurn && state.turn.phase === 'plot_at_court'">
-            <button class="primary-board-action" :disabled="!canPlot" @click="doPlot"><span>♛</span><div><b>نشستن در دربار</b><small>هزینه: ۱ مروارید</small></div><em>←</em></button>
+            <button class="primary-board-action" :disabled="!canPlot" @click="doPlot"><span>♛</span><div><b>رو کردن لرد جدید</b><small>هزینه: ۱ مروارید</small></div><em>←</em></button>
             <div class="support-grid">
               <button
                 v-for="race in availableCouncilRaces" :key="race"
@@ -312,7 +312,7 @@ async function doRequestSupport(race) {
 
     <section class="play-lower" :class="{ spectator: !mySeat }">
       <section class="play-panel players-deck">
-        <header><b>فرمانروایان</b><small>برای دیدن قلمرو کلیک کنید</small></header>
+        <header><span><b>فرمانروایان</b><small>برای دیدن هم‌پیمانان معتمد کلیک کنید</small></span></header>
         <div class="player-grid">
           <button
             v-for="seatPublic in state.seats_public" :key="seatPublic.seat_index"
@@ -333,8 +333,7 @@ async function doRequestSupport(race) {
 
       <section v-if="mySeat" class="play-panel private-hand">
         <header class="hand-heading">
-          <span><small>ذخیره شخصی</small><b>دست شما</b></span>
-          <strong class="hand-count">{{ hand.length }} کارت</strong>
+          <b>دست شما</b>
         </header>
         <div class="hand-spread">
           <button
