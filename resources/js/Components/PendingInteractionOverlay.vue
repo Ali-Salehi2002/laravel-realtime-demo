@@ -11,6 +11,7 @@ const props = defineProps({
   state: { type: Object, required: true },
   mySeat: { type: Object, default: null },
   lordDefs: { type: Object, required: true },
+  locationDefs: { type: Object, required: true },
   roomCode: { type: String, required: true },
   hand: { type: Array, default: () => [] },
   seatNames: { type: Object, default: () => ({}) },
@@ -42,6 +43,8 @@ function toggleDiscard(id) {
 }
 
 function lordName(slug) { return props.lordDefs[slug]?.name_fa || slug; }
+function locationName(slug) { return props.locationDefs[slug]?.name_fa || slug; }
+function locationDescription(slug) { return props.locationDefs[slug]?.description_fa || ''; }
 function seatName(seatIndex) { return props.seatNames[seatIndex] || `بازیکن ${faNumber(seatIndex + 1)}`; }
 function raceName(race) { return RACE_NAMES_FA[race] || race; }
 function findLord(seatIndex, instanceId) {
@@ -118,6 +121,15 @@ const traitorOwnChoice = ref(null);
 const traitorCourtChoice = ref(null);
 const priestOwn = ref(null);
 const priestAvailable = ref(null);
+const drawnLocationChoice = ref(null);
+
+const drawnLocationSignature = computed(() => (
+  abilityCode.value === 'draw_and_take_location'
+    ? props.pending.payload.drawn.join('|')
+    : ''
+));
+
+watch(drawnLocationSignature, () => { drawnLocationChoice.value = null; });
 
 // multi_seat_discard — reset the local selection whenever the queue moves to a different seat.
 // Placed LAST, after props/discardIds exist — this exact ordering was the bug.
@@ -126,7 +138,10 @@ watch(() => props.pending?.payload?.queue?.[0]?.seat_index, () => { discardIds.v
 
 <template>
   <div class="overlay-backdrop">
-    <div class="overlay-panel" :class="{ 'assassin-panel': abilityCode === 'disable_one_lord_per_opponent' }">
+    <div class="overlay-panel" :class="{
+      'assassin-panel': abilityCode === 'disable_one_lord_per_opponent',
+      'location-choice-panel': abilityCode === 'draw_and_take_location',
+    }">
       <template v-if="pending.type === 'monster_reward_choice'">
         <p class="overlay-title">غنیمت هیولا</p>
         <template v-if="isMyRewardChoice">
@@ -335,10 +350,48 @@ watch(() => props.pending?.payload?.queue?.[0]?.seat_index, () => { discardIds.v
           </template>
 
           <template v-else-if="abilityCode === 'draw_and_take_location'">
-            <p class="overlay-title">انتخاب منطقه</p>
-            <div class="target-group">
-              <button v-for="slug in pending.payload.drawn" :key="slug" class="target-btn" @click="run('resolve_ability_target', { chosen_location_slug: slug })">{{ slug }}</button>
-            </div>
+            <section class="location-picker" aria-labelledby="location-picker-title">
+              <header class="location-picker-heading">
+                <span class="location-picker-mark" aria-hidden="true"><Icon icon="mdi:map-marker-radius-outline" /></span>
+                <div>
+                  <p id="location-picker-title" class="overlay-title">انتخاب منطقه</p>
+                  <p class="overlay-sub">توضیحات هر منطقه را بخوانید، یک منطقه را انتخاب و سپس تأیید کنید.</p>
+                </div>
+              </header>
+
+              <div class="location-options">
+                <article
+                  v-for="slug in pending.payload.drawn"
+                  :key="slug"
+                  class="location-option"
+                  :class="{ selected: drawnLocationChoice === slug }"
+                >
+                  <button
+                    type="button"
+                    class="location-select"
+                    :aria-label="`انتخاب منطقه ${locationName(slug)}`"
+                    :aria-pressed="drawnLocationChoice === slug"
+                    :disabled="busy"
+                    @click="drawnLocationChoice = slug"
+                  >
+                    <span class="location-icon" aria-hidden="true"><Icon icon="mdi:city-variant-outline" /></span>
+                    <b>{{ locationName(slug) }}</b>
+                    <small>{{ locationDescription(slug) || 'توضیحی برای این منطقه ثبت نشده است.' }}</small>
+                    <span v-if="drawnLocationChoice === slug" class="selected-mark" aria-hidden="true"><Icon icon="mdi:check-bold" /></span>
+                  </button>
+                </article>
+              </div>
+
+              <footer class="location-picker-actions">
+                <span>{{ drawnLocationChoice ? `منطقه «${locationName(drawnLocationChoice)}» انتخاب شده` : 'هنوز منطقه‌ای انتخاب نشده است' }}</span>
+                <button
+                  type="button"
+                  class="btn-amber"
+                  :disabled="busy || !drawnLocationChoice"
+                  @click="run('resolve_ability_target', { chosen_location_slug: drawnLocationChoice })"
+                ><Icon icon="mdi:check" /> تأیید منطقه</button>
+              </footer>
+            </section>
           </template>
         </template>
         <p v-else class="waiting">در انتظار تصمیم بازیکن {{ pending.payload.actor_seat + 1 }}...</p>
@@ -835,6 +888,179 @@ watch(() => props.pending?.payload?.queue?.[0]?.seat_index, () => { discardIds.v
   gap: 0.35rem;
 }
 
+.overlay-panel.location-choice-panel {
+  width: min(95vw, 780px);
+}
+
+.location-picker {
+  display: grid;
+  gap: 1rem;
+}
+
+.location-picker-heading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.85rem;
+}
+
+.location-picker-heading .overlay-title,
+.location-picker-heading .overlay-sub {
+  text-align: right;
+}
+
+.location-picker-heading .overlay-title::after {
+  margin-inline: 0;
+}
+
+.location-picker-heading .overlay-sub {
+  max-width: 570px;
+  margin-bottom: 0;
+}
+
+.location-picker-mark {
+  width: 46px;
+  height: 46px;
+  flex: 0 0 46px;
+
+  display: grid;
+  place-items: center;
+
+  border: 1px solid rgba(217, 168, 78, 0.42);
+  border-radius: 12px;
+
+  background: linear-gradient(145deg, rgba(217, 168, 78, 0.14), rgba(1, 10, 14, 0.65));
+  color: var(--color-amber);
+  font-size: 1.35rem;
+
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.05), 0 8px 20px rgba(0, 0, 0, 0.24);
+}
+
+.location-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(165px, 1fr));
+  gap: 0.7rem;
+  direction: rtl;
+}
+
+.location-option {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+
+  border: 1px solid rgba(70, 128, 132, 0.32);
+  border-radius: 12px;
+
+  background:
+    radial-gradient(circle at 50% 0%, rgba(77, 229, 208, 0.07), transparent 42%),
+    linear-gradient(155deg, rgba(11, 37, 46, 0.86), rgba(1, 10, 14, 0.86));
+
+  transition: transform 150ms ease, border-color 150ms ease, background 150ms ease, box-shadow 150ms ease;
+}
+
+.location-option:hover {
+  border-color: rgba(77, 229, 208, 0.62);
+  transform: translateY(-2px);
+}
+
+.location-option.selected {
+  border-color: var(--color-amber);
+  background:
+    radial-gradient(circle at 50% 0%, rgba(217, 168, 78, 0.12), transparent 48%),
+    linear-gradient(155deg, rgba(35, 34, 24, 0.86), rgba(1, 10, 14, 0.9));
+  box-shadow: 0 0 0 2px rgba(217, 168, 78, 0.12), 0 10px 24px rgba(0, 0, 0, 0.3);
+}
+
+.location-select {
+  width: 100%;
+  min-height: 178px;
+
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+
+  padding: 1rem 0.85rem 0.85rem;
+
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--color-pearl);
+  font-family: var(--font-fa);
+
+  cursor: pointer;
+}
+
+.location-select:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.location-select:focus-visible {
+  outline: 2px solid var(--color-teal);
+  outline-offset: -3px;
+}
+
+.location-icon {
+  width: 46px;
+  height: 46px;
+
+  display: grid;
+  place-items: center;
+
+  border: 1px solid rgba(77, 229, 208, 0.28);
+  border-radius: 11px;
+
+  background: rgba(77, 229, 208, 0.055);
+  color: var(--color-teal);
+  font-size: 1.5rem;
+}
+
+.location-option.selected .location-icon {
+  border-color: rgba(217, 168, 78, 0.5);
+  background: rgba(217, 168, 78, 0.08);
+  color: var(--color-amber);
+}
+
+.location-select b {
+  color: var(--color-pearl);
+  font-family: var(--font-display);
+  font-size: 0.88rem;
+}
+
+.location-select small {
+  min-height: 3.9em;
+
+  color: var(--color-pearl-dim);
+  font-size: 0.65rem;
+  line-height: 1.65;
+  text-align: right;
+}
+
+.location-picker-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+
+  padding-top: 0.85rem;
+
+  border-top: 1px solid rgba(70, 128, 132, 0.24);
+}
+
+.location-picker-actions > span {
+  color: var(--color-pearl-dim);
+  font-size: 0.7rem;
+}
+
+.location-picker-actions .btn-amber {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+}
+
 .target-group {
   display: flex;
   align-items: center;
@@ -1262,6 +1488,61 @@ watch(() => props.pending?.payload?.queue?.[0]?.seat_index, () => { discardIds.v
     margin: 0 -0.9rem;
     padding: 0.7rem 0.9rem 0.9rem;
     background: linear-gradient(0deg, rgba(2, 11, 16, 1) 78%, rgba(2, 11, 16, 0));
+  }
+
+  .location-picker-heading {
+    align-items: flex-start;
+  }
+
+  .location-picker-mark {
+    width: 38px;
+    height: 38px;
+    flex-basis: 38px;
+  }
+
+  .location-options {
+    grid-template-columns: 1fr;
+  }
+
+  .location-select {
+    min-height: 132px;
+    display: grid;
+    grid-template-columns: 42px minmax(0, 1fr);
+    grid-template-rows: auto auto;
+    column-gap: 0.75rem;
+    text-align: right;
+  }
+
+  .location-icon {
+    width: 42px;
+    height: 42px;
+    grid-row: 1 / 3;
+  }
+
+  .location-select b {
+    justify-self: start;
+  }
+
+  .location-select small {
+    min-height: 0;
+    justify-self: stretch;
+  }
+
+  .location-picker-actions {
+    position: sticky;
+    bottom: -0.9rem;
+    z-index: 4;
+    margin: 0 -0.9rem;
+    padding: 0.7rem 0.9rem 0.9rem;
+    background: linear-gradient(0deg, rgba(2, 11, 16, 1) 78%, rgba(2, 11, 16, 0));
+  }
+
+  .location-picker-actions > span {
+    display: none;
+  }
+
+  .location-picker-actions .btn-amber {
+    width: 100%;
   }
 
   .overlay-actions {

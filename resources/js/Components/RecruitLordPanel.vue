@@ -1,6 +1,7 @@
 <!-- resources/js/Components/RecruitLordPanel.vue -->
 <script setup>
 import { computed, ref } from 'vue';
+import { Icon } from '@iconify/vue';
 import GameCard from './GameCard.vue';
 import { sendAction } from '../gameActions';
 import { sortHand, isGroupStart } from '../cardSort';
@@ -14,8 +15,9 @@ const props = defineProps({
   mySeat: { type: Object, required: true },
   roomCode: { type: String, required: true },
   hasMasterOfMagic: { type: Boolean, default: false },
+  trustedAlliesCount: { type: Number, default: 0 },
 });
-const emit = defineEmits(['close']);
+const emit = defineEmits(['close', 'show-allies']);
 
 const selectedIds = ref([]);
 const affiliateChoice = ref(null);
@@ -27,6 +29,10 @@ function toggle(cardId) {
   const i = selectedIds.value.indexOf(cardId);
   if (i === -1) selectedIds.value.push(cardId);
   else selectedIds.value.splice(i, 1);
+}
+
+function faNumber(value) {
+  return Number(value).toLocaleString('fa-IR');
 }
 
 const selectedCards = computed(() => props.hand.filter((c) => selectedIds.value.includes(c.id)));
@@ -88,7 +94,20 @@ async function confirm() {
 <template>
   <div class="overlay-backdrop" @click.self="emit('close')">
     <div class="overlay-panel">
-      <p class="overlay-title">استخدام {{ lordDef.name_fa }}</p>
+      <header class="hiring-header">
+        <p class="overlay-title">استخدام {{ lordDef.name_fa }}</p>
+        <button
+          type="button"
+          class="trusted-allies-btn"
+          :disabled="busy"
+          aria-label="دیدن هم‌پیمانان معتمد من"
+          @click="emit('show-allies')"
+        >
+          <Icon icon="mdi:account-group-outline" />
+          <span>هم‌پیمانان معتمد من</span>
+          <b>{{ faNumber(trustedAlliesCount) }}</b>
+        </button>
+      </header>
       <p class="overlay-sub">
         نیاز: {{ lordDef.required_race_count }} نژاد متفاوت
         <span v-if="lordDef.mandatory_race">(شامل {{ lordDef.mandatory_race }})</span>
@@ -122,6 +141,7 @@ async function confirm() {
       </div>
 
       <div class="status-row">
+        <span class="selected-value">مجموع ارزش انتخاب‌شده: <b>{{ faNumber(totalValue) }}</b></span>
         <span :class="{ ok: raceCountOk }">نژادها: {{ distinctRaces.size }}/{{ lordDef.required_race_count }}</span>
         <span :class="{ ok: mandatoryOk }" v-if="lordDef.mandatory_race">نژاد الزامی: {{ mandatoryOk ? '✓' : '✗' }}</span>
         <span :class="{ ok: pearlsOk }">مروارید لازم: {{ pearlsNeeded }} (دارید: {{ myPearls }})</span>
@@ -163,6 +183,7 @@ async function confirm() {
 }
 
 .overlay-panel {
+  position: relative;
   width: min(94vw, 760px);
   max-height: min(90vh, 760px);
   max-height: min(90dvh, 760px);
@@ -206,6 +227,13 @@ async function confirm() {
    HEADER
    ========================================================= */
 
+.hiring-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
 .overlay-title {
   margin: 0;
 
@@ -232,6 +260,59 @@ async function confirm() {
     var(--color-teal),
     transparent
   );
+}
+
+.trusted-allies-btn {
+  min-height: 34px;
+  flex: 0 0 auto;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.38rem;
+
+  padding: 0.35rem 0.55rem;
+
+  border: 1px solid color-mix(in srgb, var(--color-teal) 48%, var(--color-current));
+  border-radius: 8px;
+
+  background: color-mix(in srgb, var(--color-teal) 7%, transparent);
+  color: var(--color-teal);
+  font-family: var(--font-fa);
+  font-size: 0.7rem;
+
+  cursor: pointer;
+
+  transition: transform 150ms ease, border-color 150ms ease, background 150ms ease, box-shadow 150ms ease;
+}
+
+.trusted-allies-btn svg {
+  width: 16px;
+  height: 16px;
+}
+
+.trusted-allies-btn b {
+  min-width: 20px;
+  height: 20px;
+  display: grid;
+  place-items: center;
+
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-teal) 16%, transparent);
+  color: var(--color-pearl);
+  font: 700 0.63rem var(--font-mono);
+}
+
+.trusted-allies-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+  border-color: var(--color-teal);
+  background: color-mix(in srgb, var(--color-teal) 13%, transparent);
+  box-shadow: 0 6px 15px color-mix(in srgb, var(--color-teal) 12%, transparent);
+}
+
+.trusted-allies-btn:disabled {
+  opacity: 0.45;
+  cursor: wait;
 }
 
 .overlay-sub {
@@ -512,6 +593,23 @@ async function confirm() {
   font-size: 0.65rem;
 }
 
+.status-row .selected-value {
+  border-color: color-mix(in srgb, var(--color-pearl-dim) 38%, var(--color-current));
+  background: color-mix(in srgb, var(--color-pearl) 5%, transparent);
+  color: var(--color-pearl-dim);
+}
+
+.status-row .selected-value::before {
+  content: "∑";
+  background: color-mix(in srgb, var(--color-amber) 15%, transparent);
+  color: var(--color-amber);
+}
+
+.status-row .selected-value b {
+  color: var(--color-pearl);
+  font: 700 0.72rem var(--font-mono);
+}
+
 .status-row .ok {
   border-color: color-mix(
     in srgb,
@@ -691,6 +789,15 @@ async function confirm() {
   .pickable {
     flex-basis: 70px;
     width: 70px;
+  }
+
+  .hiring-header {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .trusted-allies-btn {
+    width: 100%;
   }
 
   .status-row {
