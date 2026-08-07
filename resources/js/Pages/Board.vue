@@ -254,7 +254,7 @@ async function doRequestSupport(race) {
 
         <section class="play-panel board-zone exploration-zone">
           <header class="zone-heading compact">
-            <div><span class="zone-mark">⌁</span><span><small>اعماق ناشناخته</small><b>مسیر اکتشاف</b></span></div>
+            <div><span class="zone-mark">⌁</span><span><b>مسیر اکتشاف</b></span></div>
             <p>پشته <b>{{ state.board.exploration_deck_count }}</b><i /> دورریز <b>{{ state.board.exploration_discard_count }}</b></p>
           </header>
           <div class="explore-grid">
@@ -312,7 +312,7 @@ async function doRequestSupport(race) {
 
     <section class="play-lower" :class="{ spectator: !mySeat }">
       <section class="play-panel players-deck">
-        <header><span><b>فرمانروایان</b><small>برای دیدن هم‌پیمانان معتمد کلیک کنید</small></span></header>
+        <header><span><b>بازیکنان</b><small>برای دیدن هم‌پیمانان معتمد کلیک کنید</small></span></header>
         <div class="player-grid">
           <button
             v-for="seatPublic in state.seats_public" :key="seatPublic.seat_index"

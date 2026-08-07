@@ -65,12 +65,13 @@ class ExplorationEngine
     public static function sweepAndAdvanceTurn(Game $game, int $actingSeat): void
     {
         $state = $game->state;
-        $sweptCount = 0;
+        $sweptRaces = [];
 
         foreach ($state['board']['exploration_track'] as $entry) {
             if ($entry['card']['type'] === 'ally') {
-                $state['board']['council'][$entry['card']['race']][] = $entry['card'];
-                $sweptCount++;
+                $race = $entry['card']['race'];
+                $state['board']['council'][$race][] = $entry['card'];
+                $sweptRaces[$race] = true;
             } elseif ($entry['card']['type'] === 'monster') {
                 // Declined monster, never fought — recycles into the discard pile, same as a fought one.
                 $state['board']['exploration_discard'][] = $entry['card'];
@@ -78,9 +79,10 @@ class ExplorationEngine
         }
         $state['board']['exploration_track'] = [];
 
-        if ($sweptCount > 0 && PassiveModifiers::hasFreeLord($state, $actingSeat, 'harbormaster')) {
+        $distinctRaceCount = count($sweptRaces);
+        if ($distinctRaceCount > 0 && PassiveModifiers::hasFreeLord($state, $actingSeat, 'harbormaster')) {
             foreach ($state['seats_public'] as &$sp) {
-                if ($sp['seat_index'] === $actingSeat) $sp['pearls'] += $sweptCount;
+                if ($sp['seat_index'] === $actingSeat) $sp['pearls'] += $distinctRaceCount;
             }
             unset($sp);
         }
