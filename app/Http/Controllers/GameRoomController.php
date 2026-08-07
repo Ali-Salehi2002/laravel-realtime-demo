@@ -16,8 +16,13 @@ class GameRoomController extends Controller
 
     public function create(Request $request)
     {
-        $data = $request->validate(['player_count' => ['required', 'integer', 'min:2', 'max:4']]);
-        $game = $this->setup->createRoom($data['player_count']);
+        $data = $request->validate([
+            'player_count' => ['required', 'integer', 'min:2', 'max:4'],
+            'disable_seven_lords_trigger' => ['sometimes', 'boolean'],
+        ]);
+        $game = $this->setup->createRoom($data['player_count'], [
+            'disable_seven_lords_trigger' => (bool) ($data['disable_seven_lords_trigger'] ?? false),
+        ]);
 
         return redirect()->route('rooms.lobby', ['roomCode' => $game->room_code]);
     }

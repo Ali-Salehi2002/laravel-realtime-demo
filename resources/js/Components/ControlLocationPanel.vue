@@ -111,7 +111,7 @@ async function confirmTake() {
 
       <section class="panel-section locations-section">
         <p class="section-label">
-          {{ locationChoiceMode === 'drawn' ? 'فقط یکی از کاشی‌های تازه آشکارشده را انتخاب کنید' : 'یکی از کاشی‌های آشکار روی میز را انتخاب کنید' }}
+          {{ locationChoiceMode === 'drawn' ? 'فقط یکی از مناطق تازه آشکارشده را انتخاب کنید' : 'یکی از مناطق آشکار روی میز را انتخاب کنید' }}
         </p>
         <div class="loc-row">
           <div
@@ -125,14 +125,20 @@ async function confirmTake() {
             @keyup.enter="selectLocation(slug)"
           >
             <span class="loc-name">{{ locationDefs[slug]?.name_fa || slug }}</span>
-            <button class="info-btn" type="button" title="مشاهده منطقه" @click.stop="emit('zoom-location', slug)">؟</button>
+            <button
+              class="info-btn"
+              type="button"
+              :title="`توضیحات ${locationDefs[slug]?.name_fa || slug}`"
+              :aria-label="`دیدن توضیحات ${locationDefs[slug]?.name_fa || slug}`"
+              @click.stop="emit('zoom-location', slug)"
+            >؟</button>
           </div>
-          <p v-if="!choiceLocations.length" class="empty-note">در حال حاضر هیچ کاشی قابل انتخابی نیست</p>
+          <p v-if="!choiceLocations.length" class="empty-note">در حال حاضر هیچ منطقه قابل انتخابی نیست</p>
         </div>
       </section>
 
       <section v-if="!drawUsed" class="draw-block">
-        <div><p class="section-label">کشف کاشی‌های جدید</p><p class="section-help">این انتخاب جایگزین مناطق آشکار فعلی است؛ پس از کشف، فقط از میان ۱ تا ۴ کاشی جدید انتخاب می‌کنید.</p></div>
+        <div><p class="section-label">کشف مناطق جدید</p><p class="section-help">این انتخاب جایگزین مناطق آشکار فعلی است؛ پس از کشف، فقط از میان ۱ تا ۴ منطقه جدید انتخاب می‌کنید.</p></div>
         <div class="draw-row">
           <label class="draw-select"><span>تعداد</span><select v-model.number="drawCount"><option v-for="n in [1, 2, 3, 4]" :key="n" :value="n">{{ n }}</option></select></label>
           <button class="btn-outline" :disabled="busy" @click="drawTiles">کشف کن</button>

@@ -21,7 +21,7 @@ const emit = defineEmits(['close']);
 .overlay-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 70;
+  z-index: 140;
 
   display: grid;
   place-items: center;
