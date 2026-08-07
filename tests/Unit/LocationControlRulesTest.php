@@ -8,7 +8,6 @@ use App\Exceptions\GameActionException;
 use App\Models\Game;
 use App\Models\GameSeat;
 use App\Support\Game\Abilities\DrawAndChooseLocationResolver;
-use App\Support\Game\Abilities\TakeAvailableLocationHandler;
 use App\Support\Game\TurnEngine;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -129,27 +128,57 @@ class LocationControlRulesTest extends TestCase
     }
 
     #[Test]
-    public function an_immediate_free_location_ability_covers_its_source_lord(): void
+    public function a_one_region_lord_ability_covers_only_its_source_lord_and_preserves_free_keys(): void
     {
         $game = $this->game([
             'available_locations' => ['old-1'],
-            'location_deck' => ['face-up-refill'],
+            'location_deck' => ['hidden-choice', 'still-hidden'],
         ]);
         $state = $game->state;
+        $state['seats_public'][0]['free_keys'] = 1;
         $state['seats_public'][0]['recruited_lords'] = [[
             'instance_id' => 'ascetic-1',
             'lord_slug' => 'ascetic',
             'status' => 'free',
         ]];
 
-        (new TakeAvailableLocationHandler)->apply($state, 0, [
-            'source_lord_instance_id' => 'ascetic-1',
-        ]);
+        $resolver = new DrawAndChooseLocationResolver;
+        $pending = $resolver->computePending($state, 'ascetic-1', 0, ['draw_count' => 1]);
 
-        $this->assertSame(['old-1'], $state['seats_public'][0]['controlled_locations']);
+        $this->assertSame(['hidden-choice'], $pending['drawn']);
+        $this->assertSame(['old-1'], $state['board']['available_locations']);
+
+        $resolver->resolve($state, $pending, ['chosen_location_slug' => 'hidden-choice'], $game);
+        $game->state = $state;
+        $result = TurnEngine::endAction($game, 0);
+        $state = $game->state;
+
+        $this->assertSame('continues', $result);
+        $this->assertSame(1, $state['seats_public'][0]['free_keys']);
+        $this->assertSame(['hidden-choice'], $state['seats_public'][0]['controlled_locations']);
         $this->assertSame('covered', $state['seats_public'][0]['recruited_lords'][0]['status']);
-        $this->assertSame('old-1', $state['seats_public'][0]['recruited_lords'][0]['covered_by_location_slug']);
-        $this->assertSame(['face-up-refill'], $state['board']['available_locations']);
+        $this->assertSame('hidden-choice', $state['seats_public'][0]['recruited_lords'][0]['covered_by_location_slug']);
+        $this->assertSame(['old-1'], $state['board']['available_locations']);
+        $this->assertSame(['still-hidden'], $state['board']['location_deck']);
+        $this->assertSame('plot_at_court', $state['turn']['phase']);
+    }
+
+    #[Test]
+    public function three_key_lord_definitions_draw_exactly_one_two_or_three_hidden_regions(): void
+    {
+        $definitions = collect(json_decode(
+            file_get_contents(database_path('seeders/data/lords.json')),
+            true,
+            flags: JSON_THROW_ON_ERROR,
+        ))->keyBy('id');
+
+        foreach (['ascetic' => 1, 'sage' => 2, 'elder' => 3] as $slug => $drawCount) {
+            $ability = $definitions[$slug]['ability'];
+
+            $this->assertSame('draw_and_take_location', $ability['ability_code']);
+            $this->assertSame('location_draw_choice', $ability['target']);
+            $this->assertSame($drawCount, $ability['params']['draw_count']);
+        }
     }
 
     #[Test]

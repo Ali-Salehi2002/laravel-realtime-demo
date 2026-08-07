@@ -13,11 +13,13 @@
     "key_count": 3,
     "ability": {
       "one_time_use": true,
-      "text_fa": "یکی از تایل‌های مناطق را بردارید و با استفاده از همین کارت، کنترل آن را به دست بگیرید.",
-      "ability_code": "take_location_free",
+      "text_fa": "یک منطقه را از دستهٔ مناطق بردارید و رو کنید. سپس با استفاده از همین کارت، کنترل آن را به دست بگیرید.",
+      "ability_code": "draw_and_take_location",
       "trigger": "on_recruit",
-      "target": "none",
-      "params": {},
+      "target": "location_draw_choice",
+      "params": {
+        "draw_count": 1
+      },
       "flag_review": false,
       "resolution": "immediate",
       "fires_on": null
@@ -37,7 +39,7 @@
     "key_count": 3,
     "ability": {
       "one_time_use": true,
-      "text_fa": "دو تایل از مناطق را بردارید و رو کنید. سپس یکی از آن‌ها را انتخاب کرده و با استفاده از همین کارت، کنترل آن را به دست بگیرید.",
+      "text_fa": "دو منطقه را از دستهٔ مناطق بردارید و رو کنید. سپس یکی از آن‌ها را انتخاب کرده و با استفاده از همین کارت، کنترل آن را به دست بگیرید.",
       "ability_code": "draw_and_take_location",
       "trigger": "on_recruit",
       "target": "location_draw_choice",
@@ -63,7 +65,7 @@
     "key_count": 3,
     "ability": {
       "one_time_use": true,
-      "text_fa": "سه تایل از مناطق را بردارید و رو کنید. سپس یکی از آن‌ها را انتخاب کرده و با استفاده از همین کارت، کنترل آن را به دست بگیرید.",
+      "text_fa": "سه منطقه را از دستهٔ مناطق بردارید و رو کنید. سپس یکی از آن‌ها را انتخاب کرده و با استفاده از همین کارت، کنترل آن را به دست بگیرید.",
       "ability_code": "draw_and_take_location",
       "trigger": "on_recruit",
       "target": "location_draw_choice",
