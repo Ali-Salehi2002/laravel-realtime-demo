@@ -58,7 +58,7 @@ function joinRoom() {
                 <span class="card-sigil"><Icon :icon="card.icon" /></span>
                 <span class="card-race">{{ {
                   octopus: 'اختاپوس', crab: 'خرچنگ', seahorse: 'اسب دریایی',
-                  jellyfish: 'عروس دریایی', nautilus: 'ناتیلوس'
+                  jellyfish: 'عروس دریایی', nautilus: 'صدف پوش'
                 }[card.race] }}</span>
                 <span class="card-gems">• ✦ •</span>
               </div>

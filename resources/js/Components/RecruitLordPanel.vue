@@ -108,7 +108,7 @@ async function confirm() {
 
       <div v-if="needsAffiliateChoice" class="affiliate-picker">
         <p class="mini-label">
-          {{ hasMasterOfMagic ? 'ارباب سحر و جادو — کدام کارت وابسته شود؟' : 'چند کارت هم‌ارزش انتخاب شده — کدام را نگه می‌دارید؟' }}
+          {{ hasMasterOfMagic ? 'ارباب سحر و جادو — کدام کارت هم پیمان معتمد شود؟' : 'چند کارت هم‌ارزش انتخاب شده — کدام را نگه می‌دارید؟' }}
         </p>
         <div class="hand-row">
           <div

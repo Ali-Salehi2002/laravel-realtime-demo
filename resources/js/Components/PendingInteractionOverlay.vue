@@ -13,6 +13,7 @@ const props = defineProps({
   lordDefs: { type: Object, required: true },
   roomCode: { type: String, required: true },
   hand: { type: Array, default: () => [] },
+  seatNames: { type: Object, default: () => ({}) },
 });
 defineEmits(['zoom-lord']);
 const error = ref('');
@@ -23,7 +24,7 @@ const RACE_NAMES_FA = {
   crab: 'خرچنگ',
   seahorse: 'اسب دریایی',
   jellyfish: 'عروس دریایی',
-  nautilus: 'ناتیلوس',
+  nautilus: 'صدف پوش',
 };
 
 async function run(action, input) {
@@ -41,6 +42,7 @@ function toggleDiscard(id) {
 }
 
 function lordName(slug) { return props.lordDefs[slug]?.name_fa || slug; }
+function seatName(seatIndex) { return props.seatNames[seatIndex] || `بازیکن ${faNumber(seatIndex + 1)}`; }
 function raceName(race) { return RACE_NAMES_FA[race] || race; }
 function findLord(seatIndex, instanceId) {
   const sp = props.state.seats_public.find((s) => s.seat_index === seatIndex);
@@ -92,6 +94,17 @@ const assassinReady = computed(() =>
   abilityCode.value === 'disable_one_lord_per_opponent' &&
   props.pending.payload.needed.every((n) => assassinSelections.value[n.opponent_seat])
 );
+
+const assassinTargetSignature = computed(() => {
+  if (abilityCode.value !== 'disable_one_lord_per_opponent') return '';
+
+  return props.pending.payload.needed
+    .map((need) => `${need.opponent_seat}:${need.eligible_lord_instance_ids.join(',')}`)
+    .join('|');
+});
+
+watch(assassinTargetSignature, () => { assassinSelections.value = {}; });
+
 function confirmAssassin() {
   const selections = props.pending.payload.needed.map((n) => ({
     opponent_seat: n.opponent_seat,
@@ -113,7 +126,7 @@ watch(() => props.pending?.payload?.queue?.[0]?.seat_index, () => { discardIds.v
 
 <template>
   <div class="overlay-backdrop">
-    <div class="overlay-panel">
+    <div class="overlay-panel" :class="{ 'assassin-panel': abilityCode === 'disable_one_lord_per_opponent' }">
       <template v-if="pending.type === 'monster_reward_choice'">
         <p class="overlay-title">غنیمت هیولا</p>
         <template v-if="isMyRewardChoice">
@@ -152,20 +165,65 @@ watch(() => props.pending?.payload?.queue?.[0]?.seat_index, () => { discardIds.v
       <template v-else-if="pending.type === 'ability_target_choice'">
         <template v-if="isMyAbilityChoice">
           <template v-if="abilityCode === 'disable_one_lord_per_opponent'">
-            <p class="overlay-title">قاتل — انتخاب هدف</p>
-            <div v-for="need in pending.payload.needed" :key="need.opponent_seat" class="target-group-wrap">
-              <p class="mini-label">بازیکن {{ need.opponent_seat + 1 }}:</p>
-              <div class="target-group">
-                <button
-                  v-for="id in need.eligible_lord_instance_ids" :key="id"
-                  class="target-btn" :class="{ selected: assassinSelections[need.opponent_seat] === id }"
-                  @click="assassinSelections[need.opponent_seat] = id"
-                >
-                  {{ lordName(findLord(need.opponent_seat, id)?.lord_slug) }}
+            <section class="assassin-picker" aria-labelledby="assassin-picker-title">
+              <header class="assassin-heading">
+                <span class="assassin-mark" aria-hidden="true"><Icon icon="mdi:knife" /></span>
+                <div>
+                  <p id="assassin-picker-title" class="overlay-title">قاتل — انتخاب هدف</p>
+                  <p class="overlay-sub">از لردهای آزاد هر رقیب، یک هدف انتخاب کنید. برای دیدن قدرت هر لرد روی «؟» بزنید.</p>
+                </div>
+              </header>
+
+              <div class="assassin-opponents">
+                <section v-for="need in pending.payload.needed" :key="need.opponent_seat" class="target-group-wrap assassin-opponent">
+                  <header class="assassin-opponent-heading">
+                    <span class="opponent-badge"><Icon icon="mdi:account-outline" /> {{ seatName(need.opponent_seat) }}</span>
+                    <span class="selection-state" :class="{ complete: assassinSelections[need.opponent_seat] }">
+                      <Icon :icon="assassinSelections[need.opponent_seat] ? 'mdi:check-circle' : 'mdi:circle-outline'" />
+                      {{ assassinSelections[need.opponent_seat] ? 'هدف انتخاب شد' : 'یک هدف انتخاب کنید' }}
+                    </span>
+                  </header>
+
+                  <div class="assassin-targets">
+                    <article
+                      v-for="id in need.eligible_lord_instance_ids"
+                      :key="id"
+                      class="assassin-target"
+                      :class="{ selected: assassinSelections[need.opponent_seat] === id }"
+                    >
+                      <button
+                        type="button"
+                        class="assassin-select"
+                        :aria-label="`انتخاب ${lordName(findLord(need.opponent_seat, id)?.lord_slug)} به‌عنوان هدف`"
+                        :aria-pressed="assassinSelections[need.opponent_seat] === id"
+                        :disabled="busy"
+                        @click="assassinSelections[need.opponent_seat] = id"
+                      >
+                        <LordCard v-bind="lordDefs[findLord(need.opponent_seat, id)?.lord_slug] || {}" />
+                        <span class="assassin-lord-name">{{ lordName(findLord(need.opponent_seat, id)?.lord_slug) }}</span>
+                        <span v-if="assassinSelections[need.opponent_seat] === id" class="selected-mark" aria-hidden="true">
+                          <Icon icon="mdi:check-bold" />
+                        </span>
+                      </button>
+                      <button
+                        type="button"
+                        class="assassin-info"
+                        :aria-label="`دیدن توضیحات ${lordName(findLord(need.opponent_seat, id)?.lord_slug)}`"
+                        :title="`توضیحات ${lordName(findLord(need.opponent_seat, id)?.lord_slug)}`"
+                        @click.stop="$emit('zoom-lord', findLord(need.opponent_seat, id)?.lord_slug)"
+                      >؟</button>
+                    </article>
+                  </div>
+                </section>
+              </div>
+
+              <div class="assassin-actions">
+                <span>{{ faNumber(Object.keys(assassinSelections).length) }} از {{ faNumber(pending.payload.needed.length) }} هدف انتخاب شده</span>
+                <button class="btn-amber" :disabled="busy || !assassinReady" @click="confirmAssassin">
+                  <Icon icon="mdi:check" /> تأیید هدف‌ها
                 </button>
               </div>
-            </div>
-            <button class="btn-amber" :disabled="busy || !assassinReady" @click="confirmAssassin">تأیید</button>
+            </section>
           </template>
 
          <template v-else-if="abilityCode === 'replace_own_lord_with_court_choice'">
@@ -526,6 +584,255 @@ watch(() => props.pending?.payload?.queue?.[0]?.seat_index, () => { discardIds.v
 
 .target-group-wrap .mini-label {
   margin-top: 0;
+}
+
+.overlay-panel.assassin-panel {
+  width: min(96vw, 840px);
+}
+
+.assassin-picker {
+  display: grid;
+  gap: 1rem;
+}
+
+.assassin-heading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.85rem;
+}
+
+.assassin-heading .overlay-title,
+.assassin-heading .overlay-sub {
+  text-align: right;
+}
+
+.assassin-heading .overlay-title::after {
+  margin-inline: 0;
+}
+
+.assassin-heading .overlay-sub {
+  max-width: 560px;
+  margin-bottom: 0;
+}
+
+.assassin-mark {
+  width: 44px;
+  height: 44px;
+  flex: 0 0 44px;
+
+  display: grid;
+  place-items: center;
+
+  border: 1px solid color-mix(in srgb, var(--color-amber) 45%, transparent);
+  border-radius: 12px;
+
+  background: linear-gradient(145deg, rgba(217, 168, 78, 0.16), rgba(1, 10, 14, 0.65));
+  color: var(--color-amber);
+  font-size: 1.35rem;
+
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.05), 0 8px 20px rgba(0, 0, 0, 0.22);
+}
+
+.assassin-opponents {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr));
+  align-items: start;
+  gap: 0.75rem;
+}
+
+.target-group-wrap.assassin-opponent {
+  min-width: 0;
+  margin: 0;
+  padding: 0.75rem;
+
+  border-color: rgba(70, 128, 132, 0.3);
+  border-radius: 12px;
+
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.025), transparent 45%),
+    rgba(1, 10, 14, 0.48);
+}
+
+.assassin-opponent-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem;
+
+  margin-bottom: 0.7rem;
+  padding-bottom: 0.55rem;
+
+  border-bottom: 1px solid rgba(70, 128, 132, 0.22);
+}
+
+.opponent-badge,
+.selection-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+
+.opponent-badge {
+  color: var(--color-pearl);
+  font-size: 0.76rem;
+  font-weight: 700;
+}
+
+.selection-state {
+  color: var(--color-pearl-dim);
+  font-size: 0.65rem;
+}
+
+.selection-state.complete {
+  color: var(--color-teal);
+}
+
+.assassin-targets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(88px, 112px));
+  justify-content: center;
+  gap: 0.6rem;
+}
+
+.assassin-target {
+  position: relative;
+  min-width: 0;
+
+  border: 1px solid rgba(70, 128, 132, 0.25);
+  border-radius: 11px;
+
+  background: rgba(2, 12, 17, 0.62);
+
+  transition: border-color 150ms ease, transform 150ms ease, box-shadow 150ms ease, background 150ms ease;
+}
+
+.assassin-target:hover {
+  border-color: rgba(77, 229, 208, 0.56);
+  transform: translateY(-2px);
+}
+
+.assassin-target.selected {
+  border-color: var(--color-amber);
+  background: rgba(217, 168, 78, 0.08);
+  box-shadow: 0 0 0 2px rgba(217, 168, 78, 0.12), 0 9px 22px rgba(0, 0, 0, 0.28);
+}
+
+.assassin-select {
+  width: 100%;
+  min-width: 0;
+  display: grid;
+  justify-items: center;
+  gap: 0.4rem;
+
+  padding: 0.45rem 0.35rem 0.5rem;
+
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+  color: var(--color-pearl);
+  font-family: var(--font-fa);
+
+  cursor: pointer;
+}
+
+.assassin-select:focus-visible,
+.assassin-info:focus-visible {
+  outline: 2px solid var(--color-teal);
+  outline-offset: 2px;
+}
+
+.assassin-select:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.assassin-select :deep(.lord-card) {
+  width: min(100%, 96px) !important;
+  min-height: 124px;
+}
+
+.assassin-lord-name {
+  width: 100%;
+  overflow: hidden;
+
+  color: var(--color-pearl);
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.assassin-target.selected .assassin-lord-name {
+  color: var(--color-amber);
+}
+
+.assassin-info,
+.selected-mark {
+  position: absolute;
+  z-index: 2;
+  top: 0.25rem;
+
+  width: 25px;
+  height: 25px;
+  display: grid;
+  place-items: center;
+
+  border-radius: 50%;
+}
+
+.assassin-info {
+  left: 0.25rem;
+
+  border: 1px solid rgba(232, 241, 237, 0.5);
+  background: rgba(2, 11, 16, 0.94);
+  color: var(--color-pearl);
+  font: 800 0.78rem var(--font-fa);
+
+  cursor: help;
+
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.42);
+  transition: border-color 150ms ease, color 150ms ease, transform 150ms ease;
+}
+
+.assassin-info:hover {
+  border-color: var(--color-teal);
+  color: var(--color-teal);
+  transform: scale(1.08);
+}
+
+.selected-mark {
+  right: 0.25rem;
+
+  border: 2px solid #07161c;
+  background: var(--color-amber);
+  color: var(--color-abyss);
+  font-size: 0.75rem;
+
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.4);
+}
+
+.assassin-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+
+  padding-top: 0.85rem;
+
+  border-top: 1px solid rgba(70, 128, 132, 0.24);
+}
+
+.assassin-actions > span {
+  color: var(--color-pearl-dim);
+  font-size: 0.7rem;
+}
+
+.assassin-actions .btn-amber {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
 }
 
 .target-group {
@@ -924,6 +1231,37 @@ watch(() => props.pending?.payload?.queue?.[0]?.seat_index, () => { discardIds.v
 
   .target-btn {
     flex: 1 1 125px;
+  }
+
+  .assassin-heading {
+    align-items: flex-start;
+  }
+
+  .assassin-heading .overlay-title {
+    font-size: 1.05rem;
+  }
+
+  .assassin-mark {
+    width: 38px;
+    height: 38px;
+    flex-basis: 38px;
+  }
+
+  .assassin-opponents {
+    grid-template-columns: 1fr;
+  }
+
+  .assassin-targets {
+    grid-template-columns: repeat(auto-fit, minmax(82px, 104px));
+  }
+
+  .assassin-actions {
+    position: sticky;
+    bottom: -0.9rem;
+    z-index: 4;
+    margin: 0 -0.9rem;
+    padding: 0.7rem 0.9rem 0.9rem;
+    background: linear-gradient(0deg, rgba(2, 11, 16, 1) 78%, rgba(2, 11, 16, 0));
   }
 
   .overlay-actions {

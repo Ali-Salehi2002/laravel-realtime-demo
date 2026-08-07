@@ -14,6 +14,28 @@ const props = defineProps({
 const error = ref('');
 const busy = ref(false);
 const mode = ref(null);
+const RACE_NAMES_FA = {
+  octopus: 'اختاپوس',
+  crab: 'خرچنگ',
+  seahorse: 'اسب دریایی',
+  jellyfish: 'عروس دریایی',
+  nautilus: 'صدف پوش',
+};
+const RACE_ICONS = {
+  octopus: 'game-icons:octopus',
+  crab: 'game-icons:crab',
+  seahorse: 'game-icons:seahorse',
+  jellyfish: 'game-icons:jellyfish',
+  nautilus: 'game-icons:nautilus-shell',
+};
+
+function raceName(race) {
+  return RACE_NAMES_FA[race] || race;
+}
+
+function faNumber(value) {
+  return Number(value).toLocaleString('fa-IR');
+}
 
 function hasFreeLord(slug) {
   const seat = props.state.seats_public.find(
@@ -91,10 +113,14 @@ async function run(action, input) {
         <button
           v-for="race in availableCouncilRaces"
           :key="race"
-          class="target-btn"
+          class="target-btn council-target"
           :disabled="busy"
+          :aria-label="`دور ریختن نژاد ${raceName(race)}؛ ${faNumber(state.board.council[race])} هم‌پیمان موجود`"
           @click="run('oracle_discard_council', { race })"
-        >{{ race }} <span class="target-count">{{ state.board.council[race] }}</span></button>
+        >
+          <span class="race-label"><Icon :icon="RACE_ICONS[race]" />{{ raceName(race) }}</span>
+          <span class="target-count">{{ faNumber(state.board.council[race]) }}</span>
+        </button>
         <p v-if="!availableCouncilRaces.length" class="empty-note">شورای متحدان خالی است</p>
       </div>
 
@@ -168,6 +194,8 @@ button:disabled { opacity:.4; cursor:not-allowed; }
 .target-btn { display:flex; align-items:center; justify-content:space-between; gap:.35rem; min-height:32px; padding:.34rem .58rem; border-radius:7px; font-size:.68rem; }
 .target-btn:hover:not(:disabled) { border-color:var(--color-teal); color:var(--color-teal); background:color-mix(in srgb,var(--color-teal) 9%,var(--color-abyss)); }
 .target-count { min-width:19px; height:19px; display:inline-grid; place-items:center; border-radius:999px; background:color-mix(in srgb,var(--color-teal) 14%,transparent); font: .62rem var(--font-mono); }
+.race-label { min-width:0; display:inline-flex; align-items:center; gap:.32rem; white-space:nowrap; }
+.race-label svg { width:15px; height:15px; flex:0 0 auto; color:var(--color-teal); }
 
 .cards-scroll { grid-template-columns:repeat(auto-fit,minmax(46px,1fr)); gap:.36rem; max-height:170px; overflow:hidden; padding:.15rem; }
 .pickable { width:100%; max-width:76px; min-width:0; aspect-ratio:92/128; justify-self:center; padding:3px; overflow:hidden; border:1px solid transparent; border-radius:8px; background:transparent; cursor:pointer; transition:.15s; }
