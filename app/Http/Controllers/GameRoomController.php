@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Game;
 use App\Services\Game\GameSetupService;
+use App\Support\Game\PublicGameEventSerializer;
 use App\Support\Game\PublicStateSerializer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -108,6 +109,23 @@ class GameRoomController extends Controller
             'status' => $game->status,
             'state' => PublicStateSerializer::forBroadcast($game->state),
         ]);
+    }
+
+    public function events(string $roomCode)
+    {
+        $game = Game::where('room_code', $roomCode)->firstOrFail();
+        $events = $game->events()
+            ->orderByDesc('seq')
+            ->limit(50)
+            ->get()
+            ->reverse()
+            ->values()
+            ->map(fn ($event) => PublicGameEventSerializer::serialize([
+                'type' => $event->type,
+                'payload' => $event->payload,
+            ], $event->seq));
+
+        return response()->json(['events' => $events]);
     }
 
     public function hand(Request $request, string $roomCode)

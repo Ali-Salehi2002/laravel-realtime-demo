@@ -59,8 +59,12 @@
 .turn-pill.mine { border-color: rgba(217,168,78,.48); background: rgba(217,168,78,.045); }
 .turn-pill.mine i { background: var(--color-amber); color: var(--color-amber); }
 .turn-pill.mine strong { color: var(--color-amber-bright); }
-.undo-action { justify-self: end; display: flex; align-items: center; gap: 6px; padding: 6px 11px; border: 1px solid rgba(95,134,137,.32); border-radius: 7px; background: transparent; color: #789398; font-size: 9px; cursor: pointer; }
-.undo-action:hover { color: var(--color-teal); border-color: var(--color-teal); background: rgba(77,229,208,.04); }
+.topbar-actions { justify-self: end; display: flex; align-items: center; gap: 6px; }
+.undo-action,
+.history-action { display: flex; align-items: center; gap: 6px; min-height: 29px; padding: 6px 10px; border: 1px solid rgba(95,134,137,.32); border-radius: 7px; background: transparent; color: #789398; font-family: inherit; font-size: 9px; cursor: pointer; }
+.undo-action:hover,
+.history-action:hover { color: var(--color-teal); border-color: var(--color-teal); background: rgba(77,229,208,.04); }
+.history-action b { min-width: 17px; padding: 1px 4px; border-radius: 999px; background: rgba(77,229,208,.08); color: var(--color-teal); font: 7px var(--font-mono); text-align: center; }
 
 .play-workspace {
   min-height: 0;
@@ -303,7 +307,7 @@
 @media (max-width: 620px) {
   .play-shell { --ally-card-width: 80px; }
   .play-topbar { padding-inline: 10px; }
-  .room-id span, .undo-action span, .turn-pill small { display: none; }
+  .room-id span, .undo-action span, .history-action span, .turn-pill small { display: none; }
   .play-workspace, .play-workspace.spectator { display: flex; flex-direction: column; }
   .play-center { order: 1; min-height: 500px; }
   .room-chat-panel { order: 2; min-height: 390px; }

@@ -219,7 +219,7 @@ async function copyRoomCode() {
               <p v-if="joinError" class="inline-error">{{ joinError }}</p>
             </form>
             <div v-else class="joined-message">
-              <span>✓</span><div><b>شما به خدمه پیوستید</b><small>منتظر بمانید تا میزبان بازی را آغاز کند</small></div>
+              <span>✓</span><div><b>شما به خدمه پیوستید</b><small>پس از تکمیل صندلی‌ها، بازی آماده‌ی آغاز است</small></div>
             </div>
           </div>
 

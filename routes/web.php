@@ -18,6 +18,9 @@ Route::post('/rooms/{roomCode}/start', [GameRoomController::class, 'start'])->na
 Route::post('/rooms/{roomCode}/actions', [GameActionController::class, 'handle'])->name('rooms.actions');
 Route::get('/rooms/{roomCode}/play', [GameRoomController::class, 'play'])->name('rooms.play');
 Route::get('/rooms/{roomCode}/state', [GameRoomController::class, 'state'])->name('rooms.state');
+Route::get('/rooms/{roomCode}/events', [GameRoomController::class, 'events'])
+    ->middleware('throttle:60,1')
+    ->name('rooms.events.index');
 Route::post('/rooms/{roomCode}/hand', [GameRoomController::class, 'hand'])->name('rooms.hand');
 Route::get('/rooms/{roomCode}/chat', [RoomCommunicationController::class, 'history'])
     ->middleware('throttle:60,1')

@@ -17,6 +17,7 @@ import SeatAlliesOverlay from '../Components/SeatAlliesOverlay.vue';
 import LocationZoomOverlay from '../Components/LocationZoomOverlay.vue';
 import UndoVoteOverlay from '../Components/UndoVoteOverlay.vue';
 import RoomChatPanel from '../Components/RoomChatPanel.vue';
+import GameHistoryPanel from '../Components/GameHistoryPanel.vue';
 import { makeEcho } from '../echo';
 import { findMySeat } from '../seatIdentity';
 import { sendAction, registerHandUpdater } from '../gameActions';
@@ -39,6 +40,10 @@ const zoomLocationSlug = ref(null);
 const selectedSupportRaces = ref([]);
 const toastMessage = ref(null);
 const realtime = shallowRef(null);
+const historyEvents = ref([]);
+const historyLoading = ref(false);
+const historyError = ref('');
+const historyOpen = ref(false);
 const sortedHand = computed(() => sortHand(hand.value));
 let echo;
 let toastTimer = null;
@@ -98,6 +103,38 @@ async function loadHand() {
   hand.value = data.hand;
 }
 
+async function loadHistory() {
+  historyLoading.value = true;
+  historyError.value = '';
+
+  try {
+    const data = await fetchJson(`/rooms/${props.roomCode}/events`);
+    historyEvents.value = Array.isArray(data.events) ? data.events : [];
+  } catch (error) {
+    historyError.value = 'دریافت تاریخچه اقدامات ناموفق بود.';
+  } finally {
+    historyLoading.value = false;
+  }
+}
+
+function appendHistoryEvent(event) {
+  if (!event?.type) return;
+
+  const seq = Number.isInteger(event.seq) ? event.seq : Number(event.seq);
+  const normalized = { ...event, seq: Number.isFinite(seq) ? seq : null };
+  let current = [...historyEvents.value];
+
+  if (normalized.type === 'undo_performed' && normalized.seq !== null) {
+    current = current.filter((item) => Number(item.seq) < normalized.seq);
+  } else if (normalized.seq !== null) {
+    current = current.filter((item) => Number(item.seq) !== normalized.seq);
+  }
+
+  current.push(normalized);
+  current.sort((a, b) => Number(a.seq ?? 0) - Number(b.seq ?? 0));
+  historyEvents.value = current.slice(-50);
+}
+
 onMounted(async () => {
   try {
     await Promise.all([loadState(), loadHand(), loadLordDefs(), loadLocationDefs()]);
@@ -105,6 +142,7 @@ onMounted(async () => {
     loadError.value = error instanceof Error ? error.message : 'Unable to load the game.';
     return;
   }
+  await loadHistory();
   echo = makeEcho(
     mySeat.value?.token ?? null,
     props.roomCode,
@@ -114,7 +152,8 @@ onMounted(async () => {
   echo.channel(`games.${props.roomCode}`).listen('.state.updated', (event) => {
     state.value = event.state;
     gameStatus.value = event.status;
-    if (event.last_event?.type === 'lord_recruited' && event.last_event.payload.ability_skipped && mySeat.value?.seatIndex === event.last_event.payload.seat_index) {
+    appendHistoryEvent(event.last_event);
+    if (event.last_event?.type === 'lord_recruited' && event.last_event.details?.ability_skipped && mySeat.value?.seatIndex === event.last_event.actor_seat) {
       showToast('قدرت این لرد در حال حاضر هدفی برای اعمال نداشت.');
     }
   });
@@ -209,7 +248,12 @@ async function doRequestSupport(race) {
     <header class="play-topbar">
       <div class="room-id"><span>اتاق</span><b>#{{ roomCode }}</b></div>
       <div class="turn-pill" :class="{ mine: isMyTurn }"><i /><small>نوبت</small><strong>{{ seatLabel(activeSeatIndex) }}</strong></div>
-      <button v-if="mySeat && !state.undo_request" class="undo-action" @click="proposeUndo">↺ <span>بازگشت</span></button>
+      <div class="topbar-actions">
+        <button class="history-action" type="button" :aria-expanded="historyOpen" @click="historyOpen = true">
+          <span>تاریخچه</span><b>{{ historyEvents.length }}</b>
+        </button>
+        <button v-if="mySeat && !state.undo_request" class="undo-action" @click="proposeUndo">↺ <span>بازگشت</span></button>
+      </div>
     </header>
 
     <section class="play-workspace" :class="{ spectator: !mySeat }">
@@ -371,6 +415,17 @@ async function doRequestSupport(race) {
     <LocationZoomOverlay v-if="zoomLocationSlug" :locationDef="locationDefs[zoomLocationSlug] || { name_fa: zoomLocationSlug, description_fa: '' }" @close="zoomLocationSlug = null" />
     <SeatAlliesOverlay v-if="expandedSeatPublic" :seatPublic="expandedSeatPublic" :seatName="seatLabel(expandedSeat)" @close="expandedSeat = null" />
     <ScoreboardOverlay v-if="gameStatus === 'finished' && state.final_scores" :finalScores="state.final_scores" :winnerSeat="state.winner_seat" :seatNames="seatNames" />
+    <GameHistoryPanel
+      :open="historyOpen"
+      :events="historyEvents"
+      :seat-names="seatNames"
+      :lord-defs="lordDefs"
+      :location-defs="locationDefs"
+      :loading="historyLoading"
+      :error="historyError"
+      @close="historyOpen = false"
+      @retry="loadHistory"
+    />
   </main>
 
   <div v-else-if="loadError" class="game-load-error" dir="rtl">

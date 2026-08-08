@@ -2,6 +2,7 @@
 
 namespace App\Events;
 
+use App\Support\Game\PublicGameEventSerializer;
 use App\Support\Game\PublicStateSerializer;
 use Illuminate\Broadcasting\Channel;
 use Illuminate\Broadcasting\InteractsWithSockets;
@@ -28,7 +29,7 @@ class GameStateUpdated implements ShouldBroadcastNow, ShouldDispatchAfterCommit
         return [
             'state' => PublicStateSerializer::forBroadcast($this->state),
             'event_seq' => $this->eventSeq,
-            'last_event' => $this->lastEvent,
+            'last_event' => PublicGameEventSerializer::serialize($this->lastEvent, $this->eventSeq),
             'status' => $this->status,
         ];
     }
