@@ -1,6 +1,6 @@
 <!-- Drop-in replacement for resources/js/Pages/Play.vue -->
 <script setup>
-import { ref, onMounted, onUnmounted, computed } from 'vue';
+import { ref, shallowRef, onMounted, onUnmounted, computed } from 'vue';
 import { Icon } from '@iconify/vue';
 import GameCard from '../Components/GameCard.vue';
 import LordCard from '../Components/LordCard.vue';
@@ -16,6 +16,7 @@ import LordZoomOverlay from '../Components/LordZoomOverlay.vue';
 import SeatAlliesOverlay from '../Components/SeatAlliesOverlay.vue';
 import LocationZoomOverlay from '../Components/LocationZoomOverlay.vue';
 import UndoVoteOverlay from '../Components/UndoVoteOverlay.vue';
+import RoomChatPanel from '../Components/RoomChatPanel.vue';
 import { makeEcho } from '../echo';
 import { findMySeat } from '../seatIdentity';
 import { sendAction, registerHandUpdater } from '../gameActions';
@@ -37,6 +38,7 @@ const locationDefs = ref({});
 const zoomLocationSlug = ref(null);
 const selectedSupportRaces = ref([]);
 const toastMessage = ref(null);
+const realtime = shallowRef(null);
 const sortedHand = computed(() => sortHand(hand.value));
 let echo;
 let toastTimer = null;
@@ -103,7 +105,12 @@ onMounted(async () => {
     loadError.value = error instanceof Error ? error.message : 'Unable to load the game.';
     return;
   }
-  echo = makeEcho(mySeat.value?.token ?? null);
+  echo = makeEcho(
+    mySeat.value?.token ?? null,
+    props.roomCode,
+    mySeat.value?.seatIndex ?? null,
+  );
+  realtime.value = echo;
   echo.channel(`games.${props.roomCode}`).listen('.state.updated', (event) => {
     state.value = event.state;
     gameStatus.value = event.status;
@@ -117,6 +124,7 @@ onMounted(async () => {
   }
 });
 onUnmounted(() => {
+  realtime.value = null;
   echo?.disconnect();
 });
 
@@ -205,6 +213,15 @@ async function doRequestSupport(race) {
     </header>
 
     <section class="play-workspace" :class="{ spectator: !mySeat }">
+      <RoomChatPanel
+        v-if="mySeat"
+        :room-code="roomCode"
+        :my-seat="mySeat"
+        :seat-names="seatNames"
+        :echo-client="realtime"
+        @error="showToast($event?.message || $event)"
+      />
+
       <aside class="play-rail play-left">
         <section class="play-panel threat-panel">
           <header><b>هیولا</b></header>

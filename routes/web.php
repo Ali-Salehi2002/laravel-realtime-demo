@@ -2,6 +2,9 @@
 
 use App\Http\Controllers\GameActionController;
 use App\Http\Controllers\GameRoomController;
+use App\Http\Controllers\RoomCommunicationController;
+use App\Models\LocationTile;
+use App\Models\Lord;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 
@@ -16,5 +19,14 @@ Route::post('/rooms/{roomCode}/actions', [GameActionController::class, 'handle']
 Route::get('/rooms/{roomCode}/play', [GameRoomController::class, 'play'])->name('rooms.play');
 Route::get('/rooms/{roomCode}/state', [GameRoomController::class, 'state'])->name('rooms.state');
 Route::post('/rooms/{roomCode}/hand', [GameRoomController::class, 'hand'])->name('rooms.hand');
-Route::get('/lords', fn () => response()->json(\App\Models\Lord::all()->keyBy('slug')))->name('lords.index');
-Route::get('/locations', fn () => response()->json(\App\Models\LocationTile::all()->keyBy('slug')))->name('locations.index');
+Route::get('/rooms/{roomCode}/chat', [RoomCommunicationController::class, 'history'])
+    ->middleware('throttle:60,1')
+    ->name('rooms.chat.index');
+Route::post('/rooms/{roomCode}/chat', [RoomCommunicationController::class, 'sendMessage'])
+    ->middleware('throttle:20,1')
+    ->name('rooms.chat.store');
+Route::post('/rooms/{roomCode}/voice/signal', [RoomCommunicationController::class, 'signal'])
+    ->middleware('throttle:240,1')
+    ->name('rooms.voice.signal');
+Route::get('/lords', fn () => response()->json(Lord::all()->keyBy('slug')))->name('lords.index');
+Route::get('/locations', fn () => response()->json(LocationTile::all()->keyBy('slug')))->name('locations.index');

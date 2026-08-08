@@ -1,6 +1,7 @@
 .play-shell {
   --board-gap: clamp(7px, .65vw, 11px);
   --ally-card-width: clamp(78px, 8.8vw, 98px);
+  --chat-rail: clamp(220px, 16vw, 258px);
   --left-rail: clamp(174px, 14vw, 214px);
   --right-rail: clamp(220px, 18vw, 276px);
   --lower-height: clamp(238px, 32dvh, 310px);
@@ -65,8 +66,8 @@
   min-height: 0;
   overflow: hidden;
   display: grid;
-  grid-template-columns: var(--left-rail) minmax(0, 1fr) var(--right-rail);
-  grid-template-areas: "left center right";
+  grid-template-columns: var(--chat-rail) var(--left-rail) minmax(0, 1fr) var(--right-rail);
+  grid-template-areas: "chat left center right";
   gap: var(--board-gap);
   padding: var(--board-gap);
   direction: ltr;
@@ -86,6 +87,7 @@
 
 .play-rail,
 .play-center { direction: rtl; }
+.room-chat-panel { grid-area: chat; direction: rtl; }
 .play-rail { display: grid; gap: var(--board-gap); }
 .play-left { grid-area: left; grid-template-rows: minmax(158px, 1fr) minmax(108px, .72fr); }
 .play-right { grid-area: right; grid-template-rows: minmax(0, 1fr) auto; }
@@ -152,7 +154,7 @@
 .zone-heading.compact { min-height: 25px; }
 
 .court-zone { grid-template-rows: auto minmax(0,1fr) auto; }
-.court-grid { min-height: 0; display: grid; grid-template-columns: repeat(6,clamp(78px,8.8vw,98px)); align-items: center; justify-content: center; gap: clamp(5px,.6vw,9px); }
+.court-grid { min-height: 0; display: grid; grid-template-columns: repeat(6,minmax(0,var(--ally-card-width))); align-items: center; justify-content: center; gap: clamp(5px,.6vw,9px); }
 .lord-board-slot { width: 100%; height: auto; aspect-ratio: 5 / 7; position: relative; display: flex; align-items: center; justify-content: center; padding: 0; overflow: hidden; border: 1px dashed #315158; border-radius: 8px; background: rgba(1,10,14,.44); color: #45646a; cursor: pointer; transition: .15s ease; }
 .lord-board-slot.filled { border: 0; background: transparent; }
 .lord-board-slot > span { font: 17px Georgia; }
@@ -165,7 +167,7 @@
 .court-council-label small { margin-top: 2px; color: #58757a; font-size: 7px; }
 
 .final-slot-bonus .pearl-dot { width: 10px; height: 10px; }
-.explore-grid { min-height: 0; display: grid; grid-template-columns: repeat(7,var(--ally-card-width)); align-items: center; justify-content: center; gap: clamp(5px,.6vw,9px); direction: rtl; }
+.explore-grid { min-height: 0; display: grid; grid-template-columns: repeat(7,minmax(0,var(--ally-card-width))); align-items: center; justify-content: center; gap: clamp(5px,.6vw,9px); direction: rtl; }
 .ally-board-slot { width: 100%; height: auto; aspect-ratio: 5 / 7; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; border: 1px dashed #315158; border-radius: 7px; background: rgba(1,9,13,.44); color: #45646a; }
 .ally-board-slot.filled { border: 0; background: transparent; }
 .ally-board-slot :deep(.card) { width: 100% !important; height: 100% !important; max-width: 100%; max-height: 100%; object-fit: contain; }
@@ -256,7 +258,7 @@
 .game-load-error button { padding: 8px 16px; border: 1px solid var(--color-teal); border-radius: 6px; background: rgba(77,229,208,.06); color: var(--color-teal); cursor: pointer; }
 
 @media (max-width: 1180px) {
-  .play-shell { --left-rail: 158px; --right-rail: 205px; --board-gap: 6px; --lower-height: clamp(220px,30dvh,270px); }
+  .play-shell { --chat-rail: 200px; --left-rail: 158px; --right-rail: 205px; --board-gap: 6px; --lower-height: clamp(220px,30dvh,270px); }
   .play-left > .play-panel, .play-right > .play-panel, .board-zone { padding: 7px; }
   .council-stack { grid-template-columns: repeat(5,34px); }
   .council-race { height: 34px; }
@@ -272,13 +274,27 @@
   .play-panel > header { margin-bottom: 4px; }
 }
 
+@media (max-width: 1050px) {
+  .play-shell { width: 100%; height: auto; min-height: 100dvh; overflow: visible; display: block; }
+  .play-topbar { position: sticky; top: 0; height: 44px; z-index: 60; }
+  .play-workspace, .play-workspace.spectator {
+    overflow: visible;
+    grid-template-columns: repeat(3,minmax(0,1fr));
+    grid-template-areas: "center center center" "chat left right";
+  }
+  .play-workspace.spectator { grid-template-areas: "center center center" "left left left"; }
+  .play-center { min-height: 520px; }
+  .room-chat-panel, .play-left, .play-right { min-height: 390px; }
+  .play-lower, .play-lower.spectator { min-height: 300px; padding-top: var(--board-gap); }
+}
+
 @media (max-width: 900px) {
   .play-shell { width: 100%; height: auto; min-height: 100dvh; overflow: visible; display: block; }
   .play-topbar { position: sticky; top: 0; height: 44px; z-index: 60; }
-  .play-workspace, .play-workspace.spectator { overflow: visible; grid-template-columns: minmax(0,1fr) minmax(0,1fr); grid-template-areas: "center center" "left right"; }
+  .play-workspace, .play-workspace.spectator { overflow: visible; grid-template-columns: minmax(0,1fr) minmax(0,1fr); grid-template-areas: "center center" "chat chat" "left right"; }
   .play-workspace.spectator { grid-template-areas: "center center" "left left"; }
   .play-center { min-height: 520px; }
-  .play-left, .play-right { min-height: 390px; }
+  .room-chat-panel, .play-left, .play-right { min-height: 390px; }
   .play-lower, .play-lower.spectator { min-height: 510px; grid-template-columns: 1fr; grid-template-areas: "hand" "players"; grid-template-rows: minmax(250px,1fr) minmax(220px,1fr); padding-top: var(--board-gap); }
   .play-lower.spectator { min-height: 240px; grid-template-areas: "players"; grid-template-rows: minmax(220px,1fr); }
   .player-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
@@ -290,8 +306,9 @@
   .room-id span, .undo-action span, .turn-pill small { display: none; }
   .play-workspace, .play-workspace.spectator { display: flex; flex-direction: column; }
   .play-center { order: 1; min-height: 500px; }
-  .play-left { order: 2; min-height: 360px; }
-  .play-right { order: 3; min-height: 380px; }
+  .room-chat-panel { order: 2; min-height: 390px; }
+  .play-left { order: 3; min-height: 360px; }
+  .play-right { order: 4; min-height: 380px; }
   .court-grid, .explore-grid { overflow-x: auto; }
   .court-grid { grid-template-columns: repeat(6,80px); }
   .explore-grid { grid-template-columns: repeat(7,80px); }
