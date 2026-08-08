@@ -3,7 +3,6 @@
 namespace Database\Seeders;
 
 use App\Models\Lord;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
 class LordSeeder extends Seeder
@@ -15,8 +14,7 @@ class LordSeeder extends Seeder
     {
         $rows = json_decode(file_get_contents(database_path('seeders/data/lords.json')), true);
         foreach ($rows as $row) {
-            Lord::create([
-                'slug' => $row['id'],
+            Lord::updateOrCreate(['slug' => $row['id']], [
                 'name_fa' => $row['name_fa'],
                 'guild' => $row['guild'],
                 'race_fa' => $row['race_fa'],

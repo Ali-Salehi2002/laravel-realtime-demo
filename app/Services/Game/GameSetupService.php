@@ -70,6 +70,10 @@ class GameSetupService
         $lordSlugs = Lord::pluck('slug')->shuffle()->values();
         $locationSlugs = LocationTile::pluck('slug')->shuffle()->values();
 
+        if ($lordSlugs->count() < 6 || $locationSlugs->isEmpty()) {
+            throw new RuntimeException('Game reference data is missing. Run the database migrations before starting a room.');
+        }
+
         $court = $lordSlugs->splice(0, 6)->values()->all();
         $availableLocations = [$locationSlugs->shift()];
 
