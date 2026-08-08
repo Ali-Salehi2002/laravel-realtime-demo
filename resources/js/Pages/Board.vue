@@ -87,7 +87,7 @@ async function fetchJson(url, options) {
 }
 
 async function loadLocationDefs() { locationDefs.value = await fetchJson('/locations'); }
-async function loadLordDefs() { lordDefs.value = await fetchJson('/lords'); }
+async function loadLordDefs() { lordDefs.value = await fetchJson('/lord-definitions'); }
 async function loadState() {
   const data = await fetchJson(`/rooms/${props.roomCode}/state`);
   state.value = data.state;

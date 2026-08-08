@@ -4,6 +4,7 @@ import { computed } from 'vue';
 
 const props = defineProps({
   name_fa: String,
+  image_path: { type: String, default: null },
   mandatory_race: { type: String, default: null },
   required_race_count: Number,
   min_total_value: Number,
@@ -22,7 +23,15 @@ const guildIcon = computed(() => {
 </script>
 
 <template>
-  <div class="lord-card" :style="{ '--guild-glow': guildColor }">
+  <div class="lord-card" :class="{ 'has-image': image_path }" :style="{ '--guild-glow': guildColor }">
+    <img
+      v-if="image_path"
+      class="lord-image"
+      :src="image_path"
+      alt=""
+      loading="lazy"
+      decoding="async"
+    />
     <span class="card-ornament" aria-hidden="true" />
     <div class="lord-header">
       <Icon :icon="guildIcon" width="18" height="18" :style="{ color: guildColor }" />
@@ -101,7 +110,42 @@ const guildIcon = computed(() => {
   color: var(--color-pearl);
   font-family: var(--font-fa);
 }
-.card-ornament { position:absolute; inset:5px; border:1px solid color-mix(in srgb,var(--card-border) 12%,transparent); border-radius:6px; pointer-events:none; }
+.card-ornament { position:absolute; inset:5px; z-index:2; border:1px solid color-mix(in srgb,var(--card-border) 12%,transparent); border-radius:6px; pointer-events:none; }
+
+.lord-image {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+
+  width: 100%;
+  height: 100%;
+
+  object-fit: cover;
+  object-position: center top;
+
+  filter: saturate(0.88) contrast(1.04);
+}
+
+.lord-card.has-image::after {
+  content: "";
+
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+
+  background:
+    linear-gradient(180deg, rgba(1, 9, 14, 0.9) 0%, rgba(1, 9, 14, 0.18) 35%, rgba(1, 9, 14, 0.28) 57%, rgba(1, 9, 14, 0.94) 100%),
+    linear-gradient(90deg, rgba(1, 9, 14, 0.34), transparent 24%, transparent 76%, rgba(1, 9, 14, 0.34));
+
+  pointer-events: none;
+}
+
+.lord-header,
+.lord-cost,
+.lord-footer {
+  position: relative;
+  z-index: 2;
+}
 
 .lord-card::before {
   content: "";
@@ -112,6 +156,7 @@ const guildIcon = computed(() => {
   left: 12%;
 
   height: 2px;
+  z-index: 3;
 
   background: linear-gradient(
     90deg,

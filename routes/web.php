@@ -31,5 +31,5 @@ Route::post('/rooms/{roomCode}/chat', [RoomCommunicationController::class, 'send
 Route::post('/rooms/{roomCode}/voice/signal', [RoomCommunicationController::class, 'signal'])
     ->middleware('throttle:240,1')
     ->name('rooms.voice.signal');
-Route::get('/lords', fn () => response()->json(Lord::all()->keyBy('slug')))->name('lords.index');
+Route::get('/lord-definitions', fn () => response()->json(Lord::all()->keyBy('slug')))->name('lords.index');
 Route::get('/locations', fn () => response()->json(LocationTile::all()->keyBy('slug')))->name('locations.index');

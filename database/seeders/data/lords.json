@@ -1,6 +1,7 @@
 [
   {
     "id": "ascetic",
+    "image_path": "/lords/مرتاض.png",
     "name_fa": "مرتاض",
     "guild": "ambassador",
     "race_fa": null,
@@ -27,6 +28,7 @@
   },
   {
     "id": "sage",
+    "image_path": "/lords/حکیم.png",
     "name_fa": "حکیم",
     "guild": "ambassador",
     "race_fa": null,
@@ -53,6 +55,7 @@
   },
   {
     "id": "elder",
+    "image_path": "/lords/ریش سفید.png",
     "name_fa": "ریش‌سفید",
     "guild": "ambassador",
     "race_fa": null,
@@ -79,6 +82,7 @@
   },
   {
     "id": "diplomat",
+    "image_path": "/lords/دیپلمات.png",
     "name_fa": "دیپلمات",
     "guild": "politician",
     "race_fa": "هشت پا",
@@ -103,6 +107,7 @@
   },
   {
     "id": "opportunist",
+    "image_path": "/lords/فرصت طلب.png",
     "name_fa": "فرصت‌طلب",
     "guild": "politician",
     "race_fa": "هشت پا",
@@ -127,6 +132,7 @@
   },
   {
     "id": "treasurer",
+    "image_path": "/lords/خزانه دار.png",
     "name_fa": "خزانه‌دار",
     "guild": "politician",
     "race_fa": "هشت پا",
@@ -153,6 +159,7 @@
   },
   {
     "id": "schemer",
+    "image_path": "/lords/دسیسه گر.png",
     "name_fa": "دسیسه‌گر",
     "guild": "politician",
     "race_fa": "هشت پا",
@@ -177,6 +184,7 @@
   },
   {
     "id": "traitor",
+    "image_path": "/lords/خاین.png",
     "name_fa": "خائن",
     "guild": "politician",
     "race_fa": "هشت پا",
@@ -201,6 +209,7 @@
   },
   {
     "id": "corruptor",
+    "image_path": "/lords/مفسد.png",
     "name_fa": "مفسد",
     "guild": "politician",
     "race_fa": "هشت پا",
@@ -227,6 +236,7 @@
   },
   {
     "id": "jailor",
+    "image_path": "/lords/زندانبان.png",
     "name_fa": "زندانبان",
     "guild": "military",
     "race_fa": "خرچنگ",
@@ -253,6 +263,7 @@
   },
   {
     "id": "taskmaster",
+    "image_path": "/lords/کارفرما.png",
     "name_fa": "کارفرما",
     "guild": "military",
     "race_fa": "خرچنگ",
@@ -279,6 +290,7 @@
   },
   {
     "id": "warden",
+    "image_path": "/lords/داروغه.png",
     "name_fa": "داروغه",
     "guild": "military",
     "race_fa": "خرچنگ",
@@ -305,6 +317,7 @@
   },
   {
     "id": "trainer",
+    "image_path": "/lords/مربی.png",
     "name_fa": "مربی",
     "guild": "military",
     "race_fa": "خرچنگ",
@@ -331,6 +344,7 @@
   },
   {
     "id": "assassin",
+    "image_path": "/lords/قاتل.png",
     "name_fa": "قاتل",
     "guild": "military",
     "race_fa": "خرچنگ",
@@ -355,6 +369,7 @@
   },
   {
     "id": "commander",
+    "image_path": "/lords/فرمانده.png",
     "name_fa": "فرمانده",
     "guild": "military",
     "race_fa": "خرچنگ",
@@ -381,6 +396,7 @@
   },
   {
     "id": "hunter",
+    "image_path": "/lords/شکارچی.png",
     "name_fa": "شکارچی",
     "guild": "military",
     "race_fa": "خرچنگ",
@@ -405,6 +421,7 @@
   },
   {
     "id": "landowner",
+    "image_path": "/lords/زمین دار.png",
     "name_fa": "زمین‌دار",
     "guild": "farmer",
     "race_fa": "اسب آبی",
@@ -429,6 +446,7 @@
   },
   {
     "id": "fish_farmer",
+    "image_path": "/lords/آبزی پرور.png",
     "name_fa": "آبزی‌پرور",
     "guild": "farmer",
     "race_fa": "اسب آبی",
@@ -453,6 +471,7 @@
   },
   {
     "id": "miller",
+    "image_path": "/lords/آسیابان.png",
     "name_fa": "آسیابان",
     "guild": "farmer",
     "race_fa": "اسب آبی",
@@ -477,6 +496,7 @@
   },
   {
     "id": "reaper",
+    "image_path": "/lords/دروگر.png",
     "name_fa": "دروگر",
     "guild": "farmer",
     "race_fa": "اسب آبی",
@@ -501,6 +521,7 @@
   },
   {
     "id": "guardian",
+    "image_path": "/lords/محافظ.png",
     "name_fa": "محافظ",
     "guild": "farmer",
     "race_fa": "اسب آبی",
@@ -525,6 +546,7 @@
   },
   {
     "id": "shepherd",
+    "image_path": "/lords/چوپان.png",
     "name_fa": "چوپان",
     "guild": "farmer",
     "race_fa": "اسب آبی",
@@ -549,6 +571,7 @@
   },
   {
     "id": "alchemist",
+    "image_path": "/lords/کیمیاگر.png",
     "name_fa": "کیمیاگر",
     "guild": "mage",
     "race_fa": "عروس دریایی",
@@ -573,6 +596,7 @@
   },
   {
     "id": "enchanter",
+    "image_path": "/lords/اغواگر.png",
     "name_fa": "اغواگر",
     "guild": "mage",
     "race_fa": "عروس دریایی",
@@ -597,6 +621,7 @@
   },
   {
     "id": "priest",
+    "image_path": "/lords/کاهن.png",
     "name_fa": "کاهن",
     "guild": "mage",
     "race_fa": "عروس دریایی",
@@ -621,6 +646,7 @@
   },
   {
     "id": "oracle",
+    "image_path": "/lords/پیشگو.png",
     "name_fa": "پیشگو",
     "guild": "mage",
     "race_fa": "عروس دریایی",
@@ -645,6 +671,7 @@
   },
   {
     "id": "apprentice",
+    "image_path": "/lords/کارآموز.png",
     "name_fa": "کارآموز",
     "guild": "mage",
     "race_fa": "عروس دریایی",
@@ -669,6 +696,7 @@
   },
   {
     "id": "witch",
+    "image_path": "/lords/ساحره.png",
     "name_fa": "ساحره",
     "guild": "mage",
     "race_fa": "عروس دریایی",
@@ -693,6 +721,7 @@
   },
   {
     "id": "master_of_magic",
+    "image_path": "/lords/ارباب سحر و جادو.png",
     "name_fa": "ارباب سحر و جادو",
     "guild": "mage",
     "race_fa": "عروس دریایی",
@@ -717,6 +746,7 @@
   },
   {
     "id": "peddler",
+    "image_path": "/lords/دست فروش.png",
     "name_fa": "دستفروش",
     "guild": "merchant",
     "race_fa": "صدف پوشان",
@@ -743,6 +773,7 @@
   },
   {
     "id": "harbormaster",
+    "image_path": "/lords/سکان دار اعظم.png",
     "name_fa": "سکاندار اعظم",
     "guild": "merchant",
     "race_fa": "صدف پوشان",
@@ -769,6 +800,7 @@
   },
   {
     "id": "proprietor",
+    "image_path": "/lords/ملاک.png",
     "name_fa": "ملّاک",
     "guild": "merchant",
     "race_fa": "صدف پوشان",
@@ -795,6 +827,7 @@
   },
   {
     "id": "slaver",
+    "image_path": "/lords/برده دار.png",
     "name_fa": "برده‌دار",
     "guild": "merchant",
     "race_fa": "صدف پوشان",
@@ -821,6 +854,7 @@
   },
   {
     "id": "trader",
+    "image_path": "/lords/تاجر.png",
     "name_fa": "تاجر",
     "guild": "merchant",
     "race_fa": "صدف پوشان",
@@ -847,6 +881,7 @@
   },
   {
     "id": "tradesman",
+    "image_path": "/lords/کاسب.png",
     "name_fa": "کاسب",
     "guild": "merchant",
     "race_fa": "صدف پوشان",
