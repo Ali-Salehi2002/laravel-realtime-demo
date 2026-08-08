@@ -60,12 +60,12 @@ const raceIcon = computed(() => {
 }
 
 .overlay-panel {
-  width: min(94vw, 560px);
+  width: min(94vw, 640px);
   max-height: 92dvh;
   overflow-y: auto;
 
   display: grid;
-  grid-template-columns: 175px minmax(0, 1fr);
+  grid-template-columns: 236px minmax(0, 1fr);
   grid-template-areas:
     "card details"
     "actions actions";
@@ -115,7 +115,7 @@ const raceIcon = computed(() => {
   align-items: center;
   justify-content: center;
 
-  min-height: 225px;
+  min-height: 300px;
   padding: 0.8rem;
 
   border: 1px solid color-mix(
@@ -143,8 +143,8 @@ const raceIcon = computed(() => {
 }
 
 .zoom-card :deep(.lord-card) {
-  width: 126px !important;
-  min-height: 175px !important;
+  width: 184px !important;
+  min-height: 256px !important;
 
   transform: none;
 }
@@ -321,12 +321,12 @@ const raceIcon = computed(() => {
   }
 
   .zoom-card {
-    min-height: 180px;
+    min-height: 240px;
   }
 
   .zoom-card :deep(.lord-card) {
-    width: 108px !important;
-    min-height: 150px !important;
+    width: 154px !important;
+    min-height: 214px !important;
   }
 
   .zoom-details {

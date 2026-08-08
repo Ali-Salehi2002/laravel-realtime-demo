@@ -298,19 +298,6 @@ async function doRequestSupport(race) {
               <template v-else><span>{{ index + 1 }}</span><small>جایگاه خالی</small></template>
             </button>
           </div>
-          <div class="court-council">
-            <span class="court-council-label"><b>شورا</b><small>هم‌پیمانان آماده</small></span>
-            <div class="council-stack">
-              <button
-                v-for="race in RACES" :key="race"
-                class="council-race" :class="[race, { selected: selectedSupportRaces.includes(race) }]"
-                :disabled="!availableCouncilRaces.includes(race) || !isMyTurn"
-                @click="toggleSupportRace(race)"
-              >
-                <Icon :icon="raceIcon(race)" /><b>{{ state.board.council[race] }}</b>
-              </button>
-            </div>
-          </div>
         </section>
 
         <section class="play-panel board-zone exploration-zone">
@@ -337,6 +324,19 @@ async function doRequestSupport(race) {
                 </template>
                 <small v-else>{{ seatLabel(state.pending.payload.current_seat) }}...</small>
               </div>
+            </div>
+          </div>
+          <div class="exploration-council">
+            <span class="council-label"><b>شورا</b><small>هم‌پیمانان آماده</small></span>
+            <div class="council-stack">
+              <button
+                v-for="race in RACES" :key="race"
+                class="council-race" :class="[race, { selected: selectedSupportRaces.includes(race) }]"
+                :disabled="!availableCouncilRaces.includes(race) || !isMyTurn"
+                @click="toggleSupportRace(race)"
+              >
+                <Icon :icon="raceIcon(race)" /><b>{{ state.board.council[race] }}</b>
+              </button>
             </div>
           </div>
         </section>

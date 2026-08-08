@@ -65,11 +65,8 @@ defineEmits(['zoom-lord', 'zoom-location']);
 .lords-row {
   flex: 1 1 auto;
   align-items: center;
-  overflow-x: auto;
-  overflow-y: hidden;
-  padding: 2px 2px 5px;
-  scrollbar-width: thin;
-  scrollbar-color: var(--color-current) transparent;
+  overflow: visible;
+  padding: 10px;
 }
 
 /* =========================================================
@@ -78,13 +75,14 @@ defineEmits(['zoom-lord', 'zoom-location']);
 
 .lord-wrap {
   position: relative;
-  flex: 0 0 clamp(68px, 5.6vw, 86px);
+  flex: 1 1 116px;
 
-  min-width: 68px;
-  max-width: 86px;
+  width: 116px;
+  min-width: 0;
+  max-width: 116px;
   aspect-ratio: 108 / 150;
 
-  overflow: hidden;
+  overflow: visible;
 
   border: 1px solid transparent;
   border-radius: 7px;
@@ -92,8 +90,6 @@ defineEmits(['zoom-lord', 'zoom-location']);
   cursor: pointer;
 
   transition:
-    transform 150ms ease,
-    filter 150ms ease,
     border-color 150ms ease,
     box-shadow 150ms ease;
 }
@@ -109,9 +105,6 @@ defineEmits(['zoom-lord', 'zoom-location']);
 .lord-wrap:hover {
   z-index: 3;
 
-  transform: translateY(-3px) scale(1.035);
-  filter: brightness(1.08);
-
   border-color: color-mix(
     in srgb,
     var(--color-teal) 50%,
@@ -119,10 +112,14 @@ defineEmits(['zoom-lord', 'zoom-location']);
   );
 
   box-shadow:
-    0 7px 15px rgba(0, 0, 0, 0.28),
-    0 0 10px color-mix(
+    0 0 8px color-mix(
       in srgb,
-      var(--color-teal) 18%,
+      var(--color-teal) 30%,
+      transparent
+    ),
+    0 0 20px color-mix(
+      in srgb,
+      var(--color-teal) 20%,
       transparent
     );
 }

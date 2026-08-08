@@ -743,7 +743,7 @@ watch(() => props.pending?.payload?.queue?.[0]?.seat_index, () => { discardIds.v
 
 .assassin-targets {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(88px, 112px));
+  grid-template-columns: repeat(auto-fit, minmax(112px, 136px));
   justify-content: center;
   gap: 0.6rem;
 }
@@ -757,12 +757,12 @@ watch(() => props.pending?.payload?.queue?.[0]?.seat_index, () => { discardIds.v
 
   background: rgba(2, 12, 17, 0.62);
 
-  transition: border-color 150ms ease, transform 150ms ease, box-shadow 150ms ease, background 150ms ease;
+  transition: border-color 150ms ease, box-shadow 150ms ease, background 150ms ease;
 }
 
 .assassin-target:hover {
   border-color: rgba(77, 229, 208, 0.56);
-  transform: translateY(-2px);
+  box-shadow: 0 0 8px rgba(77, 229, 208, 0.22), 0 0 20px rgba(77, 229, 208, 0.12);
 }
 
 .assassin-target.selected {
@@ -801,8 +801,8 @@ watch(() => props.pending?.payload?.queue?.[0]?.seat_index, () => { discardIds.v
 }
 
 .assassin-select :deep(.lord-card) {
-  width: min(100%, 96px) !important;
-  min-height: 124px;
+  width: min(100%, 120px) !important;
+  min-height: 167px;
 }
 
 .assassin-lord-name {
