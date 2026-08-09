@@ -124,6 +124,13 @@ async function confirmTake() {
             @click="selectLocation(slug)"
             @keyup.enter="selectLocation(slug)"
           >
+            <img
+              v-if="locationDefs[slug]?.image_path"
+              class="loc-image"
+              :src="locationDefs[slug].image_path"
+              alt=""
+              loading="lazy"
+            >
             <span class="loc-name">{{ locationDefs[slug]?.name_fa || slug }}</span>
             <button
               class="info-btn"
@@ -235,9 +242,11 @@ async function confirmTake() {
 .section-label { color:#cad8d5; font-size:.73rem; font-weight:600; }
 .section-help { margin-top:.12rem; color:var(--color-pearl-dim); font-size:.62rem; line-height:1.5; }
 .loc-row { display:grid; grid-template-columns:repeat(auto-fit,minmax(118px,1fr)); gap:.42rem; margin-top:.42rem; direction:rtl; }
-.loc-pick { min-height:42px; display:flex; align-items:center; justify-content:space-between; gap:.5rem; padding:.38rem .5rem; border:1px solid var(--color-current); border-radius:8px; background:rgba(1,9,13,.5); color:var(--color-pearl-dim); cursor:pointer; }
+.loc-pick { min-height:58px; display:grid; grid-template-columns:58px minmax(0,1fr) auto; align-items:center; gap:.45rem; overflow:hidden; padding:.28rem .38rem; border:1px solid var(--color-current); border-radius:8px; background:rgba(1,9,13,.5); color:var(--color-pearl-dim); cursor:pointer; }
 .loc-pick:hover,.loc-pick.selected { border-color:var(--color-teal); color:var(--color-teal); background:color-mix(in srgb,var(--color-teal) 8%,var(--color-abyss)); }
 .loc-pick.selected { box-shadow:inset 0 0 13px color-mix(in srgb,var(--color-teal) 7%,transparent); }
+.loc-image { width:58px; height:42px; display:block; border-radius:5px; object-fit:cover; filter:saturate(.8) brightness(.78); transition:filter .15s ease,transform .15s ease; }
+.loc-pick:hover .loc-image,.loc-pick.selected .loc-image { filter:saturate(1) brightness(1); transform:scale(1.025); }
 .loc-name { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:.69rem; }
 .info-btn { width:25px; height:25px; flex:0 0 auto; display:grid; place-items:center; padding:0; border:1px solid var(--color-current); border-radius:50%; background:transparent; color:var(--color-pearl-dim); cursor:pointer; }
 
@@ -272,7 +281,8 @@ async function confirmTake() {
   .overlay-panel { gap:.36rem; padding:.58rem .72rem; }
   .overlay-header { padding-bottom:.38rem; }
   .section-help { display:none; }
-  .loc-pick { min-height:34px; }
+  .loc-pick { min-height:48px; grid-template-columns:46px minmax(0,1fr) auto; }
+  .loc-image { width:46px; height:34px; }
   .draw-block,.payment-section { padding:.38rem .5rem; }
   .lord-row { grid-template-columns:repeat(auto-fit,minmax(48px,78px)); }
   .warning-note { display:none; }

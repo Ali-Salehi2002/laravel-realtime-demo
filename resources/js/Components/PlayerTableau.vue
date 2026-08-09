@@ -26,7 +26,13 @@ defineEmits(['zoom-lord', 'zoom-location']);
         v-for="slug in seatPublic.controlled_locations" :key="slug"
         class="loc-chip" @click.stop="$emit('zoom-location', slug)"
       >
-        {{ locationDefs[slug]?.name_fa || slug }}
+        <img
+          v-if="locationDefs[slug]?.image_path"
+          :src="locationDefs[slug].image_path"
+          alt=""
+          loading="lazy"
+        >
+        <b>{{ locationDefs[slug]?.name_fa || slug }}</b>
       </span>
     </div>
     <p v-if="!seatPublic.recruited_lords.length && !seatPublic.controlled_locations.length" class="empty-note">
@@ -176,7 +182,7 @@ defineEmits(['zoom-lord', 'zoom-location']);
   display: inline-flex;
   align-items: center;
 
-  padding: 0.2rem 0.52rem;
+  padding: 0.16rem 0.28rem;
 
   border: 1px solid color-mix(
     in srgb,
@@ -201,19 +207,8 @@ defineEmits(['zoom-lord', 'zoom-location']);
     transform 150ms ease;
 }
 
-.loc-chip::before {
-  content: "";
-  width: 5px;
-  height: 5px;
-  flex: 0 0 auto;
-
-  margin-inline-end: 0.3rem;
-
-  border-radius: 50%;
-  background: currentColor;
-
-  box-shadow: 0 0 5px currentColor;
-}
+.loc-chip img { width:30px; height:21px; flex:0 0 auto; border-radius:3px; object-fit:cover; filter:saturate(.8) brightness(.8); }
+.loc-chip b { min-width:0; overflow:hidden; padding-inline:.2rem; font:inherit; text-overflow:ellipsis; white-space:nowrap; }
 
 .loc-chip:hover {
   border-color: var(--color-teal);
@@ -227,6 +222,8 @@ defineEmits(['zoom-lord', 'zoom-location']);
   color: var(--color-pearl);
   transform: translateY(-1px);
 }
+
+.loc-chip:hover img { filter:saturate(1) brightness(1); }
 
 /* =========================================================
    EMPTY STATE

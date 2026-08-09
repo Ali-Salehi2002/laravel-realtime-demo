@@ -9,7 +9,11 @@ const emit = defineEmits(['close']);
 <template>
   <div class="overlay-backdrop" @click.self="emit('close')">
     <div class="overlay-panel">
-      <span class="location-mark"><Icon icon="mdi:map-marker-radius-outline" /></span>
+      <div v-if="locationDef.image_path" class="location-art">
+        <img :src="locationDef.image_path" :alt="locationDef.name_fa">
+        <span class="location-mark"><Icon icon="mdi:map-marker-radius-outline" /></span>
+      </div>
+      <span v-else class="location-mark"><Icon icon="mdi:map-marker-radius-outline" /></span>
       <p class="zoom-name">{{ locationDef.name_fa }}</p>
       <p class="zoom-desc">{{ locationDef.description_fa }}</p>
       <button class="btn-outline" @click="emit('close')"><Icon icon="mdi:close" /> بستن</button>
@@ -42,7 +46,7 @@ const emit = defineEmits(['close']);
 .overlay-panel {
   position: relative;
 
-  width: min(92vw, 480px);
+  width: min(92vw, 560px);
   max-height: 88dvh;
   overflow-y: auto;
 
@@ -196,6 +200,42 @@ const emit = defineEmits(['close']);
     border-left: none;
     border-radius: 16px 16px 0 0;
   }
+}
+
+.location-art {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  margin: 0 0 1rem;
+  overflow: hidden;
+  border: 1px solid rgba(77, 229, 208, .28);
+  border-radius: 11px;
+  background: var(--color-abyss);
+  box-shadow: 0 14px 30px rgba(0, 0, 0, .3);
+}
+
+.location-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 54%, rgba(1, 8, 12, .68));
+  pointer-events: none;
+}
+
+.location-art img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+.location-art .location-mark {
+  position: absolute;
+  z-index: 1;
+  right: .7rem;
+  bottom: .7rem;
+  margin: 0;
+  background: rgba(2, 11, 16, .82);
+  backdrop-filter: blur(5px);
 }
 
 /* Board 2.0 */

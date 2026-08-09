@@ -16,6 +16,7 @@ class LocationSeeder extends Seeder
         foreach ($rows as $row) {
             LocationTile::updateOrCreate(['slug' => $row['id']], [
                 'name_fa' => $row['name_fa'],
+                'image_path' => $row['image_path'],
                 'description_fa' => $row['description_fa'],
                 'scoring_code' => $row['scoring_code'],
                 'params' => $row['params'],

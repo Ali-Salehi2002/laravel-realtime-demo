@@ -277,7 +277,19 @@ async function doRequestSupport(race) {
           <button
             v-for="slug in state.board.available_locations" :key="slug"
             @click="zoomLocationSlug = slug"
-          >{{ locationDefs[slug]?.name_fa || slug }} <span>←</span></button>
+          >
+            <img
+              v-if="locationDefs[slug]?.image_path"
+              :src="locationDefs[slug].image_path"
+              alt=""
+              loading="lazy"
+            >
+            <span class="location-copy">
+              <b>{{ locationDefs[slug]?.name_fa || slug }}</b>
+              <small>مشاهده جزئیات</small>
+            </span>
+            <span class="location-arrow">←</span>
+          </button>
           <p v-if="!state.board.available_locations.length" class="empty-state">منطقه‌ای فعال نیست</p>
         </section>
       </aside>

@@ -2,6 +2,7 @@
   {
     "id": "nautilus_habitat",
     "name_fa": "زیستگاه صدف‌پوشان",
+    "image_path": "/tiles/زیستگاه صدف‌پوشان.png",
     "description_fa": "سه امتیاز به ازای هر کدام از هم‌پیمانان معتبر از نژاد صدف‌پوشان، به‌علاوه ۳ امتیاز.",
     "scoring_code": "per_affiliated_race",
     "params": {
@@ -13,6 +14,7 @@
   {
     "id": "sanctuary",
     "name_fa": "پناهگاه",
+    "image_path": "/tiles/پناهگاه.png",
     "description_fa": "سه امتیاز به ازای هر کدام از هم‌پیمانان معتبر از نژاد عروس‌های دریایی، به‌علاوه ۴ امتیاز.",
     "scoring_code": "per_affiliated_race",
     "params": {
@@ -24,6 +26,7 @@
   {
     "id": "hall_of_allies",
     "name_fa": "تالار هم‌پیمانان",
+    "image_path": "/tiles/تالار هم‌پیمانان.png",
     "description_fa": "۳ امتیاز، به‌علاوه مجموع ارزش کم‌ارزش‌ترین کارت هم‌پیمانِ معتبر از هر نژاد.",
     "scoring_code": "sum_lowest_affiliated_per_race",
     "params": {
@@ -33,6 +36,7 @@
   {
     "id": "jellyfish_expanse",
     "name_fa": "پهنهٔ عروس‌های دریایی",
+    "image_path": "/tiles/پهنهٔ عروس‌های دریایی.png",
     "description_fa": "دو امتیاز به ازای هر کدام از لردهای رستهٔ ساحران، به‌علاوه ۶ امتیاز.",
     "scoring_code": "per_guild_lords",
     "params": {
@@ -44,6 +48,7 @@
   {
     "id": "kelp_fields",
     "name_fa": "دشت خزه‌ها",
+    "image_path": "/tiles/دشت خزه‌ها.png",
     "description_fa": "دو امتیاز به ازای هر کدام از لردهای رستهٔ کشاورزان، به‌علاوه ۵ امتیاز.",
     "scoring_code": "per_guild_lords",
     "params": {
@@ -55,6 +60,7 @@
   {
     "id": "coral_dam",
     "name_fa": "سد مرجان",
+    "image_path": "/tiles/سد مرجان.png",
     "description_fa": "۲۰ امتیاز، منهای تعداد کارت‌های هم‌پیمانان معتبرتان.",
     "scoring_code": "flat_minus_affiliated_count",
     "params": {
@@ -64,6 +70,7 @@
   {
     "id": "harbor",
     "name_fa": "بارانداز",
+    "image_path": "/tiles/بارانداز.png",
     "description_fa": "دو امتیاز به ازای هر کدام از لردهای رستهٔ تجار، به‌علاوه ۵ امتیاز.",
     "scoring_code": "per_guild_lords",
     "params": {
@@ -75,6 +82,7 @@
   {
     "id": "abyssal_trench",
     "name_fa": "پرتگاه",
+    "image_path": "/tiles/پرتگاه.png",
     "description_fa": "امتیاز کم‌ارزش‌ترین لردتان × ۲.",
     "scoring_code": "multiply_lowest_lord_points",
     "params": {
@@ -84,6 +92,7 @@
   {
     "id": "prison",
     "name_fa": "زندان",
+    "image_path": "/tiles/زندان.png",
     "description_fa": "۱۵ امتیاز، منهای تعداد لردهایتان.",
     "scoring_code": "flat_minus_lord_count",
     "params": {
@@ -93,6 +102,7 @@
   {
     "id": "parliament",
     "name_fa": "پارلمان",
+    "image_path": "/tiles/پارلمان.png",
     "description_fa": "دو امتیاز به ازای هر کدام از لردهای رستهٔ سیاستمداران، به‌علاوه ۶ امتیاز.",
     "scoring_code": "per_guild_lords",
     "params": {
@@ -104,6 +114,7 @@
   {
     "id": "throne",
     "name_fa": "تخت پادشاهی",
+    "image_path": "/tiles/تخت پادشاهی.png",
     "description_fa": "برابر با امتیاز باارزش‌ترین لردی که در اختیار دارید.",
     "scoring_code": "equal_highest_lord_points",
     "params": {}
@@ -111,6 +122,7 @@
   {
     "id": "farmland",
     "name_fa": "کشتزار",
+    "image_path": "/tiles/کشتزار.png",
     "description_fa": "سه امتیاز به ازای هر کدام از هم‌پیمانان معتبر از نژاد اسب‌های دریایی، به‌علاوه ۳ امتیاز.",
     "scoring_code": "per_affiliated_race",
     "params": {
@@ -122,6 +134,7 @@
   {
     "id": "garrison",
     "name_fa": "پادگان",
+    "image_path": "/tiles/پادگان.png",
     "description_fa": "دو امتیاز به ازای هر کدام از لردهای رستهٔ نظامیان، به‌علاوه ۷ امتیاز.",
     "scoring_code": "per_guild_lords",
     "params": {
@@ -133,6 +146,7 @@
   {
     "id": "glass_city",
     "name_fa": "شهر آبگینه",
+    "image_path": "/tiles/شهر آبگینه.png",
     "description_fa": "در پایان بازی، امتیاز یکی از مناطق رقیبان را کپی کنید.",
     "scoring_code": "copy_opponent_location_score",
     "params": {}
@@ -140,6 +154,7 @@
   {
     "id": "black_chimney",
     "name_fa": "دودکش سیاه",
+    "image_path": "/tiles/دودکش سیاه.png",
     "description_fa": "بلافاصله این منطقه را با یکی از تایل‌های دستهٔ مناطقی که هنوز پشت‌ورو هستند، تعویض کنید.",
     "scoring_code": "swap_with_facedown_location",
     "params": {}
@@ -147,6 +162,7 @@
   {
     "id": "strait",
     "name_fa": "تنگه",
+    "image_path": "/tiles/تنگه.png",
     "description_fa": "سه امتیاز به ازای هر کدام از هم‌پیمانان معتبر از نژاد خرچنگ‌ها، به‌علاوه ۵ امتیاز.",
     "scoring_code": "per_affiliated_race",
     "params": {
@@ -158,6 +174,7 @@
   {
     "id": "oceanic_senate_assembly",
     "name_fa": "مجمع سنای اقیانوسی",
+    "image_path": "/tiles/مجمع سنای اقیانوسی.png",
     "description_fa": "سه امتیاز به ازای هر کدام از هم‌پیمانان معتبر از نژاد هشت‌پاها، به‌علاوه ۴ امتیاز.",
     "scoring_code": "per_affiliated_race",
     "params": {
@@ -169,6 +186,7 @@
   {
     "id": "the_deep",
     "name_fa": "اعماق",
+    "image_path": "/tiles/اعماق.png",
     "description_fa": "دو امتیاز به ازای هر رسته‌ای که دست‌کم یک لرد از آن استخدام کرده باشید. حداکثر امتیاز این منطقه ۱۲ است.",
     "scoring_code": "per_distinct_guild_capped",
     "params": {
@@ -179,6 +197,7 @@
   {
     "id": "lost_fortress",
     "name_fa": "قلعهٔ گمشده",
+    "image_path": "/tiles/قلعهٔ گمشده.png",
     "description_fa": "سه امتیاز به ازای هر لردی که نماد کلید ندارد.",
     "scoring_code": "per_lord_without_key",
     "params": {
@@ -188,6 +207,7 @@
   {
     "id": "abandoned_tower",
     "name_fa": "برج متروکه",
+    "image_path": "/tiles/برج متروکه.png",
     "description_fa": "سه امتیاز به ازای هر لردی که دارای نماد کلید است.",
     "scoring_code": "per_lord_with_key",
     "params": {
