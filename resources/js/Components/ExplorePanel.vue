@@ -81,21 +81,19 @@ const forcedFight = computed(
 </script>
 
 <template>
-  <div v-if="showStart" class="explore-panel">
+  <div v-if="showStart" class="explore-panel start">
     <button
-      class="btn-outline"
+      class="primary-board-action explore-action"
       :disabled="busy || !canStart"
       @click="run('explore')"
     >
-      <Icon icon="mdi:waves-arrow-right" /> کشف اعماق
+      <span><Icon icon="mdi:waves-arrow-right" /></span>
+      <div>
+        <b>کشف اعماق</b>
+        <small>{{ canStart ? 'رو کردن کارت اکتشاف' : 'پشته خالی است' }}</small>
+      </div>
+      <em>←</em>
     </button>
-
-    <span
-      v-if="!canStart"
-      class="state-note"
-    >
-      پشته خالی است
-    </span>
   </div>
 
   <div v-else-if="isMonster" class="explore-panel alert">
@@ -362,6 +360,8 @@ const forcedFight = computed(
 
 /* Board 2.0 */
 .explore-panel { width:100%; min-height:38px; justify-content:space-between; gap:.45rem; padding:.35rem .42rem; border:1px solid rgba(60,112,118,.28); background:rgba(1,10,14,.4); }
+.explore-panel.start { min-height:0; padding:0; border:0; border-radius:0; background:transparent; }
+.explore-panel.start .primary-board-action { width:100%; }
 .explore-panel.alert { flex-direction:column; align-items:stretch; gap:.5rem; padding:.5rem; white-space:normal; }
 .panel-label,.panel-status { display:inline-flex; align-items:center; gap:.32rem; }
 .explore-panel.alert .panel-status { width:100%; max-width:none; min-height:30px; overflow:visible; justify-content:center; font-size:.74rem; text-align:center; text-overflow:clip; }
