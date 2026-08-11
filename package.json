@@ -3,7 +3,8 @@
     "type": "module",
     "scripts": {
         "build": "vite build",
-        "dev": "vite"
+        "dev": "vite",
+        "test": "node --test tests/webrtcSession.test.js"
     },
     "devDependencies": {
         "@tailwindcss/vite": "^4.3.3",

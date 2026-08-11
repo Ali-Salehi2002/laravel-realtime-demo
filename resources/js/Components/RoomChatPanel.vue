@@ -7,6 +7,7 @@ import {
   ref,
   watch,
 } from 'vue';
+import { normalizeSdp } from '../webrtcSession';
 
 const props = defineProps({
   roomCode: { type: String, required: true },
@@ -374,8 +375,10 @@ function setVoiceSeats(users) {
 
 function serializeDescription(description) {
   if (!description) return null;
-  if (typeof description.toJSON === 'function') return description.toJSON();
-  return { type: description.type, sdp: description.sdp };
+  const value = typeof description.toJSON === 'function'
+    ? description.toJSON()
+    : description;
+  return { type: value.type, sdp: normalizeSdp(value.sdp) };
 }
 
 function serializeCandidate(candidate) {
@@ -406,7 +409,7 @@ function normalizeDescription(payload, expectedType) {
   if (!value || typeof value !== 'object' || typeof value.sdp !== 'string') {
     throw new Error('اطلاعات اتصال صوتی نامعتبر است.');
   }
-  return { type: value.type || expectedType, sdp: value.sdp };
+  return { type: value.type || expectedType, sdp: normalizeSdp(value.sdp) };
 }
 
 function normalizeCandidate(payload) {
