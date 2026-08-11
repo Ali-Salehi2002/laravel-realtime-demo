@@ -33,8 +33,8 @@ function raceName(race) {
   return RACE_NAMES_FA[race] || race;
 }
 
-function faNumber(value) {
-  return Number(value).toLocaleString('fa-IR');
+function formatNumber(value) {
+  return Number(value).toLocaleString('en-US');
 }
 
 function hasFreeLord(slug) {
@@ -115,11 +115,11 @@ async function run(action, input) {
           :key="race"
           class="target-btn council-target"
           :disabled="busy"
-          :aria-label="`دور ریختن نژاد ${raceName(race)}؛ ${faNumber(state.board.council[race])} هم‌پیمان موجود`"
+          :aria-label="`دور ریختن نژاد ${raceName(race)}؛ ${formatNumber(state.board.council[race])} هم‌پیمان موجود`"
           @click="run('oracle_discard_council', { race })"
         >
           <span class="race-label"><Icon :icon="RACE_ICONS[race]" />{{ raceName(race) }}</span>
-          <span class="target-count">{{ faNumber(state.board.council[race]) }}</span>
+          <span class="target-count">{{ formatNumber(state.board.council[race]) }}</span>
         </button>
         <p v-if="!availableCouncilRaces.length" class="empty-note">شورای متحدان خالی است</p>
       </div>

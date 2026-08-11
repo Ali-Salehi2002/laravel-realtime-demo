@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&family=Vazirmatn:wght@300;400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap');
 @import 'tailwindcss';
 
 @source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
@@ -24,12 +24,13 @@
   --race-seahorse: #b49a51;
   --race-jellyfish: #9169c0;
   --race-nautilus: #4eaa8c;
-  --font-display: "Space Grotesk", sans-serif;
-  --font-fa: "Vazirmatn", Tahoma, sans-serif;
-  --font-mono: "JetBrains Mono", monospace;
+  --font-ui: "Vazirmatn", Tahoma, sans-serif;
+  --font-display: var(--font-ui);
+  --font-fa: var(--font-ui);
+  --font-mono: var(--font-ui);
 }
 
 * { box-sizing: border-box; }
 html, body, #app { width: 100%; min-height: 100%; margin: 0; }
-body { min-width: 0; background: var(--color-abyss); color: var(--color-pearl); font-family: var(--font-fa); -webkit-font-smoothing: antialiased; }
+body { min-width: 0; background: var(--color-abyss); color: var(--color-pearl); font-family: var(--font-ui); font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased; }
 button, input { font: inherit; }

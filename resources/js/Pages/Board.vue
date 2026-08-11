@@ -298,7 +298,7 @@ async function doRequestSupport(race) {
         <section class="play-panel board-zone court-zone">
           <header class="zone-heading">
             <div><span class="zone-mark">♛</span><b>لردها</b></div>
-            <p><b>{{ state.board.court.length }}</b> / ۶ جایگاه</p>
+            <p><b>{{ state.board.court.length }}</b> / 6 جایگاه</p>
           </header>
           <div class="court-grid">
             <button
@@ -322,12 +322,12 @@ async function doRequestSupport(race) {
               v-for="(entry, index) in trackSlots" :key="`track-${index}`"
               class="ally-board-slot"
               :class="{ filled: entry, empty: !entry, offered: isOfferedSlot(index), final: index === trackSlots.length - 1 }"
-              :title="index === trackSlots.length - 1 ? 'خانه آخر: ۱ مروارید اضافه' : undefined"
+              :title="index === trackSlots.length - 1 ? 'خانه آخر: 1 مروارید اضافه' : undefined"
             >
               <GameCard v-if="entry" :race="entry.card.race ?? null" :value="entry.card.value ?? null" :type="entry.card.type" />
               <span v-else class="slot-number">{{ index + 1 }}</span>
               <span v-if="index === trackSlots.length - 1" class="final-slot-bonus">
-                <i class="pearl-dot" /> +۱
+                <i class="pearl-dot" /> +1
               </span>
               <div v-if="isOfferedSlot(index)" class="offer-actions">
                 <template v-if="isMyBuyDecision">
@@ -384,7 +384,7 @@ async function doRequestSupport(race) {
             <div class="hand-actions-body" :class="{ 'plot-actions': isMyTurn && state.turn.phase === 'plot_at_court' }">
               <ExplorePanel :state="state" :mySeat="mySeat" :roomCode="roomCode" :isMyTurn="isMyTurn" />
               <template v-if="isMyTurn && state.turn.phase === 'plot_at_court'">
-                <button class="primary-board-action" :disabled="!canPlot" title="هزینه: ۱ مروارید" @click="doPlot"><span>♛</span><div><b>رو کردن لرد جدید</b></div><em>←</em></button>
+                <button class="primary-board-action" :disabled="!canPlot" title="هزینه: 1 مروارید" @click="doPlot"><span>♛</span><div><b>رو کردن لرد جدید</b></div><em>←</em></button>
                 <div class="support-actions">
                   <div class="support-grid">
                     <button
@@ -393,7 +393,7 @@ async function doRequestSupport(race) {
                       @click="toggleSupportRace(race)"
                     ><Icon :icon="raceIcon(race)" /><b>{{ state.board.council[race] }}</b></button>
                   </div>
-                  <button v-if="hasAlchemist && selectedSupportRaces.length" class="confirm-support" @click="confirmSupport">تأیید {{ selectedSupportRaces.length }}/۲</button>
+                  <button v-if="hasAlchemist && selectedSupportRaces.length" class="confirm-support" @click="confirmSupport">تأیید {{ selectedSupportRaces.length }}/2</button>
                 </div>
                 <ActivatedPowersPanel :state="state" :hand="hand" :mySeat="mySeat" :roomCode="roomCode" />
               </template>

@@ -136,7 +136,7 @@ function joinRoom() {
               @input="joinCode = joinCode.toUpperCase()"
             />
           </div>
-          <p id="code-hint" class="field-hint">کد ۵ تا ۸ حرفی اتاق را وارد کنید</p>
+          <p id="code-hint" class="field-hint">کد 5 تا 8 حرفی اتاق را وارد کنید</p>
 
           <button class="secondary-button" type="submit" :disabled="!joinCode.trim()">
             <span>ورود به بازی</span><span class="arrow">←</span>

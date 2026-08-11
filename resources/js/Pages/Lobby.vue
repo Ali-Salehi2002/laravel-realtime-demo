@@ -183,7 +183,7 @@ async function copyRoomCode() {
                 { mine: mySeat?.seatIndex === seat.seat_index },
               ]"
             >
-              <span class="seat-number">۰{{ seat.seat_index + 1 }}</span>
+              <span class="seat-number">0{{ seat.seat_index + 1 }}</span>
               <div class="porthole">
                 <span class="porthole-rim" />
                 <Icon v-if="seat.claimed" :icon="logoOption(seat.logo, seat.seat_index).icon" class="seat-creature" />

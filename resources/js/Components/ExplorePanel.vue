@@ -125,8 +125,8 @@ const forcedFight = computed(
     v-else-if="isUnsoldAlly"
     class="explore-panel alert"
   >
-    <span class="panel-status ally">
-      <Icon icon="mdi:account-plus-outline" /> متحد فروخته نشد
+    <span class="panel-status ally" title="متحد فروخته نشد">
+      <Icon icon="mdi:account-plus-outline" /> متحد آزاد
     </span>
 
     <div class="row-buttons">

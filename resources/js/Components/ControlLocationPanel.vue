@@ -145,7 +145,7 @@ async function confirmTake() {
       </section>
 
       <section v-if="!drawUsed" class="draw-block">
-        <div><p class="section-label">کشف مناطق جدید</p><p class="section-help">این انتخاب جایگزین مناطق آشکار فعلی است؛ پس از کشف، فقط از میان ۱ تا ۴ منطقه جدید انتخاب می‌کنید.</p></div>
+        <div><p class="section-label">کشف مناطق جدید</p><p class="section-help">این انتخاب جایگزین مناطق آشکار فعلی است؛ پس از کشف، فقط از میان 1 تا 4 منطقه جدید انتخاب می‌کنید.</p></div>
         <div class="draw-row">
           <label class="draw-select"><span>تعداد</span><select v-model.number="drawCount"><option v-for="n in [1, 2, 3, 4]" :key="n" :value="n">{{ n }}</option></select></label>
           <button class="btn-outline" :disabled="busy" @click="drawTiles">کشف کن</button>
@@ -155,7 +155,7 @@ async function confirmTake() {
       <section v-if="selectedLocationSlug" class="payment-section">
         <div class="payment-heading">
           <div><p class="section-label">پرداخت کلیدهای منطقه</p><p class="section-help">سه کلید برای کنترل این منطقه لازم است.</p></div>
-          <div class="key-progress"><span>کلید انتخاب‌شده</span><strong>{{ Math.min(3, plan.freeKeysToSpend + selectedKeySum) }}/۳</strong></div>
+          <div class="key-progress"><span>کلید انتخاب‌شده</span><strong>{{ Math.min(3, plan.freeKeysToSpend + selectedKeySum) }}/3</strong></div>
         </div>
 
         <template v-if="!plan.needsChoice && plan.forcedIds.length">

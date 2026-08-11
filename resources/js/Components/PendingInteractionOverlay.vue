@@ -45,7 +45,7 @@ function toggleDiscard(id) {
 function lordName(slug) { return props.lordDefs[slug]?.name_fa || slug; }
 function locationName(slug) { return props.locationDefs[slug]?.name_fa || slug; }
 function locationDescription(slug) { return props.locationDefs[slug]?.description_fa || ''; }
-function seatName(seatIndex) { return props.seatNames[seatIndex] || `بازیکن ${faNumber(seatIndex + 1)}`; }
+function seatName(seatIndex) { return props.seatNames[seatIndex] || `بازیکن ${formatNumber(seatIndex + 1)}`; }
 function raceName(race) { return RACE_NAMES_FA[race] || race; }
 function findLord(seatIndex, instanceId) {
   const sp = props.state.seats_public.find((s) => s.seat_index === seatIndex);
@@ -66,14 +66,14 @@ const rewardOptions = computed(() => {
   }));
 });
 
-function faNumber(value) {
-  return Number(value).toLocaleString('fa-IR');
+function formatNumber(value) {
+  return Number(value).toLocaleString('en-US');
 }
 
 function rewardOptionLabel(option) {
   const parts = [];
-  if (option.numPearls) parts.push(`${faNumber(option.numPearls)} مروارید`);
-  if (option.numTokens) parts.push(`${faNumber(option.numTokens)} نشان هیولا`);
+  if (option.numPearls) parts.push(`${formatNumber(option.numPearls)} مروارید`);
+  if (option.numTokens) parts.push(`${formatNumber(option.numTokens)} نشان هیولا`);
   return parts.join(' + ');
 }
 
@@ -157,12 +157,12 @@ watch(() => props.pending?.payload?.queue?.[0]?.seat_index, () => { discardIds.v
               <span class="reward-choice-icons">
                 <span v-if="option.numPearls">
                   <i class="reward-choice-pearl" />
-                  <b>{{ faNumber(option.numPearls) }}</b>
+                  <b>{{ formatNumber(option.numPearls) }}</b>
                 </span>
                 <i v-if="option.numPearls && option.numTokens" class="reward-plus">+</i>
                 <span v-if="option.numTokens">
                   <Icon class="reward-choice-token" icon="mdi:hexagon-slice-6" />
-                  <b>{{ faNumber(option.numTokens) }}</b>
+                  <b>{{ formatNumber(option.numTokens) }}</b>
                 </span>
               </span>
               <small>{{ rewardOptionLabel(option) }}</small>
@@ -233,7 +233,7 @@ watch(() => props.pending?.payload?.queue?.[0]?.seat_index, () => { discardIds.v
               </div>
 
               <div class="assassin-actions">
-                <span>{{ faNumber(Object.keys(assassinSelections).length) }} از {{ faNumber(pending.payload.needed.length) }} هدف انتخاب شده</span>
+                <span>{{ formatNumber(Object.keys(assassinSelections).length) }} از {{ formatNumber(pending.payload.needed.length) }} هدف انتخاب شده</span>
                 <button class="btn-amber" :disabled="busy || !assassinReady" @click="confirmAssassin">
                   <Icon icon="mdi:check" /> تأیید هدف‌ها
                 </button>
@@ -334,15 +334,23 @@ watch(() => props.pending?.payload?.queue?.[0]?.seat_index, () => { discardIds.v
           <template v-else-if="abilityCode === 'take_council_stack_to_hand'">
             <p class="overlay-title">کارآموز — برداشتن از شورا</p>
             <div class="target-group">
-              <button v-for="race in pending.payload.eligible_races" :key="race" class="target-btn"
-                @click="run('resolve_ability_target', { race })">{{ raceName(race) }}</button>
+              <button
+                v-for="race in pending.payload.eligible_races"
+                :key="race"
+                class="target-btn council-stack-target"
+                :aria-label="`${raceName(race)}: ${formatNumber(state.board.council?.[race] ?? 0)}`"
+                @click="run('resolve_ability_target', { race })"
+              >
+                <span>{{ raceName(race) }}</span>
+                <b class="council-stack-count">{{ formatNumber(state.board.council?.[race] ?? 0) }}</b>
+              </button>
             </div>
             <button class="btn-outline" :disabled="busy" @click="run('resolve_ability_target', {})">صرف‌نظر</button>
           </template>
 
           <template v-else-if="abilityCode === 'discount_recruit_second_court_slot'">
             <p class="overlay-title">مفسد</p>
-            <p class="overlay-sub">استخدام {{ lordName(pending.payload.target_lord_slug) }} با ۵ مروارید؟</p>
+            <p class="overlay-sub">استخدام {{ lordName(pending.payload.target_lord_slug) }} با 5 مروارید؟</p>
             <div class="overlay-actions">
               <button class="btn-amber" :disabled="busy" @click="run('resolve_ability_target', { accept: true })">بله</button>
               <button class="btn-outline" :disabled="busy" @click="run('resolve_ability_target', { accept: false })">خیر</button>
@@ -1098,6 +1106,26 @@ watch(() => props.pending?.payload?.queue?.[0]?.seat_index, () => { discardIds.v
     color 150ms ease,
     transform 150ms ease,
     box-shadow 150ms ease;
+}
+
+.council-stack-target {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.55rem;
+}
+
+.council-stack-count {
+  min-width: 1.35rem;
+  height: 1.35rem;
+  display: inline-grid;
+  place-items: center;
+  padding-inline: 0.25rem;
+  border: 1px solid color-mix(in srgb, var(--color-teal) 34%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--color-teal) 10%, transparent);
+  color: var(--color-teal);
+  font: 700 0.67rem/1 var(--font-mono);
 }
 
 .target-btn:hover:not(:disabled) {

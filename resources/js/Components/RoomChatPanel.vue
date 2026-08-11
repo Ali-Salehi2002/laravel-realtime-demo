@@ -240,7 +240,7 @@ function formatMessageTime(value) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
   try {
-    return new Intl.DateTimeFormat('fa-IR', { hour: '2-digit', minute: '2-digit' }).format(date);
+    return new Intl.DateTimeFormat('fa-IR-u-nu-latn', { hour: '2-digit', minute: '2-digit' }).format(date);
   } catch {
     return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
   }

@@ -31,8 +31,8 @@ function toggle(cardId) {
   else selectedIds.value.splice(i, 1);
 }
 
-function faNumber(value) {
-  return Number(value).toLocaleString('fa-IR');
+function formatNumber(value) {
+  return Number(value).toLocaleString('en-US');
 }
 
 const selectedCards = computed(() => props.hand.filter((c) => selectedIds.value.includes(c.id)));
@@ -105,7 +105,7 @@ async function confirm() {
         >
           <Icon icon="mdi:account-group-outline" />
           <span>هم‌پیمانان معتمد من</span>
-          <b>{{ faNumber(trustedAlliesCount) }}</b>
+          <b>{{ formatNumber(trustedAlliesCount) }}</b>
         </button>
       </header>
       <p class="overlay-sub">
@@ -141,7 +141,7 @@ async function confirm() {
       </div>
 
       <div class="status-row">
-        <span class="selected-value">مجموع ارزش انتخاب‌شده: <b>{{ faNumber(totalValue) }}</b></span>
+        <span class="selected-value">مجموع ارزش انتخاب‌شده: <b>{{ formatNumber(totalValue) }}</b></span>
         <span :class="{ ok: raceCountOk }">نژادها: {{ distinctRaces.size }}/{{ lordDef.required_race_count }}</span>
         <span :class="{ ok: mandatoryOk }" v-if="lordDef.mandatory_race">نژاد الزامی: {{ mandatoryOk ? '✓' : '✗' }}</span>
         <span :class="{ ok: pearlsOk }">مروارید لازم: {{ pearlsNeeded }} (دارید: {{ myPearls }})</span>
