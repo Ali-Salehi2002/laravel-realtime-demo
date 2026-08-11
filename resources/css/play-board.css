@@ -280,6 +280,7 @@
 .hand-actions-body :deep(.activated-panel .power-btn) { min-height:42px; padding:3px 5px; font-size:7px; }
 .hand-actions-body:not(.plot-actions) :deep(.explore-panel.alert) { min-height:42px; flex-direction:row; align-items:center; gap:5px; padding:3px 5px; white-space:nowrap; }
 .hand-actions-body:not(.plot-actions) :deep(.explore-panel.alert .panel-status) { width:auto; min-height:33px; flex:1 1 auto; padding:3px 7px; overflow:hidden; justify-content:flex-start; font-size:7px; text-overflow:ellipsis; white-space:nowrap; }
+.hand-actions-body:not(.plot-actions) :deep(.explore-panel.alert .panel-status.ally) { width:max-content; flex:0 0 auto; }
 .hand-actions-body:not(.plot-actions) :deep(.explore-panel.alert .row-buttons) { width:auto; flex:0 1 auto; display:flex; gap:4px; }
 .hand-actions-body:not(.plot-actions) :deep(.explore-panel.alert .btn-amber), .hand-actions-body:not(.plot-actions) :deep(.explore-panel.alert .btn-outline) { width:auto; min-height:33px; padding:3px 8px; font-size:7px; white-space:nowrap; }
 .hand-resources { grid-area:resources; min-height:0; display:flex; flex-direction:column; padding:5px 8px; direction:rtl; }
