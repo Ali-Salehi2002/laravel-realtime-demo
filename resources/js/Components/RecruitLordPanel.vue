@@ -402,48 +402,19 @@ async function confirm() {
   max-height: 100%;
 }
 
-.pickable:hover {
+.pickable:hover:not(.selected) {
   z-index: 3;
-
-  transform: translateY(-4px);
-  filter: brightness(1.07);
-
-  border-color: color-mix(
-    in srgb,
-    var(--color-teal) 45%,
-    transparent
-  );
-
-  background: color-mix(
-    in srgb,
-    var(--color-teal) 5%,
-    transparent
-  );
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--color-amber) 68%, transparent);
+  background: rgba(217, 168, 78, 0.035);
+  box-shadow: 0 0 0 1px rgba(217, 168, 78, 0.16), 0 7px 16px rgba(0, 0, 0, 0.3);
 }
 
 .pickable.selected {
-  transform: translateY(-5px);
-
-  border-color: var(--color-teal);
-
-  background: color-mix(
-    in srgb,
-    var(--color-teal) 9%,
-    transparent
-  );
-
-  box-shadow:
-    0 0 0 2px color-mix(
-      in srgb,
-      var(--color-teal) 35%,
-      transparent
-    ),
-    0 8px 18px rgba(0, 0, 0, 0.28),
-    0 0 15px color-mix(
-      in srgb,
-      var(--color-teal) 24%,
-      transparent
-    );
+  transform: none;
+  border-color: var(--color-amber);
+  background: rgba(217, 168, 78, 0.07);
+  box-shadow: 0 0 0 2px rgba(217, 168, 78, 0.24), 0 7px 16px rgba(0, 0, 0, 0.3);
 }
 
 .pickable.selected::after {
@@ -462,7 +433,7 @@ async function confirm() {
   border: 2px solid var(--color-trench);
   border-radius: 50%;
 
-  background: var(--color-teal);
+  background: var(--color-amber);
   color: var(--color-abyss);
 
   font-family: var(--font-mono);

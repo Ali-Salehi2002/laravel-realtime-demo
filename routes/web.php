@@ -3,6 +3,7 @@
 use App\Http\Controllers\GameActionController;
 use App\Http\Controllers\GameRoomController;
 use App\Http\Controllers\RoomCommunicationController;
+use App\Models\AllyDefinition;
 use App\Models\LocationTile;
 use App\Models\Lord;
 use Illuminate\Support\Facades\Route;
@@ -32,4 +33,5 @@ Route::post('/rooms/{roomCode}/voice/signal', [RoomCommunicationController::clas
     ->middleware('throttle:240,1')
     ->name('rooms.voice.signal');
 Route::get('/lord-definitions', fn () => response()->json(Lord::all()->keyBy('slug')))->name('lords.index');
+Route::get('/ally-definitions', fn () => response()->json(AllyDefinition::all()->keyBy('slug')))->name('allies.index');
 Route::get('/locations', fn () => response()->json(LocationTile::all()->keyBy('slug')))->name('locations.index');

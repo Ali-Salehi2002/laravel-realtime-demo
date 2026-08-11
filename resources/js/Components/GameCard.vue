@@ -2,14 +2,23 @@
 <script setup>
 import { Icon } from '@iconify/vue';
 import { computed } from 'vue';
+import { useAllyDefinitions } from '../allyDefinitions';
 
 const props = defineProps({
   race: { type: String, default: null }, // octopus | crab | seahorse | jellyfish | nautilus | null (monster)
   value: { type: Number, default: null },
   type: { type: String, default: 'ally' },
+  imagePath: { type: String, default: null },
 });
 
+const { allyDefinitions } = useAllyDefinitions();
+
 const raceColor = computed(() => (props.race ? `var(--race-${props.race})` : 'var(--color-current)'));
+const allyDefinition = computed(() => (props.race ? allyDefinitions.value[props.race] : null));
+const allyImage = computed(() => (
+  props.type === 'ally' ? (props.imagePath || allyDefinition.value?.image_path || null) : null
+));
+const allyName = computed(() => allyDefinition.value?.name_fa || props.race || 'هم‌پیمان');
 
 const iconName = computed(() => {
   const map = {
@@ -24,10 +33,19 @@ const iconName = computed(() => {
 </script>
 
 <template>
-  <div class="card" :class="type" :style="{ '--race-glow': raceColor, color: raceColor }">
+  <div class="game-card card" :class="type" :style="{ '--race-glow': raceColor, color: raceColor }">
+    <img
+      v-if="allyImage"
+      class="card-art"
+      :src="allyImage"
+      :alt="allyName"
+      loading="lazy"
+      decoding="async"
+    >
+    <span v-if="allyImage" class="card-art-shade" aria-hidden="true" />
     <span class="card-rim" aria-hidden="true" />
-    <span v-if="value !== null" class="value">{{ value }}</span>
-    <Icon :icon="iconName" class="icon" width="48" height="48" />
+    <span v-if="value !== null" class="value" dir="ltr"><span>{{ value }}</span></span>
+    <Icon v-if="!allyImage" :icon="iconName" class="icon" width="48" height="48" />
     <span v-if="type === 'monster'" class="card-kind">هیولا</span>
   </div>
 </template>
@@ -36,6 +54,7 @@ const iconName = computed(() => {
 .card {
   width: 88px;
   height: 124px;
+  container-type: inline-size;
   position:relative;
   overflow:hidden;
   border-radius:9px;
@@ -48,7 +67,9 @@ const iconName = computed(() => {
   justify-content: space-between;
   padding: 0.5rem;
 }
-.card-rim { position:absolute; inset:5px; border:1px solid color-mix(in srgb,var(--race-glow) 20%,transparent); border-radius:6px; pointer-events:none; }
+.card-art { position:absolute; inset:0; z-index:0; width:100%; height:100%; object-fit:cover; object-position:center; }
+.card-art-shade { position:absolute; inset:0; z-index:1; background:linear-gradient(180deg,rgba(0,5,8,.08) 48%,rgba(0,5,8,.32) 100%); pointer-events:none; }
+.card-rim { position:absolute; inset:4px; z-index:2; border:1px solid color-mix(in srgb,var(--race-glow) 42%,rgba(255,255,255,.4)); border-radius:6px; box-shadow:inset 0 0 8px rgba(0,0,0,.28); pointer-events:none; }
 
 .card.monster {
   border-style: dashed;
@@ -58,12 +79,24 @@ const iconName = computed(() => {
 }
 
 .value {
-  position:relative; z-index:1;
-  font-family: var(--font-mono);
-  font-size: 1.1rem;
-  color: var(--color-pearl);
-  align-self: flex-start;
+  position:absolute;
+  top:5px;
+  right:5px;
+  z-index:3;
+  width:clamp(23px,32%,29px);
+  aspect-ratio:1;
+  display:grid;
+  place-items:center;
+  border:1px solid rgba(255,224,143,.96);
+  border-radius:50%;
+  background:radial-gradient(circle at 35% 28%,rgba(35,48,49,.98),rgba(2,9,13,.96) 72%);
+  box-shadow:0 2px 8px rgba(0,0,0,.72),0 0 0 1px rgba(0,0,0,.32),inset 0 1px rgba(255,255,255,.16);
+  color:#fff8e8;
+  font:900 clamp(.74rem,19cqw,1rem)/1 var(--font-mono);
+  font-variant-numeric:tabular-nums;
+  text-shadow:0 1px 2px #000;
 }
+.value > span { display:block; line-height:1; transform:translateY(.045em); }
 
 .icon { position:absolute; z-index:1; top:50%; left:50%; width:48%; height:48%; transform:translate(-50%,-50%); filter:drop-shadow(0 0 8px currentColor); }
 .card-kind { position:relative; z-index:1; align-self:flex-end; color:color-mix(in srgb,currentColor 55%,#fff); font:600 clamp(.45rem,.58vw,.62rem) var(--font-fa); }
