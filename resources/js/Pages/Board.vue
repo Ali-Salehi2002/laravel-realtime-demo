@@ -339,7 +339,7 @@ async function doRequestSupport(race) {
             </div>
           </div>
           <div class="exploration-council">
-            <span class="council-label"><b>شورا</b><small>هم‌پیمانان آماده</small></span>
+            <span class="council-label"><b>شورا</b></span>
             <div class="council-stack">
               <button
                 v-for="race in RACES" :key="race"
@@ -354,33 +354,6 @@ async function doRequestSupport(race) {
         </section>
       </section>
 
-      <aside v-if="mySeat" class="play-rail play-right">
-        <section class="play-panel action-panel">
-          <header><b>اقدامات ممکن</b></header>
-          <template v-if="isMyTurn && state.turn.phase === 'plot_at_court'">
-            <button class="primary-board-action" :disabled="!canPlot" @click="doPlot"><span>♛</span><div><b>رو کردن لرد جدید</b><small>هزینه: ۱ مروارید</small></div><em>←</em></button>
-            <div class="support-grid">
-              <button
-                v-for="race in availableCouncilRaces" :key="race"
-                :class="[race, { selected: selectedSupportRaces.includes(race) }]"
-                @click="toggleSupportRace(race)"
-              ><Icon :icon="raceIcon(race)" /><b>{{ state.board.council[race] }}</b></button>
-            </div>
-            <button v-if="hasAlchemist && selectedSupportRaces.length" class="confirm-support" @click="confirmSupport">تأیید ({{ selectedSupportRaces.length }}/۲)</button>
-            <ActivatedPowersPanel :state="state" :hand="hand" :mySeat="mySeat" :roomCode="roomCode" />
-          </template>
-          <ExplorePanel :state="state" :mySeat="mySeat" :roomCode="roomCode" :isMyTurn="isMyTurn" />
-          <span v-if="!isMyTurn" class="waiting-copy">منتظر نوبت خود بمانید</span>
-          <p v-if="actionError" class="action-error">{{ actionError }}</p>
-        </section>
-
-        <section class="play-panel resource-panel">
-          <span><i class="pearl-dot" /><small>مروارید</small><b>{{ myPearls }}</b></span>
-          <span><Icon icon="mdi:key" /><small>کلیدها</small><b>{{ myTotalKeys }}</b></span>
-          <span class="token-resource"><Icon icon="mdi:hexagon-slice-6" /><small>نشان</small><b>{{ myPublicSeat?.monster_tokens_held ?? 0 }}</b></span>
-          <span><Icon icon="mdi:crown" /><small>لردها</small><b>{{ myPublicSeat?.recruited_lords.length ?? 0 }}</b></span>
-        </section>
-      </aside>
     </section>
 
     <section class="play-lower" :class="{ spectator: !mySeat }">
@@ -405,6 +378,41 @@ async function doRequestSupport(race) {
       </section>
 
       <section v-if="mySeat" class="play-panel private-hand">
+        <div class="hand-control-row">
+          <section class="hand-actions action-panel">
+            <header><b>اقدامات ممکن</b><small>{{ isMyTurn ? 'نوبت شما' : 'در انتظار نوبت' }}</small></header>
+            <div class="hand-actions-body" :class="{ 'plot-actions': isMyTurn && state.turn.phase === 'plot_at_court' }">
+              <ExplorePanel :state="state" :mySeat="mySeat" :roomCode="roomCode" :isMyTurn="isMyTurn" />
+              <template v-if="isMyTurn && state.turn.phase === 'plot_at_court'">
+                <button class="primary-board-action" :disabled="!canPlot" title="هزینه: ۱ مروارید" @click="doPlot"><span>♛</span><div><b>رو کردن لرد جدید</b></div><em>←</em></button>
+                <div class="support-actions">
+                  <div class="support-grid">
+                    <button
+                      v-for="race in availableCouncilRaces" :key="race"
+                      :class="[race, { selected: selectedSupportRaces.includes(race) }]"
+                      @click="toggleSupportRace(race)"
+                    ><Icon :icon="raceIcon(race)" /><b>{{ state.board.council[race] }}</b></button>
+                  </div>
+                  <button v-if="hasAlchemist && selectedSupportRaces.length" class="confirm-support" @click="confirmSupport">تأیید {{ selectedSupportRaces.length }}/۲</button>
+                </div>
+                <ActivatedPowersPanel :state="state" :hand="hand" :mySeat="mySeat" :roomCode="roomCode" />
+              </template>
+              <span v-if="!isMyTurn" class="waiting-copy">منتظر نوبت خود بمانید</span>
+              <p v-if="actionError" class="action-error">{{ actionError }}</p>
+            </div>
+          </section>
+
+          <section class="hand-resources" aria-label="منابع شما">
+            <header><b>منابع شما</b></header>
+            <div class="resource-panel">
+              <span class="pearl-resource" data-tooltip="مروارید" :aria-label="`مروارید: ${myPearls}`" tabindex="0"><span class="resource-icon"><i class="pearl-dot" /></span><b>{{ myPearls }}</b></span>
+              <span class="key-resource" data-tooltip="کلیدها" :aria-label="`کلیدها: ${myTotalKeys}`" tabindex="0"><span class="resource-icon"><Icon icon="mdi:key" /></span><b>{{ myTotalKeys }}</b></span>
+              <span class="token-resource" data-tooltip="نشان هیولا" :aria-label="`نشان هیولا: ${myPublicSeat?.monster_tokens_held ?? 0}`" tabindex="0"><span class="resource-icon"><Icon icon="mdi:hexagon-slice-6" /></span><b>{{ myPublicSeat?.monster_tokens_held ?? 0 }}</b></span>
+              <span class="lord-resource" data-tooltip="لردها" :aria-label="`لردها: ${myPublicSeat?.recruited_lords.length ?? 0}`" tabindex="0"><span class="resource-icon"><Icon icon="mdi:crown" /></span><b>{{ myPublicSeat?.recruited_lords.length ?? 0 }}</b></span>
+            </div>
+          </section>
+        </div>
+
         <header class="hand-heading">
           <b>دست شما</b>
         </header>

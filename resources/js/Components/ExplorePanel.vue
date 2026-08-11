@@ -85,12 +85,12 @@ const forcedFight = computed(
     <button
       class="primary-board-action explore-action"
       :disabled="busy || !canStart"
+      :title="canStart ? 'رو کردن کارت اکتشاف' : 'پشته خالی است'"
       @click="run('explore')"
     >
       <span><Icon icon="mdi:waves-arrow-right" /></span>
       <div>
         <b>کشف اعماق</b>
-        <small>{{ canStart ? 'رو کردن کارت اکتشاف' : 'پشته خالی است' }}</small>
       </div>
       <em>←</em>
     </button>
