@@ -10,14 +10,14 @@ import seahorseIcon from '@iconify-icons/game-icons/seahorse';
 import { makeEcho } from '../echo';
 import { findMySeat } from '../seatIdentity';
 
-const props = defineProps({ roomCode: String, status: String, playerCount: Number, seats: Array });
+const props = defineProps({ roomCode: String, status: String, playerCount: Number, seats: Array, seatIdentity: Object });
 const page = usePage();
 
 const liveSeats = ref(props.seats.map((seat) => ({ ...seat })));
 const liveStatus = ref(props.status);
 const displayName = ref('');
 const selectedLogo = ref('octopus');
-const mySeat = ref(findMySeat(props.roomCode));
+const mySeat = ref(findMySeat(props.roomCode, props.seatIdentity));
 const joinError = ref('');
 const copied = ref(false);
 let echo;

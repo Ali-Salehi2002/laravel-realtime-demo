@@ -23,13 +23,13 @@ import { findMySeat } from '../seatIdentity';
 import { sendAction, registerHandUpdater } from '../gameActions';
 import { sortHand, isGroupStart } from '../cardSort';
 
-const props = defineProps({ roomCode: String, seatNames: Object });
+const props = defineProps({ roomCode: String, seatNames: Object, seatIdentity: Object });
 const state = ref(null);
 const loadError = ref('');
 const gameStatus = ref('active');
 const hand = ref([]);
 const lordDefs = ref({});
-const mySeat = ref(findMySeat(props.roomCode));
+const mySeat = ref(findMySeat(props.roomCode, props.seatIdentity));
 const actionError = ref('');
 const recruitTarget = ref(null);
 const buyBusy = ref(false);

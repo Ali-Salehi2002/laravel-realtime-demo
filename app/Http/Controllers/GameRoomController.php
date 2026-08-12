@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Events\GameStateUpdated;
+use App\Events\SeatClaimed;
 use App\Models\Game;
 use App\Services\Game\GameSetupService;
 use App\Support\Game\PublicGameEventSerializer;
@@ -28,7 +30,7 @@ class GameRoomController extends Controller
         return redirect()->route('rooms.lobby', ['roomCode' => $game->room_code]);
     }
 
-    public function lobby(string $roomCode)
+    public function lobby(Request $request, string $roomCode)
     {
         $game = Game::where('room_code', $roomCode)->firstOrFail();
 
@@ -40,6 +42,7 @@ class GameRoomController extends Controller
             'roomCode' => $game->room_code,
             'status' => $game->status,
             'playerCount' => $game->player_count,
+            'seatIdentity' => $request->session()->get("seat_identity:{$roomCode}"),
             'seats' => $game->seats()->orderBy('seat_index')->get(['seat_index', 'display_name', 'logo'])
                 ->map(fn ($s) => [
                     'seat_index' => $s->seat_index,
@@ -56,55 +59,60 @@ class GameRoomController extends Controller
             'display_name' => ['required', 'string', 'max:40'],
             'logo' => ['required', 'string', 'in:octopus,crab,jellyfish,seahorse'],
         ]);
-    
+
         $sessionKey = "claimed_seat:{$roomCode}";
         if ($request->session()->has($sessionKey)) {
             throw ValidationException::withMessages([
                 'display_name' => ['شما قبلاً یکی از صندلی‌های این اتاق را گرفته‌اید.'],
             ]);
         }
-    
+
         $game = Game::where('room_code', $roomCode)->firstOrFail();
-    
+
         try {
             $result = $this->setup->claimSeat($game, $data['display_name'], $data['logo']);
         } catch (\RuntimeException $e) {
             throw ValidationException::withMessages(['display_name' => [$e->getMessage()]]);
         }
-    
-        $request->session()->put($sessionKey, $result['seat_index']);
-        event(new \App\Events\SeatClaimed($roomCode, $result['seat_index'], $data['display_name'], $data['logo']));
-    
+
+        $request->session()->put([
+            $sessionKey => $result['seat_index'],
+            "seat_identity:{$roomCode}" => $result,
+        ]);
+        event(new SeatClaimed($roomCode, $result['seat_index'], $data['display_name'], $data['logo']));
+
         return back()->with('rejoin_token', $result['token'])->with('claimed_seat_index', $result['seat_index']);
     }
-    
+
     public function start(string $roomCode)
     {
         $game = Game::where('room_code', $roomCode)->firstOrFail();
         $this->setup->startGame($game);
-    
-        event(new \App\Events\GameStateUpdated($roomCode, $game->fresh()->state, 0, ['type' => 'game_started'], $game->fresh()->status));
+
+        event(new GameStateUpdated($roomCode, $game->fresh()->state, 0, ['type' => 'game_started'], $game->fresh()->status));
 
         return redirect()->route('rooms.play', ['roomCode' => $roomCode]);
     }
-    
-    public function play(string $roomCode)
+
+    public function play(Request $request, string $roomCode)
     {
         $game = Game::where('room_code', $roomCode)->firstOrFail();
 
         if (! $game->hasStarted()) {
             return redirect()->route('rooms.lobby', ['roomCode' => $game->room_code]);
         }
-    
+
         return Inertia::render('Board', [
             'roomCode' => $roomCode,
             'seatNames' => $game->seats()->orderBy('seat_index')->pluck('display_name', 'seat_index'),
+            'seatIdentity' => $request->session()->get("seat_identity:{$roomCode}"),
         ]);
     }
 
     public function state(string $roomCode)
     {
         $game = Game::where('room_code', $roomCode)->firstOrFail();
+
         return response()->json([
             'status' => $game->status,
             'state' => PublicStateSerializer::forBroadcast($game->state),
