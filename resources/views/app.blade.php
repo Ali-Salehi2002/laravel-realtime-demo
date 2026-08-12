@@ -4,8 +4,11 @@
     @php
         $shareTitle = 'اعماق | بازی آنلاین Abyss';
         $shareDescription = 'اعماق، نسخه آنلاین چندنفره بازی رومیزی Abyss؛ اتاق بسازید، دوستانتان را دعوت کنید و برای فرمانروایی بر اعماق رقابت کنید.';
-        $shareImage = asset('images/social-preview.png');
-        $shareUrl = url()->current();
+        // Social crawlers are more reliable with an explicit HTTPS image URL.
+        // The versioned filename also prevents a previously failed preview from
+        // keeping Telegram's cached image response indefinitely.
+        $shareImage = secure_asset('images/social-preview-1200x630.jpg');
+        $shareUrl = secure_url(request()->getRequestUri());
     @endphp
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -20,9 +23,11 @@
     <meta property="og:description" content="{{ $shareDescription }}">
     <meta property="og:url" content="{{ $shareUrl }}">
     <meta property="og:image" content="{{ $shareImage }}">
-    <meta property="og:image:type" content="image/png">
-    <meta property="og:image:width" content="1731">
-    <meta property="og:image:height" content="909">
+    <meta property="og:image:url" content="{{ $shareImage }}">
+    <meta property="og:image:secure_url" content="{{ $shareImage }}">
+    <meta property="og:image:type" content="image/jpeg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
     <meta property="og:image:alt" content="نشان بازی اعماق در ژرفای اقیانوس">
 
     <meta name="twitter:card" content="summary_large_image">
