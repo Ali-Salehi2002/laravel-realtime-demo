@@ -67,8 +67,10 @@ jobs:
       - name: Upload release
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
         run: |
           rsync -az --delete \
+            -e "ssh -p ${DEPLOY_PORT} -o IdentitiesOnly=yes -o ServerAliveInterval=30" \
             --exclude='.git/' \
             --exclude='.env' \
             --exclude='.env.*' \
@@ -79,14 +81,19 @@ jobs:
 
           printf '%s\n' "$GITHUB_SHA" > commit-sha
 
-          scp commit-sha \
+          scp \
+            -P "$DEPLOY_PORT" \
+            -o IdentitiesOnly=yes \
+            commit-sha \
             "abyss-deploy@${DEPLOY_HOST}:/home/abyss-deploy/staging/commit-sha"
 
       - name: Activate release
         env:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
         run: |
           ssh \
+            -p "$DEPLOY_PORT" \
             -o IdentitiesOnly=yes \
             -o ServerAliveInterval=30 \
             "abyss-deploy@${DEPLOY_HOST}" \
