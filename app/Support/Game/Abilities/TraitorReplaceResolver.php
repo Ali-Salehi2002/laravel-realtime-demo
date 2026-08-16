@@ -3,6 +3,7 @@
 namespace App\Support\Game\Abilities;
 use App\Exceptions\GameActionException;
 use App\Models\Game;
+use App\Models\Lord;
 use Illuminate\Support\Str;
 
 class TraitorReplaceResolver implements TargetedAbilityResolver
@@ -26,10 +27,11 @@ class TraitorReplaceResolver implements TargetedAbilityResolver
         if (! in_array($courtSlug, $state['board']['court'], true)) throw new GameActionException('That Lord is not currently in the Court.');
 
         array_splice($state['board']['court'], array_search($courtSlug, $state['board']['court'], true), 1);
+        $replacementInstanceId = (string) Str::uuid();
         foreach ($state['seats_public'] as &$sp) {
             if ($sp['seat_index'] === $pendingPayload['actor_seat']) {
                 $sp['recruited_lords'] = array_values(array_filter($sp['recruited_lords'], fn ($rl) => $rl['instance_id'] !== $ownId));
-                $sp['recruited_lords'][] = ['instance_id' => (string) Str::uuid(), 'lord_slug' => $courtSlug, 'status' => 'free'];
+                $sp['recruited_lords'][] = ['instance_id' => $replacementInstanceId, 'lord_slug' => $courtSlug, 'status' => 'free'];
             }
         }
         unset($sp);
@@ -38,6 +40,17 @@ class TraitorReplaceResolver implements TargetedAbilityResolver
         if (count($state['board']['court']) <= 2 && count($state['board']['lord_deck']) > 0) {
             $need = min(6 - count($state['board']['court']), count($state['board']['lord_deck']));
             array_push($state['board']['court'], ...array_splice($state['board']['lord_deck'], 0, $need));
+        }
+
+        $replacementLord = Lord::where('slug', $courtSlug)->first();
+        if ($replacementLord !== null) {
+            OnRecruitAbilityTrigger::apply(
+                $state,
+                $game,
+                $pendingPayload['actor_seat'],
+                $replacementInstanceId,
+                $replacementLord->ability,
+            );
         }
     }
 }

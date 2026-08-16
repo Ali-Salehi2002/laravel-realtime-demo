@@ -1,0 +1,98 @@
+<?php
+
+namespace App\Support\Game\Abilities;
+
+use App\Models\Game;
+use Illuminate\Support\Str;
+
+class OnRecruitAbilityTrigger
+{
+    public static function apply(
+        array &$state,
+        Game $game,
+        int $actorSeat,
+        string $sourceLordInstanceId,
+        array $ability,
+    ): bool {
+        $abilitySkipped = false;
+
+        if (($ability['trigger'] ?? null) === 'on_recruit') {
+            if (($ability['resolution'] ?? null) === 'armed') {
+                $state['armed_abilities'][] = [
+                    'id' => (string) Str::uuid(),
+                    'source_lord_instance_id' => $sourceLordInstanceId,
+                    'owner_seat' => $actorSeat,
+                    'ability_code' => $ability['ability_code'],
+                    'fires_on' => $ability['fires_on'],
+                    'params' => $ability['params'],
+                ];
+            } elseif (($ability['resolution'] ?? null) === 'immediate') {
+                if (($ability['ability_code'] ?? null) === 'opponents_discard_ally') {
+                    $queue = [];
+                    for ($i = 0; $i < $game->player_count; $i++) {
+                        if ($i === $actorSeat || AbilityRegistry::isImmuneToMilitary($state, $i)) {
+                            continue;
+                        }
+                        $queue[] = ['seat_index' => $i, 'discard_count' => $ability['params']['count']];
+                    }
+
+                    if ($queue !== []) {
+                        $state['pending'] = ['type' => 'multi_seat_discard', 'payload' => [
+                            'ability_code' => 'opponents_discard_ally',
+                            'actor_seat' => $actorSeat,
+                            'queue' => $queue,
+                        ]];
+                    } else {
+                        $abilitySkipped = true;
+                    }
+                } elseif (($ability['target'] ?? 'none') === 'none') {
+                    AbilityRegistry::resolve($ability['ability_code'])->apply(
+                        $state,
+                        $actorSeat,
+                        [...$ability['params'], 'source_lord_instance_id' => $sourceLordInstanceId],
+                    );
+                } else {
+                    $resolver = TargetedAbilityRegistry::resolve($ability['ability_code']);
+                    $pendingPayload = $resolver->computePending(
+                        $state,
+                        $sourceLordInstanceId,
+                        $actorSeat,
+                        $ability['params'],
+                    );
+
+                    if ($pendingPayload !== null) {
+                        $state['pending'] = ['type' => 'ability_target_choice', 'payload' => $pendingPayload];
+                    } else {
+                        $abilitySkipped = true;
+                    }
+                }
+            }
+        }
+
+        if (($ability['ability_code'] ?? null) === 'opponents_hand_limit' && ($state['pending'] ?? null) === null) {
+            $limit = $ability['params']['limit'];
+            $queue = [];
+
+            foreach ($game->seats()->get() as $otherSeat) {
+                if ($otherSeat->seat_index === $actorSeat || AbilityRegistry::isImmuneToMilitary($state, $otherSeat->seat_index)) {
+                    continue;
+                }
+
+                $handCount = count($otherSeat->private_state['hand'] ?? []);
+                if ($handCount > $limit) {
+                    $queue[] = ['seat_index' => $otherSeat->seat_index, 'discard_count' => $handCount - $limit];
+                }
+            }
+
+            if ($queue !== []) {
+                $state['pending'] = ['type' => 'multi_seat_discard', 'payload' => [
+                    'ability_code' => 'opponents_hand_limit_immediate',
+                    'actor_seat' => $actorSeat,
+                    'queue' => $queue,
+                ]];
+            }
+        }
+
+        return $abilitySkipped;
+    }
+}

@@ -7,9 +7,8 @@ use App\Exceptions\GameActionException;
 use App\Models\Game;
 use App\Models\GameSeat;
 use App\Models\Lord;
-use App\Support\Game\Abilities\AbilityRegistry;
+use App\Support\Game\Abilities\OnRecruitAbilityTrigger;
 use App\Support\Game\Abilities\PassiveModifiers;
-use App\Support\Game\Abilities\TargetedAbilityRegistry;
 use App\Support\Game\EndGameEngine;
 use App\Support\Game\TurnEngine;
 use Illuminate\Support\Str;
@@ -142,77 +141,13 @@ class RecruitLordAction implements GameAction
 
         $seat->update(['private_state' => ['hand' => $remainingHand->all()]]);
 
-        $ability = $lord->ability;
-        $abilitySkipped = false;
-
-        if (($ability['trigger'] ?? null) === 'on_recruit') {
-            if ($ability['resolution'] === 'armed') {
-                $state['armed_abilities'][] = [
-                    'id' => (string) Str::uuid(),
-                    'source_lord_instance_id' => $instanceId,
-                    'owner_seat' => $seat->seat_index,
-                    'ability_code' => $ability['ability_code'],
-                    'fires_on' => $ability['fires_on'],
-                    'params' => $ability['params'],
-                ];
-            } elseif ($ability['resolution'] === 'immediate') {
-                if ($ability['ability_code'] === 'opponents_discard_ally') {
-                    $queue = [];
-                    for ($i = 0; $i < $game->player_count; $i++) {
-                        if ($i === $seat->seat_index) {
-                            continue;
-                        }
-                        if (AbilityRegistry::isImmuneToMilitary($state, $i)) {
-                            continue;
-                        } // NEW — Witch protection
-                        $queue[] = ['seat_index' => $i, 'discard_count' => $ability['params']['count']];
-                    }
-                    if (! empty($queue)) {
-                        $state['pending'] = ['type' => 'multi_seat_discard', 'payload' => [
-                            'ability_code' => 'opponents_discard_ally', 'actor_seat' => $seat->seat_index, 'queue' => $queue,
-                        ]];
-                    } else {
-                        $abilitySkipped = true;
-                    }
-                } elseif (($ability['target'] ?? 'none') === 'none') {
-                    AbilityRegistry::resolve($ability['ability_code'])->apply(
-                        $state,
-                        $seat->seat_index,
-                        [...$ability['params'], 'source_lord_instance_id' => $instanceId],
-                    );
-                } else {
-                    $resolver = TargetedAbilityRegistry::resolve($ability['ability_code']);
-                    $pendingPayload = $resolver->computePending($state, $instanceId, $seat->seat_index, $ability['params']);
-                    if ($pendingPayload !== null) {
-                        $state['pending'] = ['type' => 'ability_target_choice', 'payload' => $pendingPayload];
-                    } else {
-                        $abilitySkipped = true;
-                    }
-                }
-            }
-        }
-
-        if ($ability['ability_code'] === 'opponents_hand_limit' && $state['pending'] === null) {
-            $limit = $ability['params']['limit'];
-            $queue = [];
-            foreach ($game->seats()->get() as $otherSeat) {
-                if ($otherSeat->seat_index === $seat->seat_index) {
-                    continue;
-                }
-                if (AbilityRegistry::isImmuneToMilitary($state, $otherSeat->seat_index)) {
-                    continue;
-                }
-                $handCount = count($otherSeat->private_state['hand'] ?? []);
-                if ($handCount > $limit) {
-                    $queue[] = ['seat_index' => $otherSeat->seat_index, 'discard_count' => $handCount - $limit];
-                }
-            }
-            if (! empty($queue)) {
-                $state['pending'] = ['type' => 'multi_seat_discard', 'payload' => [
-                    'ability_code' => 'opponents_hand_limit_immediate', 'actor_seat' => $seat->seat_index, 'queue' => $queue,
-                ]];
-            }
-        }
+        $abilitySkipped = OnRecruitAbilityTrigger::apply(
+            $state,
+            $game,
+            $seat->seat_index,
+            $instanceId,
+            $lord->ability,
+        );
 
         EndGameEngine::checkAndMaybeStart($state, $seat->seat_index, $game->player_count);
         $game->state = $state;

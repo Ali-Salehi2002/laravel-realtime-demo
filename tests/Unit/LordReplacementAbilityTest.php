@@ -5,11 +5,14 @@ namespace Tests\Unit;
 use App\Models\Game;
 use App\Support\Game\Abilities\SchemerReplaceResolver;
 use App\Support\Game\Abilities\TraitorReplaceResolver;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
 class LordReplacementAbilityTest extends TestCase
 {
+    use RefreshDatabase;
+
     #[Test]
     public function schemer_can_replace_a_lord_killed_by_the_assassin_but_not_a_covered_lord(): void
     {
