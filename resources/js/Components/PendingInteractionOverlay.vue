@@ -6,6 +6,7 @@ import GameCard from './GameCard.vue';
 import { sendAction } from '../gameActions';
 import LordCard from './LordCard.vue';
 import LocationChoiceGrid from './LocationChoiceGrid.vue';
+import LordChoiceGrid from './LordChoiceGrid.vue';
 
 const props = defineProps({
   pending: { type: Object, required: true },
@@ -123,6 +124,36 @@ const priestOwn = ref(null);
 const priestAvailable = ref(null);
 const drawnLocationChoice = ref(null);
 
+const traitorOwnLordChoices = computed(() => (
+  abilityCode.value === 'replace_own_lord_with_court_choice'
+    ? props.pending.payload.eligible_own_lord_instance_ids.map((id) => ({
+        id,
+        slug: findLord(props.pending.payload.actor_seat, id)?.lord_slug,
+      }))
+    : []
+));
+
+const traitorCourtLordChoices = computed(() => (
+  abilityCode.value === 'replace_own_lord_with_court_choice'
+    ? props.pending.payload.eligible_court_slugs.map((slug) => ({ id: slug, slug }))
+    : []
+));
+
+const traitorChoiceSignature = computed(() => (
+  abilityCode.value === 'replace_own_lord_with_court_choice'
+    ? [
+        ...props.pending.payload.eligible_own_lord_instance_ids,
+        '|',
+        ...props.pending.payload.eligible_court_slugs,
+      ].join('|')
+    : ''
+));
+
+watch(traitorChoiceSignature, () => {
+  traitorOwnChoice.value = null;
+  traitorCourtChoice.value = null;
+});
+
 const priestLocationSignature = computed(() => (
   abilityCode.value === 'swap_own_location_with_available'
     ? [
@@ -156,6 +187,7 @@ watch(() => props.pending?.payload?.queue?.[0]?.seat_index, () => { discardIds.v
     <div class="overlay-panel" :class="{
       'assassin-panel': abilityCode === 'disable_one_lord_per_opponent',
       'location-choice-panel': ['draw_and_take_location', 'swap_own_location_with_available'].includes(abilityCode),
+      'lord-choice-panel': abilityCode === 'replace_own_lord_with_court_choice',
     }">
       <template v-if="pending.type === 'monster_reward_choice'">
         <p class="overlay-title">غنیمت هیولا</p>
@@ -277,32 +309,52 @@ watch(() => props.pending?.payload?.queue?.[0]?.seat_index, () => { discardIds.v
           </template>
 
           <template v-else-if="abilityCode === 'replace_own_lord_with_court_choice'">
-            <p class="overlay-title">خائن — جایگزینی</p>
-            <p class="mini-label">لرد خود برای کنار گذاشتن:</p>
-            <div class="target-group">
-              <button
-                v-for="id in pending.payload.eligible_own_lord_instance_ids" :key="id"
-                class="target-btn" :class="{ selected: traitorOwnChoice === id }"
-                @click="traitorOwnChoice = id"
-              >
-                {{ lordName(findLord(pending.payload.actor_seat, id)?.lord_slug) }}
-              </button>
-            </div>
-            <p class="mini-label">لرد جدید از دربار:</p>
-            <div class="target-group">
-              <button
-                v-for="slug in pending.payload.eligible_court_slugs" :key="slug"
-                class="target-btn" :class="{ selected: traitorCourtChoice === slug }"
-                @click="traitorCourtChoice = slug"
-              >
-                {{ lordName(slug) }}
-              </button>
-            </div>
-            <div class="overlay-actions">
-              <button class="btn-amber" :disabled="busy || !traitorOwnChoice || !traitorCourtChoice"
-                @click="run('resolve_ability_target', { own_lord_instance_id: traitorOwnChoice, court_lord_slug: traitorCourtChoice })">تأیید</button>
-              <button class="btn-outline" :disabled="busy" @click="run('resolve_ability_target', {})">صرف‌نظر</button>
-            </div>
+            <section class="location-picker" aria-labelledby="traitor-lord-picker-title">
+              <header class="location-picker-heading">
+                <span class="location-picker-mark" aria-hidden="true"><Icon icon="mdi:account-switch-outline" /></span>
+                <div>
+                  <p id="traitor-lord-picker-title" class="overlay-title">خائن — جایگزینی</p>
+                  <p class="overlay-sub">یک لرد از نیروهای خود و یک لرد از دربار انتخاب کنید.</p>
+                </div>
+              </header>
+
+              <div>
+                <p class="mini-label">لرد خود برای کنار گذاشتن</p>
+                <LordChoiceGrid
+                  :choices="traitorOwnLordChoices"
+                  :selectedId="traitorOwnChoice"
+                  :lordDefs="lordDefs"
+                  :busy="busy"
+                  @select="traitorOwnChoice = $event"
+                  @info="$emit('zoom-lord', $event)"
+                />
+              </div>
+
+              <div>
+                <p class="mini-label">لرد جدید از دربار</p>
+                <LordChoiceGrid
+                  :choices="traitorCourtLordChoices"
+                  :selectedId="traitorCourtChoice"
+                  :lordDefs="lordDefs"
+                  :busy="busy"
+                  @select="traitorCourtChoice = $event"
+                  @info="$emit('zoom-lord', $event)"
+                />
+              </div>
+
+              <footer class="location-picker-actions traitor-lord-actions">
+                <span>
+                  {{ traitorOwnChoice && traitorCourtChoice
+                    ? `«${lordName(findLord(pending.payload.actor_seat, traitorOwnChoice)?.lord_slug)}» با «${lordName(traitorCourtChoice)}» جایگزین می‌شود`
+                    : 'برای جایگزینی، از هر بخش یک لرد انتخاب کنید' }}
+                </span>
+                <div class="traitor-lord-buttons">
+                  <button class="btn-amber" :disabled="busy || !traitorOwnChoice || !traitorCourtChoice"
+                    @click="run('resolve_ability_target', { own_lord_instance_id: traitorOwnChoice, court_lord_slug: traitorCourtChoice })"><Icon icon="mdi:swap-horizontal" /> تأیید جایگزینی</button>
+                  <button class="btn-outline" :disabled="busy" @click="run('resolve_ability_target', {})">صرف‌نظر</button>
+                </div>
+              </footer>
+            </section>
           </template>
 
           <template v-else-if="abilityCode === 'steal_monster_token'">
@@ -916,7 +968,8 @@ watch(() => props.pending?.payload?.queue?.[0]?.seat_index, () => { discardIds.v
   gap: 0.35rem;
 }
 
-.overlay-panel.location-choice-panel {
+.overlay-panel.location-choice-panel,
+.overlay-panel.lord-choice-panel {
   width: min(95vw, 780px);
 }
 
@@ -1089,13 +1142,15 @@ watch(() => props.pending?.payload?.queue?.[0]?.seat_index, () => { discardIds.v
   gap: 0.35rem;
 }
 
-.priest-location-buttons {
+.priest-location-buttons,
+.traitor-lord-buttons {
   display: flex;
   align-items: center;
   gap: 0.55rem;
 }
 
-.priest-location-buttons button {
+.priest-location-buttons button,
+.traitor-lord-buttons button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1606,7 +1661,8 @@ watch(() => props.pending?.payload?.queue?.[0]?.seat_index, () => { discardIds.v
     width: 100%;
   }
 
-  .priest-location-buttons {
+  .priest-location-buttons,
+  .traitor-lord-buttons {
     width: 100%;
     display: grid;
     grid-template-columns: 1fr 1fr;
