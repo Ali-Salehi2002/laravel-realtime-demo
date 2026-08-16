@@ -451,7 +451,7 @@ async function doRequestSupport(race) {
                   </div>
                   <button v-if="hasAlchemist && selectedSupportRaces.length" class="confirm-support" @click="confirmSupport">تأیید {{ selectedSupportRaces.length }}/2</button>
                 </div>
-                <ActivatedPowersPanel :state="state" :hand="hand" :mySeat="mySeat" :roomCode="roomCode" />
+                <ActivatedPowersPanel :state="state" :hand="hand" :mySeat="mySeat" :roomCode="roomCode" :lordDefs="lordDefs" />
               </template>
               <span v-if="!isMyTurn" class="waiting-copy">منتظر نوبت خود بمانید</span>
               <p v-if="actionError" class="action-error">{{ actionError }}</p>

@@ -9,6 +9,7 @@ const props = defineProps({
   hand: { type: Array, required: true },
   mySeat: { type: Object, required: true },
   roomCode: { type: String, required: true },
+  lordDefs: { type: Object, default: () => ({}) },
 });
 
 const error = ref('');
@@ -105,7 +106,7 @@ async function run(action, input) {
           class="target-btn"
           :disabled="busy"
           @click="run('opportunist_refresh_court', { lord_slug: slug })"
-        >{{ slug }}</button>
+        >{{ lordDefs[slug]?.name_fa || slug }}</button>
         <p v-if="!state.board.court.length" class="empty-note">هیچ لردی در دربار نیست</p>
       </div>
 

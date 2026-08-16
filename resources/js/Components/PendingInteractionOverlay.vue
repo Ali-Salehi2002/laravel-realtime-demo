@@ -45,7 +45,7 @@ function toggleDiscard(id) {
 
 function lordName(slug) { return props.lordDefs[slug]?.name_fa || slug; }
 function locationName(slug) { return props.locationDefs[slug]?.name_fa || slug; }
-function seatName(seatIndex) { return props.seatNames[seatIndex] || `بازیکن ${formatNumber(seatIndex + 1)}`; }
+function seatName(seatIndex) { return props.seatNames?.[seatIndex] || `بازیکن ${formatNumber(seatIndex + 1)}`; }
 function raceName(race) { return RACE_NAMES_FA[race] || race; }
 function findLord(seatIndex, instanceId) {
   const sp = props.state.seats_public.find((s) => s.seat_index === seatIndex);
@@ -123,6 +123,21 @@ const priestOwn = ref(null);
 const priestAvailable = ref(null);
 const drawnLocationChoice = ref(null);
 
+const priestLocationSignature = computed(() => (
+  abilityCode.value === 'swap_own_location_with_available'
+    ? [
+        ...(props.pending.payload.eligible_own_locations || []),
+        '|',
+        ...(props.pending.payload.eligible_available_locations || []),
+      ].join('|')
+    : ''
+));
+
+watch(priestLocationSignature, () => {
+  priestOwn.value = null;
+  priestAvailable.value = null;
+});
+
 const drawnLocationSignature = computed(() => (
   abilityCode.value === 'draw_and_take_location'
     ? props.pending.payload.drawn.join('|')
@@ -140,7 +155,7 @@ watch(() => props.pending?.payload?.queue?.[0]?.seat_index, () => { discardIds.v
   <div class="overlay-backdrop">
     <div class="overlay-panel" :class="{
       'assassin-panel': abilityCode === 'disable_one_lord_per_opponent',
-      'location-choice-panel': abilityCode === 'draw_and_take_location',
+      'location-choice-panel': ['draw_and_take_location', 'swap_own_location_with_available'].includes(abilityCode),
     }">
       <template v-if="pending.type === 'monster_reward_choice'">
         <p class="overlay-title">غنیمت هیولا</p>
@@ -169,7 +184,7 @@ watch(() => props.pending?.payload?.queue?.[0]?.seat_index, () => { discardIds.v
             </button>
           </div>
         </template>
-        <p v-else class="waiting">در انتظار انتخاب بازیکن {{ pending.payload.actor_seat + 1 }}...</p>
+        <p v-else class="waiting">در انتظار انتخاب {{ seatName(pending.payload.actor_seat) }}...</p>
       </template>
 
       <template v-else-if="pending.type === 'location_swap_choice'">
@@ -295,29 +310,59 @@ watch(() => props.pending?.payload?.queue?.[0]?.seat_index, () => { discardIds.v
             <div class="target-group">
               <button v-for="s in pending.payload.eligible_opponent_seats" :key="s" class="target-btn"
                 @click="run('resolve_ability_target', { opponent_seat: s })">
-                بازیکن {{ s + 1 }}
+                {{ seatName(s) }}
               </button>
             </div>
             <button class="btn-outline" :disabled="busy" @click="run('resolve_ability_target', {})">صرف‌نظر</button>
           </template>
 
           <template v-else-if="abilityCode === 'swap_own_location_with_available'">
-            <p class="overlay-title">کاهن — تعویض منطقه</p>
-            <p class="mini-label">منطقه شما:</p>
-            <div class="target-group">
-              <button v-for="slug in pending.payload.eligible_own_locations" :key="slug" class="target-btn"
-                :class="{ selected: priestOwn === slug }" @click="priestOwn = slug">{{ slug }}</button>
-            </div>
-            <p class="mini-label">منطقه در دسترس:</p>
-            <div class="target-group">
-              <button v-for="slug in pending.payload.eligible_available_locations" :key="slug" class="target-btn"
-                :class="{ selected: priestAvailable === slug }" @click="priestAvailable = slug">{{ slug }}</button>
-            </div>
-            <div class="overlay-actions">
-              <button class="btn-amber" :disabled="busy || !priestOwn || !priestAvailable"
-                @click="run('resolve_ability_target', { own_location_slug: priestOwn, available_location_slug: priestAvailable })">تأیید</button>
-              <button class="btn-outline" :disabled="busy" @click="run('resolve_ability_target', {})">صرف‌نظر</button>
-            </div>
+            <section class="location-picker" aria-labelledby="priest-location-picker-title">
+              <header class="location-picker-heading">
+                <span class="location-picker-mark" aria-hidden="true"><Icon icon="mdi:swap-horizontal-bold" /></span>
+                <div>
+                  <p id="priest-location-picker-title" class="overlay-title">کاهن — تعویض منطقه</p>
+                  <p class="overlay-sub">یک منطقه از مناطق خود و یک منطقه از مناطق آشکار انتخاب کنید.</p>
+                </div>
+              </header>
+
+              <div>
+                <p class="mini-label">منطقهٔ شما</p>
+                <LocationChoiceGrid
+                  :slugs="pending.payload.eligible_own_locations"
+                  :selectedSlug="priestOwn"
+                  :locationDefs="locationDefs"
+                  :busy="busy"
+                  @select="priestOwn = $event"
+                  @info="$emit('zoom-location', $event)"
+                />
+              </div>
+
+              <div>
+                <p class="mini-label">منطقهٔ آشکار روی میز</p>
+                <LocationChoiceGrid
+                  :slugs="pending.payload.eligible_available_locations"
+                  :selectedSlug="priestAvailable"
+                  :locationDefs="locationDefs"
+                  :busy="busy"
+                  @select="priestAvailable = $event"
+                  @info="$emit('zoom-location', $event)"
+                />
+              </div>
+
+              <footer class="location-picker-actions priest-location-actions">
+                <span>
+                  {{ priestOwn && priestAvailable
+                    ? `«${locationName(priestOwn)}» با «${locationName(priestAvailable)}» تعویض می‌شود`
+                    : 'برای تعویض، از هر بخش یک منطقه انتخاب کنید' }}
+                </span>
+                <div class="priest-location-buttons">
+                  <button class="btn-amber" :disabled="busy || !priestOwn || !priestAvailable"
+                    @click="run('resolve_ability_target', { own_location_slug: priestOwn, available_location_slug: priestAvailable })"><Icon icon="mdi:swap-horizontal" /> تأیید تعویض</button>
+                  <button class="btn-outline" :disabled="busy" @click="run('resolve_ability_target', {})">صرف‌نظر</button>
+                </div>
+              </footer>
+            </section>
           </template>
 
           <template v-else-if="abilityCode === 'take_council_stack_to_hand'">
@@ -377,7 +422,7 @@ watch(() => props.pending?.payload?.queue?.[0]?.seat_index, () => { discardIds.v
             </section>
           </template>
         </template>
-        <p v-else class="waiting">در انتظار تصمیم بازیکن {{ pending.payload.actor_seat + 1 }}...</p>
+        <p v-else class="waiting">در انتظار تصمیم {{ seatName(pending.payload.actor_seat) }}...</p>
       </template>
 
       <template v-else-if="pending.type === 'hand_discard_choice'">
@@ -396,7 +441,7 @@ watch(() => props.pending?.payload?.queue?.[0]?.seat_index, () => { discardIds.v
           <button class="btn-amber" :disabled="busy || discardIds.length !== pending.payload.discard_count"
             @click="run('resolve_hand_discard', { card_ids: discardIds })">تأیید</button>
         </template>
-        <p v-else class="waiting">در انتظار بازیکن {{ pending.payload.actor_seat + 1 }}...</p>
+        <p v-else class="waiting">در انتظار {{ seatName(pending.payload.actor_seat) }}...</p>
       </template>
 
       <template v-else-if="pending.type === 'multi_seat_discard'">
@@ -411,7 +456,7 @@ watch(() => props.pending?.payload?.queue?.[0]?.seat_index, () => { discardIds.v
           <button class="btn-amber" :disabled="busy || discardIds.length !== pending.payload.queue[0].discard_count"
             @click="run('resolve_seat_discard', { card_ids: discardIds })">تأیید</button>
         </template>
-        <p v-else class="waiting">در انتظار بازیکن {{ pending.payload.queue[0].seat_index + 1 }}...</p>
+        <p v-else class="waiting">در انتظار {{ seatName(pending.payload.queue[0].seat_index) }}...</p>
       </template>
 
       <p v-if="error" class="overlay-error">{{ error }}</p>
@@ -1044,6 +1089,19 @@ watch(() => props.pending?.payload?.queue?.[0]?.seat_index, () => { discardIds.v
   gap: 0.35rem;
 }
 
+.priest-location-buttons {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.priest-location-buttons button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+}
+
 .target-group {
   display: flex;
   align-items: center;
@@ -1546,6 +1604,12 @@ watch(() => props.pending?.payload?.queue?.[0]?.seat_index, () => { discardIds.v
 
   .location-picker-actions .btn-amber {
     width: 100%;
+  }
+
+  .priest-location-buttons {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
   }
 
   .overlay-actions {
