@@ -241,33 +241,22 @@ watch(() => props.pending?.payload?.queue?.[0]?.seat_index, () => { discardIds.v
             </section>
           </template>
 
-         <template v-else-if="abilityCode === 'replace_own_lord_with_court_choice'">
-            <p class="overlay-title">خائن — جایگزینی</p>
-            <p class="mini-label">لرد خود برای کنار گذاشتن:</p>
+          <template v-else-if="abilityCode === 'replace_own_lord_with_deck_top'">
+            <p class="overlay-title">دسیسه‌گر — جایگزینی</p>
+            <p class="overlay-sub">یکی از لردهای آزاد یا کشته‌شدهٔ خود را کنار بگذارید تا با کارت روی دستهٔ لردها جایگزین شود.</p>
             <div class="lord-target-group">
               <div
-                v-for="id in pending.payload.eligible_own_lord_instance_ids" :key="id"
-                class="lord-target" :class="{ selected: traitorOwnChoice === id }"
-                @click="traitorOwnChoice = id"
+                v-for="id in pending.payload.eligible_lord_instance_ids" :key="id"
+                class="lord-target" :class="{ selected: schemerChoice === id }"
+                @click="schemerChoice = id"
               >
                 <LordCard v-bind="lordDefs[findLord(pending.payload.actor_seat, id)?.lord_slug] || {}" />
                 <button class="info-btn" @click.stop="$emit('zoom-lord', findLord(pending.payload.actor_seat, id)?.lord_slug)">؟</button>
               </div>
             </div>
-            <p class="mini-label">لرد جدید از دربار:</p>
-            <div class="lord-target-group">
-              <div
-                v-for="slug in pending.payload.eligible_court_slugs" :key="slug"
-                class="lord-target" :class="{ selected: traitorCourtChoice === slug }"
-                @click="traitorCourtChoice = slug"
-              >
-                <LordCard v-bind="lordDefs[slug] || {}" />
-                <button class="info-btn" @click.stop="$emit('zoom-lord', slug)">؟</button>
-              </div>
-            </div>
             <div class="overlay-actions">
-              <button class="btn-amber" :disabled="busy || !traitorOwnChoice || !traitorCourtChoice"
-                @click="run('resolve_ability_target', { own_lord_instance_id: traitorOwnChoice, court_lord_slug: traitorCourtChoice })">تأیید</button>
+              <button class="btn-amber" :disabled="busy || !schemerChoice"
+                @click="run('resolve_ability_target', { lord_instance_id: schemerChoice })">تأیید</button>
               <button class="btn-outline" :disabled="busy" @click="run('resolve_ability_target', {})">صرف‌نظر</button>
             </div>
           </template>

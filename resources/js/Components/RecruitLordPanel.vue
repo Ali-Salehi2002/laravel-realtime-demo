@@ -15,6 +15,7 @@ const props = defineProps({
   mySeat: { type: Object, required: true },
   roomCode: { type: String, required: true },
   hasMasterOfMagic: { type: Boolean, default: false },
+  canChooseAnyRace: { type: Boolean, default: false },
   trustedAlliesCount: { type: Number, default: 0 },
 });
 const emit = defineEmits(['close', 'show-allies']);
@@ -40,7 +41,9 @@ const distinctRaces = computed(() => new Set(selectedCards.value.map((c) => c.ra
 const totalValue = computed(() => selectedCards.value.reduce((sum, c) => sum + c.value, 0));
 
 const raceCountOk = computed(() => distinctRaces.value.size >= props.lordDef.required_race_count);
-const mandatoryOk = computed(() => !props.lordDef.mandatory_race || distinctRaces.value.has(props.lordDef.mandatory_race));
+const mandatoryOk = computed(() => (
+  props.canChooseAnyRace || !props.lordDef.mandatory_race || distinctRaces.value.has(props.lordDef.mandatory_race)
+));
 
 const effectiveCost = computed(() => Math.max(0, props.lordDef.min_total_value - props.armedDiscount));
 const pearlsNeeded = computed(() => Math.max(0, effectiveCost.value - totalValue.value));
@@ -110,7 +113,8 @@ async function confirm() {
       </header>
       <p class="overlay-sub">
         نیاز: {{ lordDef.required_race_count }} نژاد متفاوت
-        <span v-if="lordDef.mandatory_race">(شامل {{ lordDef.mandatory_race }})</span>
+        <span v-if="lordDef.mandatory_race && !canChooseAnyRace">(شامل {{ lordDef.mandatory_race }})</span>
+        <span v-else-if="lordDef.mandatory_race">(دیپلمات: هر نژاد مجاز است)</span>
         — حداقل ارزش {{ effectiveCost }}
         <span v-if="armedDiscount > 0">(شامل {{ armedDiscount }} تخفیف)</span>
       </p>
@@ -143,7 +147,9 @@ async function confirm() {
       <div class="status-row">
         <span class="selected-value">مجموع ارزش انتخاب‌شده: <b>{{ formatNumber(totalValue) }}</b></span>
         <span :class="{ ok: raceCountOk }">نژادها: {{ distinctRaces.size }}/{{ lordDef.required_race_count }}</span>
-        <span :class="{ ok: mandatoryOk }" v-if="lordDef.mandatory_race">نژاد الزامی: {{ mandatoryOk ? '✓' : '✗' }}</span>
+        <span :class="{ ok: mandatoryOk }" v-if="lordDef.mandatory_race">
+          {{ canChooseAnyRace ? 'دیپلمات: نژاد آزاد ✓' : `نژاد الزامی: ${mandatoryOk ? '✓' : '✗'}` }}
+        </span>
         <span :class="{ ok: pearlsOk }">مروارید لازم: {{ pearlsNeeded }} (دارید: {{ myPearls }})</span>
       </div>
 

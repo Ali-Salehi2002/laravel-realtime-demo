@@ -43,13 +43,12 @@ class RecruitLordAction implements GameAction
         }
 
         $distinctRaces = $selected->pluck('race')->unique();
-        $hasWildcard = PassiveModifiers::hasRaceWildcard($game->state, $seat->seat_index);
-        $effectiveRaceCount = $distinctRaces->count() + ($hasWildcard ? 1 : 0);
+        $canChooseAnyRace = PassiveModifiers::canChooseAnyRecruitRace($game->state, $seat->seat_index);
 
-        if ($effectiveRaceCount < $lord->required_race_count) {
+        if ($distinctRaces->count() < $lord->required_race_count) {
             throw new GameActionException('Not enough different races represented.');
         }
-        if ($lord->mandatory_race !== null && ! $distinctRaces->contains($lord->mandatory_race) && ! $hasWildcard) {
+        if ($lord->mandatory_race !== null && ! $distinctRaces->contains($lord->mandatory_race) && ! $canChooseAnyRace) {
             throw new GameActionException('Missing the required race for this Lord.');
         }
 

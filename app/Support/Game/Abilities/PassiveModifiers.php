@@ -26,7 +26,7 @@ class PassiveModifiers
         return 0;
     }
 
-    public static function hasRaceWildcard(array $state, int $recruitingSeat): bool
+    public static function canChooseAnyRecruitRace(array $state, int $recruitingSeat): bool
     {
         return self::hasFreeLord($state, $recruitingSeat, 'diplomat');
     }

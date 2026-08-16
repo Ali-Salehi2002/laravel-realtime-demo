@@ -12,13 +12,16 @@ const props = defineProps({
 });
 
 const { allyDefinitions } = useAllyDefinitions();
+const MONSTER_IMAGE_PATH = '/allys/abyssal-monster-ally.png';
 
 const raceColor = computed(() => (props.race ? `var(--race-${props.race})` : 'var(--color-current)'));
 const allyDefinition = computed(() => (props.race ? allyDefinitions.value[props.race] : null));
 const allyImage = computed(() => (
-  props.type === 'ally' ? (props.imagePath || allyDefinition.value?.image_path || null) : null
+  props.imagePath || (props.type === 'monster' ? MONSTER_IMAGE_PATH : allyDefinition.value?.image_path) || null
 ));
-const allyName = computed(() => allyDefinition.value?.name_fa || props.race || 'هم‌پیمان');
+const allyName = computed(() => (
+  props.type === 'monster' ? 'هیولا' : (allyDefinition.value?.name_fa || props.race || 'هم‌پیمان')
+));
 
 const iconName = computed(() => {
   const map = {
