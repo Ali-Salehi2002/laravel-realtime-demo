@@ -25,15 +25,19 @@ class ControlLocationDrawAction implements GameAction
         if (! is_int($n) || $n < 1 || $n > 4) {
             throw new GameActionException('You must draw between 1 and 4 tiles.');
         }
-        if (count($game->state['board']['location_deck']) === 0) {
+        $remaining = count($game->state['board']['location_deck']);
+        if ($remaining === 0) {
             throw new GameActionException('The Location deck is empty.');
+        }
+        if ($n > $remaining) {
+            throw new GameActionException("Only {$remaining} Location tiles remain.");
         }
     }
 
     public function apply(Game $game, GameSeat $seat, array $input): array
     {
         $state = $game->state;
-        $n = min($input['draw_count'], count($state['board']['location_deck']));
+        $n = $input['draw_count'];
 
         $drawn = array_splice($state['board']['location_deck'], 0, $n);
         array_push($state['board']['available_locations'], ...$drawn);

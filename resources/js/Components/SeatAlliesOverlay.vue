@@ -1,9 +1,12 @@
 <script setup>
+import { computed } from 'vue';
 import GameCard from './GameCard.vue';
 import { Icon } from '@iconify/vue';
+import { sortHand } from '../cardSort';
 
-defineProps({ seatPublic: { type: Object, required: true }, seatName: { type: String, required: true } });
+const props = defineProps({ seatPublic: { type: Object, required: true }, seatName: { type: String, required: true } });
 const emit = defineEmits(['close']);
+const sortedAllies = computed(() => sortHand(props.seatPublic.affiliated_allies ?? []));
 </script>
 
 <template>
@@ -11,7 +14,7 @@ const emit = defineEmits(['close']);
     <div class="overlay-panel">
       <p class="overlay-title"><Icon icon="mdi:account-group-outline" /> هم‌پیمانان معتمد — {{ seatName }}</p>
       <div v-if="seatPublic.affiliated_allies.length" class="allies-row">
-        <GameCard v-for="(a, i) in seatPublic.affiliated_allies" :key="i" :race="a.race" :value="a.value" type="ally" />
+        <GameCard v-for="(a, i) in sortedAllies" :key="`${a.race}-${a.value}-${i}`" :race="a.race" :value="a.value" type="ally" />
       </div>
       <p v-else class="empty-note"> خالی </p>
       <button class="btn-outline" @click="emit('close')"><Icon icon="mdi:close" /> بستن</button>

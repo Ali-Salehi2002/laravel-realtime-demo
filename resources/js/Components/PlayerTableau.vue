@@ -1,13 +1,17 @@
 <script setup>
+import { computed } from 'vue';
 import GameCard from './GameCard.vue';
 import LordCard from './LordCard.vue';
+import { isGroupStart, sortHand } from '../cardSort';
 
-defineProps({
+const props = defineProps({
   seatPublic: { type: Object, required: true },
   lordDefs: { type: Object, required: true },
   locationDefs: { type: Object, required: true },
 });
 defineEmits(['zoom-lord', 'zoom-location']);
+
+const sortedPublicHand = computed(() => sortHand(props.seatPublic.hand ?? []));
 </script>
 
 <template>
@@ -45,9 +49,10 @@ defineEmits(['zoom-lord', 'zoom-location']);
       <span class="hand-label">دست</span>
       <div class="public-hand-row">
         <span
-          v-for="(card, index) in seatPublic.hand"
+          v-for="(card, index) in sortedPublicHand"
           :key="`${card.race}-${card.value}-${index}`"
           class="public-hand-card"
+          :class="{ 'group-start': isGroupStart(sortedPublicHand, index) }"
         >
           <GameCard :race="card.race" :value="card.value" :type="card.type ?? 'ally'" />
         </span>
@@ -314,6 +319,8 @@ defineEmits(['zoom-lord', 'zoom-location']);
   display:block;
   filter:drop-shadow(0 3px 4px rgba(0,0,0,.42));
 }
+
+.public-hand-card.group-start { margin-inline-start:5px; }
 
 .public-hand-section.without-lords .public-hand-card {
   width:auto;

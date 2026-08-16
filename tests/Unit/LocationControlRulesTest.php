@@ -56,6 +56,18 @@ class LocationControlRulesTest extends TestCase
     }
 
     #[Test]
+    public function a_player_cannot_request_more_location_tiles_than_remain_in_the_deck(): void
+    {
+        $game = $this->game(['location_deck' => ['new-1', 'new-2']]);
+        $seat = new GameSeat(['seat_index' => 0]);
+
+        $this->expectException(GameActionException::class);
+        $this->expectExceptionMessage('Only 2 Location tiles remain.');
+
+        (new ControlLocationDrawAction)->authorize($game, $seat, ['draw_count' => 3]);
+    }
+
+    #[Test]
     public function a_player_who_drew_new_locations_cannot_choose_an_old_revealed_location(): void
     {
         $game = $this->game([
