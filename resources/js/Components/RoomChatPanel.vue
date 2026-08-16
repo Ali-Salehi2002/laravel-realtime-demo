@@ -7,7 +7,7 @@ import {
   ref,
   watch,
 } from 'vue';
-import { normalizeSdp } from '../webrtcSession';
+import { normalizeSdp, shouldInitiatePeer } from '../webrtcSession';
 
 const props = defineProps({
   roomCode: { type: String, required: true },
@@ -21,7 +21,13 @@ const emit = defineEmits(['error', 'close', 'message-received']);
 
 const MAX_MESSAGES = 500;
 const MAX_MESSAGE_LENGTH = 500;
-const DEFAULT_ICE_SERVERS = [{ urls: 'stun:stun.l.google.com:19302' }];
+const DEFAULT_ICE_SERVERS = [{
+  urls: [
+    'stun:stun.l.google.com:19302',
+    'stun:stun.cloudflare.com:3478',
+  ],
+}];
+const MAX_PEER_RETRIES = 2;
 
 const messages = ref([]);
 const draft = ref('');
@@ -52,6 +58,9 @@ let presenceEcho = null;
 let presenceChannelName = '';
 let presenceChannel = null;
 let localStream = null;
+let runtimeIceServers = null;
+let iceConfigIdentity = '';
+let relayAvailable = false;
 
 const peerConnections = new Map();
 const remoteAudios = new Map();
@@ -61,7 +70,10 @@ const remoteDescriptionSeats = new Set();
 const makingOffers = new Set();
 const signalQueues = new Map();
 const disconnectTimers = new Map();
+const peerRetryTimers = new Map();
+const peerRetryCounts = new Map();
 const signalControllers = new Set();
+const ignoredOfferSeats = new Set();
 
 const trimmedDraft = computed(() => draft.value.trim());
 const canSend = computed(() => Boolean(
@@ -320,22 +332,71 @@ function onChatMessage(event) {
   });
 }
 
-function configuredIceServers() {
-  const raw = import.meta.env.VITE_WEBRTC_ICE_SERVERS;
-  if (!raw) return DEFAULT_ICE_SERVERS;
+function normalizeIceServers(value) {
+  let parsed = value;
   try {
-    const parsed = JSON.parse(raw);
+    if (typeof parsed === 'string') parsed = JSON.parse(parsed);
     const servers = Array.isArray(parsed) ? parsed : parsed?.iceServers;
-    if (!Array.isArray(servers) || !servers.length) return DEFAULT_ICE_SERVERS;
-    const valid = servers.filter((server) => (
+    if (!Array.isArray(servers)) return [];
+    return servers.filter((server) => (
       server
       && typeof server === 'object'
       && (typeof server.urls === 'string' || Array.isArray(server.urls))
     ));
-    return valid.length ? valid : DEFAULT_ICE_SERVERS;
   } catch {
-    return DEFAULT_ICE_SERVERS;
+    return [];
   }
+}
+
+function configuredIceServers() {
+  if (runtimeIceServers?.length) return runtimeIceServers;
+  const bundled = normalizeIceServers(import.meta.env.VITE_WEBRTC_ICE_SERVERS);
+  return bundled.length ? bundled : DEFAULT_ICE_SERVERS;
+}
+
+function includesTurnServer(servers) {
+  return servers.some((server) => {
+    const urls = Array.isArray(server.urls) ? server.urls : [server.urls];
+    return urls.some((url) => typeof url === 'string' && /^turns?:/i.test(url));
+  });
+}
+
+async function loadRuntimeIceServers() {
+  const room = normalizedRoomCode();
+  const seatIndex = mySeatIndex();
+  const identity = `${room}:${seatIndex ?? ''}`;
+  if (!room || seatIndex === null || iceConfigIdentity === identity) return;
+
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const timeout = controller ? setTimeout(() => controller.abort(), 5000) : null;
+  if (controller) signalControllers.add(controller);
+
+  try {
+    const response = await fetch(`/rooms/${roomPath()}/voice/config`, {
+      method: 'POST',
+      headers: requestHeaders(),
+      body: JSON.stringify({
+        seat_index: seatIndex,
+        rejoin_token: myRejoinToken(),
+      }),
+      ...(controller ? { signal: controller.signal } : {}),
+    });
+    const data = await responseJson(response, 'دریافت تنظیمات اتصال صوتی ناموفق بود');
+    const servers = normalizeIceServers(data);
+    if (servers.length) runtimeIceServers = servers;
+    iceConfigIdentity = identity;
+  } catch {
+    // The bundled STUN configuration remains usable when the runtime endpoint
+    // is unavailable during a rolling deployment.
+  } finally {
+    if (timeout) clearTimeout(timeout);
+    if (controller) signalControllers.delete(controller);
+    relayAvailable = includesTurnServer(configuredIceServers());
+  }
+}
+
+function shouldCreateOfferFor(seatIndex) {
+  return shouldInitiatePeer(mySeatIndex(), integerOrNull(seatIndex));
 }
 
 function presenceSeatIndex(user) {
@@ -368,6 +429,7 @@ function removeVoiceSeat(seatIndex) {
   if (seat === null) return;
   voiceSeats.value = voiceSeats.value.filter((entry) => entry !== seat);
   closePeer(seat);
+  peerRetryCounts.delete(seat);
 }
 
 function setVoiceSeats(users) {
@@ -484,23 +546,63 @@ function resumeRemoteAudio() {
   for (const [seatIndex, audio] of remoteAudios) playRemoteAudio(seatIndex, audio);
 }
 
+function failedConnectionMessage() {
+  return relayAvailable
+    ? 'اتصال صوتی پس از چند تلاش برقرار نشد. دسترسی شبکه به سرور TURN را بررسی کنید.'
+    : 'اتصال مستقیم صوتی برقرار نشد. برای production باید یک سرور TURN تنظیم شود.';
+}
+
+function schedulePeerRetry(seatIndex, peer) {
+  const seat = integerOrNull(seatIndex);
+  if (seat === null || peerConnections.get(seat) !== peer) return;
+
+  closePeer(seat);
+  if (!voiceWanted.value || !voiceSeats.value.includes(seat) || !shouldCreateOfferFor(seat)) return;
+
+  const attempt = (peerRetryCounts.get(seat) ?? 0) + 1;
+  peerRetryCounts.set(seat, attempt);
+  if (attempt > MAX_PEER_RETRIES) {
+    const message = failedConnectionMessage();
+    if (voiceError.value !== message) voiceError.value = reportError('voice.connection', message, message);
+    return;
+  }
+
+  const timer = setTimeout(() => {
+    peerRetryTimers.delete(seat);
+    if (voiceWanted.value && voiceSeats.value.includes(seat)) void createOfferFor(seat);
+  }, 900 * attempt);
+  peerRetryTimers.set(seat, timer);
+}
+
 function connectionStateChanged(seatIndex, peer) {
-  const state = peer.connectionState;
+  const connectionState = peer.connectionState;
+  const iceState = peer.iceConnectionState;
   const oldTimer = disconnectTimers.get(seatIndex);
   if (oldTimer) {
     clearTimeout(oldTimer);
     disconnectTimers.delete(seatIndex);
   }
 
-  if (state === 'failed' || state === 'closed') {
+  if (connectionState === 'failed' || iceState === 'failed') {
+    schedulePeerRetry(seatIndex, peer);
+  } else if (connectionState === 'closed' || iceState === 'closed') {
     closePeer(seatIndex);
-  } else if (state === 'disconnected') {
+  } else if (connectionState === 'disconnected' || iceState === 'disconnected') {
     const timer = setTimeout(() => {
-      if (peerConnections.get(seatIndex) === peer && peer.connectionState === 'disconnected') {
-        closePeer(seatIndex);
+      if (
+        peerConnections.get(seatIndex) === peer
+        && (peer.connectionState === 'disconnected' || peer.iceConnectionState === 'disconnected')
+      ) {
+        schedulePeerRetry(seatIndex, peer);
       }
     }, 8000);
     disconnectTimers.set(seatIndex, timer);
+  } else if (
+    connectionState === 'connected'
+    || iceState === 'connected'
+    || iceState === 'completed'
+  ) {
+    peerRetryCounts.delete(seatIndex);
   }
 }
 
@@ -510,7 +612,10 @@ function ensurePeer(seatIndex) {
   const existing = peerConnections.get(seat);
   if (existing && existing.connectionState !== 'closed') return existing;
 
-  const peer = new globalThis.RTCPeerConnection({ iceServers: configuredIceServers() });
+  const peer = new globalThis.RTCPeerConnection({
+    iceServers: configuredIceServers(),
+    iceCandidatePoolSize: 4,
+  });
   peerConnections.set(seat, peer);
   pendingIce.set(seat, pendingIce.get(seat) ?? []);
 
@@ -528,6 +633,7 @@ function ensurePeer(seatIndex) {
   };
   peer.ontrack = (event) => attachRemoteTrack(seat, event);
   peer.onconnectionstatechange = () => connectionStateChanged(seat, peer);
+  peer.oniceconnectionstatechange = () => connectionStateChanged(seat, peer);
   return peer;
 }
 
@@ -539,16 +645,22 @@ function closePeer(seatIndex) {
   if (timer) clearTimeout(timer);
   disconnectTimers.delete(seat);
 
+  const retryTimer = peerRetryTimers.get(seat);
+  if (retryTimer) clearTimeout(retryTimer);
+  peerRetryTimers.delete(seat);
+
   const peer = peerConnections.get(seat);
   if (peer) {
     peer.onicecandidate = null;
     peer.ontrack = null;
     peer.onconnectionstatechange = null;
+    peer.oniceconnectionstatechange = null;
     try { peer.close(); } catch { /* already closed */ }
   }
   peerConnections.delete(seat);
   pendingIce.delete(seat);
   remoteDescriptionSeats.delete(seat);
+  ignoredOfferSeats.delete(seat);
   makingOffers.delete(seat);
   signalQueues.delete(seat);
 
@@ -564,8 +676,12 @@ function closePeer(seatIndex) {
 
 function closeAllPeers() {
   for (const seat of [...peerConnections.keys()]) closePeer(seat);
+  for (const timer of peerRetryTimers.values()) clearTimeout(timer);
+  peerRetryTimers.clear();
+  peerRetryCounts.clear();
   pendingIce.clear();
   remoteDescriptionSeats.clear();
+  ignoredOfferSeats.clear();
   makingOffers.clear();
   signalQueues.clear();
 }
@@ -585,7 +701,15 @@ async function processVoiceSignal(details) {
 
   if (type === 'offer') {
     const peer = ensurePeer(sender);
-    if (peer.signalingState && peer.signalingState !== 'stable') {
+    const collision = makingOffers.has(sender)
+      || (peer.signalingState && peer.signalingState !== 'stable');
+    const polite = !shouldCreateOfferFor(sender);
+    if (collision && !polite) {
+      ignoredOfferSeats.add(sender);
+      return;
+    }
+    ignoredOfferSeats.delete(sender);
+    if (collision) {
       try { await peer.setLocalDescription({ type: 'rollback' }); } catch { /* collision recovery is best effort */ }
     }
     await peer.setRemoteDescription(normalizeDescription(payload, 'offer'));
@@ -599,7 +723,8 @@ async function processVoiceSignal(details) {
 
   if (type === 'answer') {
     const peer = peerConnections.get(sender);
-    if (!peer) return;
+    if (!peer || peer.signalingState !== 'have-local-offer') return;
+    ignoredOfferSeats.delete(sender);
     await peer.setRemoteDescription(normalizeDescription(payload, 'answer'));
     remoteDescriptionSeats.add(sender);
     await flushIce(sender, peer);
@@ -607,6 +732,7 @@ async function processVoiceSignal(details) {
   }
 
   const peer = ensurePeer(sender);
+  if (ignoredOfferSeats.has(sender)) return;
   const candidate = normalizeCandidate(payload);
   if (remoteDescriptionSeats.has(sender) || peer.remoteDescription) {
     await peer.addIceCandidate(candidate);
@@ -665,7 +791,13 @@ async function sendVoiceSignal(targetSeatIndex, type, payload) {
 
 async function createOfferFor(seatIndex) {
   const seat = integerOrNull(seatIndex);
-  if (seat === null || seat === mySeatIndex() || makingOffers.has(seat) || !voiceWanted.value) return;
+  if (
+    seat === null
+    || seat === mySeatIndex()
+    || !shouldCreateOfferFor(seat)
+    || makingOffers.has(seat)
+    || !voiceWanted.value
+  ) return;
   const peer = ensurePeer(seat);
   if (peer.signalingState && peer.signalingState !== 'stable') return;
 
@@ -715,13 +847,17 @@ function connectPresence(echo = props.echoClient) {
       setVoiceSeats(users);
       voiceStatus.value = 'joined';
       voiceError.value = '';
-      for (const seat of voiceSeats.value) void createOfferFor(seat);
+      for (const seat of voiceSeats.value) {
+        if (shouldCreateOfferFor(seat)) void createOfferFor(seat);
+      }
     });
     channel.joining((user) => {
       if (sequence !== presenceSequence || !voiceWanted.value || presenceChannel !== channel) return;
       const seat = presenceSeatIndex(user);
-      if (seat !== null) addVoiceSeat(seat);
-      // Existing participants wait for the new participant's offer.
+      if (seat !== null) {
+        addVoiceSeat(seat);
+        if (shouldCreateOfferFor(seat)) void createOfferFor(seat);
+      }
     });
     channel.leaving((user) => {
       if (sequence !== presenceSequence || presenceChannel !== channel) return;
@@ -761,6 +897,9 @@ async function joinVoice() {
   const sequence = voiceActionSequence;
 
   try {
+    await loadRuntimeIceServers();
+    if (!voiceWanted.value || sequence !== voiceActionSequence) return;
+
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: {
         echoCancellation: true,

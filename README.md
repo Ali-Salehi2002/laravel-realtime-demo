@@ -53,6 +53,18 @@ We would like to extend our thanks to the following sponsors for funding Laravel
 
 Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
 
+## Production voice chat
+
+Voice chat uses a full-mesh WebRTC connection between the players. A production deployment must provide a TURN relay; STUN alone cannot connect clients behind every NAT or Windows firewall.
+
+Set `WEBRTC_ICE_SERVERS` to a JSON array containing your STUN server and authenticated TURN URLs. Provide UDP, TCP, and TLS (`turns:`) relay endpoints when supported by your TURN service. The browser loads this setting from Laravel at join time, so after changing it run:
+
+```bash
+php artisan config:cache
+```
+
+The older `VITE_WEBRTC_ICE_SERVERS` value remains supported as a build-time fallback, but `WEBRTC_ICE_SERVERS` is preferred because it does not require rebuilding frontend assets.
+
 ## Code of Conduct
 
 In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).

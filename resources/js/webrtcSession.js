@@ -14,3 +14,10 @@ export function normalizeSdp(sdp) {
 
   return `${normalized.replace(/\n/g, '\r\n')}\r\n`;
 }
+
+export function shouldInitiatePeer(localSeatIndex, remoteSeatIndex) {
+  return Number.isInteger(localSeatIndex)
+    && Number.isInteger(remoteSeatIndex)
+    && localSeatIndex !== remoteSeatIndex
+    && localSeatIndex < remoteSeatIndex;
+}

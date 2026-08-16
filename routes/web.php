@@ -30,8 +30,11 @@ Route::post('/rooms/{roomCode}/chat', [RoomCommunicationController::class, 'send
     ->middleware('throttle:20,1')
     ->name('rooms.chat.store');
 Route::post('/rooms/{roomCode}/voice/signal', [RoomCommunicationController::class, 'signal'])
-    ->middleware('throttle:240,1')
+    ->middleware('throttle:voice-signals')
     ->name('rooms.voice.signal');
+Route::post('/rooms/{roomCode}/voice/config', [RoomCommunicationController::class, 'iceConfig'])
+    ->middleware('throttle:30,1')
+    ->name('rooms.voice.config');
 Route::get('/lord-definitions', fn () => response()->json(Lord::all()->keyBy('slug')))->name('lords.index');
 Route::get('/ally-definitions', fn () => response()->json(AllyDefinition::all()->keyBy('slug')))->name('allies.index');
 Route::get('/locations', fn () => response()->json(LocationTile::all()->keyBy('slug')))->name('locations.index');

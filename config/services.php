@@ -35,4 +35,10 @@ return [
         ],
     ],
 
+    'webrtc' => [
+        // Runtime configuration avoids baking long-lived TURN credentials into
+        // the Vite bundle. VITE_WEBRTC_ICE_SERVERS remains a legacy fallback.
+        'ice_servers' => env('WEBRTC_ICE_SERVERS', env('VITE_WEBRTC_ICE_SERVERS')),
+    ],
+
 ];

@@ -230,6 +230,41 @@ class RoomCommunicationTest extends TestCase
         Event::assertNotDispatched(VoiceSignalSent::class);
     }
 
+    public function test_an_authenticated_seat_can_load_runtime_turn_configuration(): void
+    {
+        config(['services.webrtc.ice_servers' => json_encode([
+            ['urls' => 'stun:stun.example.com:3478'],
+            [
+                'urls' => ['turn:turn.example.com:3478?transport=udp', 'turns:turn.example.com:5349'],
+                'username' => 'abyss-player',
+                'credential' => 'turn-secret',
+            ],
+        ])]);
+
+        $this->postJson(route('rooms.voice.config', [
+            'roomCode' => $this->game->room_code,
+        ]), [
+            'seat_index' => 0,
+            'rejoin_token' => $this->aliceToken,
+        ])
+            ->assertOk()
+            ->assertHeader('Cache-Control', 'no-store, private')
+            ->assertJsonPath('iceServers.0.urls', 'stun:stun.example.com:3478')
+            ->assertJsonPath('iceServers.1.username', 'abyss-player')
+            ->assertJsonPath('iceServers.1.credential', 'turn-secret')
+            ->assertJsonPath('iceServers.1.urls.1', 'turns:turn.example.com:5349');
+    }
+
+    public function test_voice_configuration_rejects_an_invalid_seat_token(): void
+    {
+        $this->postJson(route('rooms.voice.config', [
+            'roomCode' => $this->game->room_code,
+        ]), [
+            'seat_index' => 0,
+            'rejoin_token' => 'not-the-token',
+        ])->assertForbidden();
+    }
+
     public function test_private_seat_channel_accepts_its_valid_seat_headers(): void
     {
         $this->withHeaders([

@@ -102,6 +102,74 @@ class RoomCommunicationController extends Controller
         return response()->json(['status' => 'accepted'], 202);
     }
 
+    public function iceConfig(Request $request, string $roomCode): JsonResponse
+    {
+        $data = $request->validate([
+            'seat_index' => ['required', 'integer', 'min:0'],
+            'rejoin_token' => ['required', 'string'],
+        ]);
+
+        $game = Game::where('room_code', $roomCode)->firstOrFail();
+        $this->authenticateSeat($game, $data['seat_index'], $data['rejoin_token']);
+
+        return response()
+            ->json(['iceServers' => $this->configuredIceServers()])
+            ->header('Cache-Control', 'private, no-store');
+    }
+
+    private function configuredIceServers(): array
+    {
+        $configured = config('services.webrtc.ice_servers');
+        if (is_string($configured)) {
+            $configured = json_decode($configured, true);
+        }
+        if (is_array($configured) && isset($configured['iceServers'])) {
+            $configured = $configured['iceServers'];
+        }
+        if (! is_array($configured)) {
+            return [];
+        }
+
+        $servers = [];
+        foreach ($configured as $server) {
+            if (! is_array($server)) {
+                continue;
+            }
+
+            $urls = is_array($server['urls'] ?? null)
+                ? $server['urls']
+                : [$server['urls'] ?? null];
+            $urls = array_values(array_filter(
+                $urls,
+                fn ($url): bool => is_string($url)
+                    && preg_match('/^(?:stun|stuns|turn|turns):/i', $url) === 1,
+            ));
+
+            $hasCredentials = is_string($server['username'] ?? null)
+                && $server['username'] !== ''
+                && is_string($server['credential'] ?? null)
+                && $server['credential'] !== '';
+            if (! $hasCredentials) {
+                $urls = array_values(array_filter(
+                    $urls,
+                    fn (string $url): bool => preg_match('/^turns?:/i', $url) !== 1,
+                ));
+            }
+            if ($urls === []) {
+                continue;
+            }
+
+            $clean = ['urls' => count($urls) === 1 ? $urls[0] : $urls];
+            if ($hasCredentials) {
+                $clean['username'] = $server['username'];
+                $clean['credential'] = $server['credential'];
+            }
+            $servers[] = $clean;
+        }
+
+        return $servers;
+    }
+
     private function authenticateSeat(Game $game, int $seatIndex, string $token): GameSeat
     {
         $seat = $game->seats()->where('seat_index', $seatIndex)->first();
