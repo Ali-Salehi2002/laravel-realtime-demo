@@ -143,7 +143,7 @@ function joinRoom() {
 </template>
 
 <style scoped>
-.home { min-height:100svh; position:relative; isolation:isolate; display:grid; place-items:center; overflow-x:hidden; padding:clamp(32px,5vh,64px) clamp(20px,4vw,64px); background:radial-gradient(circle at 50% -15%,rgba(58,176,170,.20),transparent 35%),radial-gradient(circle at 8% 65%,rgba(19,83,94,.16),transparent 30%),linear-gradient(180deg,#071b26,#031019 45%,#01060a); }
+.home { min-height:100svh; position:relative; isolation:isolate; display:grid; place-items:center; overflow-x:hidden; padding:clamp(32px,5vh,64px) clamp(20px,4vw,64px); background:radial-gradient(circle at 50% -15%,rgba(58,176,170,.18),transparent 35%),radial-gradient(circle at 8% 65%,rgba(19,83,94,.13),transparent 30%),linear-gradient(180deg,rgba(7,27,38,.55),rgba(3,16,25,.7) 45%,rgba(1,6,10,.86)),url('/images/abyss-page-background.png') center / cover fixed no-repeat,#01060a; }
 .home::before { content:""; position:fixed; inset:0; pointer-events:none; z-index:-3; opacity:.16; background-image:linear-gradient(30deg, transparent 49%, rgba(91,212,196,.22) 50%, transparent 51%), linear-gradient(150deg, transparent 49%, rgba(91,212,196,.22) 50%, transparent 51%); background-size:42px 72px; mask-image:linear-gradient(to bottom, black, transparent 68%); }
 .home::after { content:""; position:fixed; inset:auto 0 0; height:42%; pointer-events:none; z-index:-2; opacity:.12; background:repeating-radial-gradient(ellipse at 50% 110%, transparent 0 30px, rgba(77,229,208,.25) 31px 32px, transparent 33px 60px); }
 .surface-glow { position:fixed; width:72vw; height:240px; top:-205px; left:14vw; border-radius:50%; box-shadow:0 0 120px 60px rgba(81,226,209,.12); z-index:-1; }
@@ -183,7 +183,7 @@ function joinRoom() {
     display:block;
     overflow-y:auto;
     padding:max(20px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(28px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
-    background:radial-gradient(circle at 50% -8%,rgba(58,176,170,.2),transparent 27%),linear-gradient(180deg,#071b26,#031019 44%,#01060a);
+    background:radial-gradient(circle at 50% -8%,rgba(58,176,170,.17),transparent 27%),linear-gradient(180deg,rgba(7,27,38,.58),rgba(3,16,25,.72) 44%,rgba(1,6,10,.88)),url('/images/abyss-page-background.png') center / cover fixed no-repeat,#01060a;
   }
   .shell { width:min(440px,100%); margin:0 auto; gap:20px; }
   .hero { overflow:hidden; }

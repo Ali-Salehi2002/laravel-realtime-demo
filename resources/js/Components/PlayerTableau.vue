@@ -264,8 +264,8 @@ const sortedPublicHand = computed(() => sortHand(props.seatPublic.hand ?? []));
 
 .public-hand-section {
   min-width:0;
-  min-height:72px;
-  flex:0 0 72px;
+  min-height:78px;
+  flex:0 0 78px;
   display:grid;
   grid-template-columns:auto minmax(0,1fr);
   align-items:center;
@@ -288,13 +288,13 @@ const sortedPublicHand = computed(() => sortHand(props.seatPublic.hand ?? []));
 
 .public-hand-row {
   min-width:0;
-  height:66px;
+  height:72px;
   display:flex;
-  align-items:center;
+  align-items:flex-start;
   gap:5px;
   overflow-x:auto;
   overflow-y:hidden;
-  padding:0 2px 5px;
+  padding:4px 2px 5px;
   direction:rtl;
   overscroll-behavior-inline:contain;
   scrollbar-width:thin;
@@ -366,16 +366,16 @@ const sortedPublicHand = computed(() => sortHand(props.seatPublic.hand ?? []));
     font-size: 0.6rem;
   }
 
-  .public-hand-section { min-height:64px; flex-basis:64px; gap:4px; }
-  .public-hand-row { height:58px; gap:4px; }
+  .public-hand-section { min-height:70px; flex-basis:70px; gap:4px; }
+  .public-hand-row { height:64px; gap:4px; }
   .public-hand-card { width:37px; flex-basis:37px; }
   .public-hand-section.without-lords { min-height:0; flex-basis:64px; }
   .public-hand-section.without-lords .public-hand-card { width:auto; height:min(51px, calc(100% - 15px)); flex-basis:auto; }
 }
 
 @media (max-height: 720px) and (min-width: 1051px) {
-  .public-hand-section { min-height:52px; flex-basis:52px; }
-  .public-hand-row { height:47px; }
+  .public-hand-section { min-height:58px; flex-basis:58px; }
+  .public-hand-row { height:52px; }
   .public-hand-card { width:30px; flex-basis:30px; }
   .public-hand-section.without-lords { min-height:0; flex-basis:52px; }
   .public-hand-section.without-lords .public-hand-card { height:min(43px, calc(100% - 10px)); }
