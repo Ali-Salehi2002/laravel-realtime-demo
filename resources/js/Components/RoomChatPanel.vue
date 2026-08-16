@@ -14,9 +14,10 @@ const props = defineProps({
   mySeat: { type: Object, default: null },
   seatNames: { type: Object, default: () => ({}) },
   echoClient: { type: Object, default: null },
+  closable: { type: Boolean, default: false },
 });
 
-const emit = defineEmits(['error']);
+const emit = defineEmits(['error', 'close', 'message-received']);
 
 const MAX_MESSAGES = 500;
 const MAX_MESSAGE_LENGTH = 500;
@@ -311,7 +312,12 @@ function handleComposerKeydown(event) {
 
 function onChatMessage(event) {
   const payload = messagePayload(event);
-  if (payload) mergeMessages([payload]);
+  if (!payload) return;
+
+  mergeMessages([payload]);
+  emit('message-received', {
+    seatIndex: integerOrNull(payload.seat_index ?? payload.seatIndex ?? payload.sender_seat_index),
+  });
 }
 
 function configuredIceServers() {
@@ -903,7 +909,10 @@ onUnmounted(() => {
           <b>گفت‌وگوی اتاق</b>
         </span>
       </span>
-      <i class="live-dot" :class="{ online: echoClient }" aria-hidden="true" />
+      <span class="chat-heading-actions">
+        <i class="live-dot" :class="{ online: echoClient }" aria-hidden="true" />
+        <button v-if="closable" type="button" class="chat-close" aria-label="بستن گفت‌وگو" @click="emit('close')">×</button>
+      </span>
     </header>
 
     <div class="voice-bar" :class="{ active: voiceActive, muted }">
@@ -1050,6 +1059,32 @@ onUnmounted(() => {
   align-items: center;
   gap: 8px;
   min-width: 0;
+}
+
+.chat-heading-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.chat-close {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid rgba(95, 134, 137, .32);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, .02);
+  color: #789398;
+  font: 18px/1 Arial, sans-serif;
+  cursor: pointer;
+}
+
+.chat-close:hover {
+  border-color: var(--color-teal, #4de5d0);
+  color: var(--color-teal, #4de5d0);
+  background: rgba(77, 229, 208, .05);
 }
 
 .heading-title > span:last-child,

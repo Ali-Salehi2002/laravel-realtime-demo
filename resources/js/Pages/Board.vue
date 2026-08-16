@@ -44,6 +44,8 @@ const historyEvents = ref([]);
 const historyLoading = ref(false);
 const historyError = ref('');
 const historyOpen = ref(false);
+const chatOpen = ref(false);
+const unreadChatCount = ref(0);
 const sortedHand = computed(() => sortHand(hand.value));
 let echo;
 let toastTimer = null;
@@ -135,7 +137,27 @@ function appendHistoryEvent(event) {
   historyEvents.value = current.slice(-50);
 }
 
+function closeChat() {
+  chatOpen.value = false;
+}
+
+function toggleChat() {
+  chatOpen.value = !chatOpen.value;
+  if (chatOpen.value) unreadChatCount.value = 0;
+}
+
+function handleChatMessage({ seatIndex } = {}) {
+  if (!chatOpen.value && seatIndex !== mySeat.value?.seatIndex) {
+    unreadChatCount.value += 1;
+  }
+}
+
+function handleBoardKeydown(event) {
+  if (event.key === 'Escape' && chatOpen.value) closeChat();
+}
+
 onMounted(async () => {
+  window.addEventListener('keydown', handleBoardKeydown);
   try {
     await Promise.all([loadState(), loadHand(), loadLordDefs(), loadLocationDefs()]);
   } catch (error) {
@@ -163,6 +185,7 @@ onMounted(async () => {
   }
 });
 onUnmounted(() => {
+  window.removeEventListener('keydown', handleBoardKeydown);
   realtime.value = null;
   echo?.disconnect();
 });
@@ -249,6 +272,20 @@ async function doRequestSupport(race) {
       <div class="room-id"><span>اتاق</span><b>#{{ roomCode }}</b></div>
       <div class="turn-pill" :class="{ mine: isMyTurn }"><i /><small>نوبت</small><strong>{{ seatLabel(activeSeatIndex) }}</strong></div>
       <div class="topbar-actions">
+        <button
+          v-if="mySeat"
+          class="chat-action"
+          type="button"
+          aria-controls="room-chat-sidebar"
+          :aria-expanded="chatOpen"
+          :aria-label="unreadChatCount ? `گفت‌وگو، ${unreadChatCount} پیام خوانده‌نشده` : 'گفت‌وگوی اتاق'"
+          :class="{ 'has-unread': unreadChatCount > 0 }"
+          @click="toggleChat"
+        >
+          <Icon icon="mdi:message-text-outline" aria-hidden="true" />
+          <span>گفت‌وگو</span>
+          <b v-if="unreadChatCount" class="chat-unread-count" aria-hidden="true">{{ unreadChatCount > 99 ? '99+' : unreadChatCount }}</b>
+        </button>
         <button class="history-action" type="button" :aria-expanded="historyOpen" @click="historyOpen = true">
           <span>تاریخچه</span><b>{{ historyEvents.length }}</b>
         </button>
@@ -257,15 +294,6 @@ async function doRequestSupport(race) {
     </header>
 
     <section class="play-workspace" :class="{ spectator: !mySeat }">
-      <RoomChatPanel
-        v-if="mySeat"
-        :room-code="roomCode"
-        :my-seat="mySeat"
-        :seat-names="seatNames"
-        :echo-client="realtime"
-        @error="showToast($event?.message || $event)"
-      />
-
       <aside class="play-rail play-left">
         <section class="play-panel threat-panel">
           <header><b>هیولا</b></header>
@@ -298,7 +326,7 @@ async function doRequestSupport(race) {
         <section class="play-panel board-zone court-zone">
           <header class="zone-heading">
             <div><span class="zone-mark">♛</span><b>لردها</b></div>
-            <p><b>{{ state.board.court.length }}</b> / 6 جایگاه</p>
+            <p><b>{{ state.board.lord_deck_count }}</b> لرد باقی‌مانده</p>
           </header>
           <div class="court-grid">
             <button
@@ -355,6 +383,28 @@ async function doRequestSupport(race) {
       </section>
 
     </section>
+
+    <div v-if="mySeat && chatOpen" class="chat-drawer-backdrop" aria-hidden="true" @click="closeChat" />
+    <aside
+      v-if="mySeat"
+      id="room-chat-sidebar"
+      class="chat-drawer"
+      :class="{ open: chatOpen }"
+      :aria-hidden="!chatOpen"
+      :inert="!chatOpen"
+      aria-label="گفت‌وگوی اتاق"
+    >
+      <RoomChatPanel
+        :room-code="roomCode"
+        :my-seat="mySeat"
+        :seat-names="seatNames"
+        :echo-client="realtime"
+        closable
+        @close="closeChat"
+        @error="showToast($event?.message || $event)"
+        @message-received="handleChatMessage"
+      />
+    </aside>
 
     <section class="play-lower" :class="{ spectator: !mySeat }">
       <section class="play-panel players-deck">
