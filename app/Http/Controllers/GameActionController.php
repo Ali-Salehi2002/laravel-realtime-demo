@@ -27,6 +27,7 @@ use App\Events\GameStateUpdated;
 use App\Events\SeatHandUpdated;
 use App\Exceptions\GameActionException;
 use App\Models\Game;
+use App\Support\Game\ExplorationEngine;
 use App\Support\Game\PublicHandState;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -104,6 +105,12 @@ class GameActionController extends Controller
                 }
 
                 $event = $action->apply($game, $seat, $data['input'] ?? []);
+
+                if (! $isMeta) {
+                    $state = $game->state;
+                    ExplorationEngine::ensureDeckNotEmpty($state);
+                    $game->state = $state;
+                }
 
                 $game->state = PublicHandState::forGame($game, $game->state);
 

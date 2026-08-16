@@ -28,6 +28,10 @@ class ExplorationEngine
             throw new \RuntimeException('Exploration deck and discard pile are both empty.');
         }
 
+        // Recycle immediately after the final card is drawn so the public board
+        // never sits at "deck 0 / discard N" between exploration actions.
+        self::ensureDeckNotEmpty($state);
+
         $state['board']['exploration_track'][] = ['card' => $card, 'status' => 'revealed'];
         $lastIndex = count($state['board']['exploration_track']) - 1;
         $trackFull = count($state['board']['exploration_track']) >= 7;

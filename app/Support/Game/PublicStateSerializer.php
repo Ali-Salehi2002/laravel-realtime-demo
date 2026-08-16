@@ -9,11 +9,21 @@ class PublicStateSerializer
         $board = $state['board'];
 
         $board['lord_deck_count'] = count($board['lord_deck'] ?? []);
-        $board['exploration_deck_count'] = count($board['exploration_deck'] ?? []);
+        $explorationDeckCount = count($board['exploration_deck'] ?? []);
+        $explorationDiscardCount = count($board['exploration_discard'] ?? []);
+
+        // Self-heal the public counters for games saved before immediate recycling
+        // was introduced. The next gameplay action persists the recycled deck.
+        if ($explorationDeckCount === 0 && $explorationDiscardCount > 0) {
+            $explorationDeckCount = $explorationDiscardCount;
+            $explorationDiscardCount = 0;
+        }
+
+        $board['exploration_deck_count'] = $explorationDeckCount;
         $board['location_deck_count'] = count($board['location_deck'] ?? []);
         $board['council'] = array_map('count', $board['council'] ?? []); // counts only, not the cards
         // Games started before the discard pile was introduced do not have this key.
-        $board['exploration_discard_count'] = count($board['exploration_discard'] ?? []);
+        $board['exploration_discard_count'] = $explorationDiscardCount;
             
         unset(
             $board['lord_deck'],
