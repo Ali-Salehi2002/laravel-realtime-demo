@@ -419,7 +419,11 @@ async function doRequestSupport(race) {
           >
             <div class="player-stats">
               <b>{{ seatLabel(seatPublic.seat_index) }}</b>
-              <span><i class="pearl-dot" />{{ seatPublic.pearls }} <Icon icon="mdi:key" />{{ totalKeys(seatPublic) }}</span>
+              <span :aria-label="`مروارید ${seatPublic.pearls}، کلید ${totalKeys(seatPublic)}، نشان هیولا ${seatPublic.monster_tokens_held ?? 0}`">
+                <i class="pearl-dot" aria-hidden="true" />{{ seatPublic.pearls }}
+                <Icon icon="mdi:key" aria-hidden="true" />{{ totalKeys(seatPublic) }}
+                <Icon class="player-token-icon" icon="mdi:hexagon-slice-6" aria-hidden="true" />{{ seatPublic.monster_tokens_held ?? 0 }}
+              </span>
             </div>
             <PlayerTableau
               :seatPublic="seatPublic" :lordDefs="lordDefs" :locationDefs="locationDefs"
@@ -480,7 +484,7 @@ async function doRequestSupport(race) {
     </section>
 
     <ControlLocationPanel v-if="showControlLocation" :state="state" :lordDefs="lordDefs" :locationDefs="locationDefs" :mySeat="mySeat" :roomCode="roomCode" @zoom-location="zoomLocationSlug = $event" />
-    <PendingInteractionOverlay v-if="state.pending && state.pending.type !== 'ally_buy_offer'" :pending="state.pending" :state="state" :mySeat="mySeat" :lordDefs="lordDefs" :locationDefs="locationDefs" :roomCode="roomCode" :hand="hand" :seatNames="seatNames" @zoom-lord="openLordZoom" />
+    <PendingInteractionOverlay v-if="state.pending && state.pending.type !== 'ally_buy_offer'" :pending="state.pending" :state="state" :mySeat="mySeat" :lordDefs="lordDefs" :locationDefs="locationDefs" :roomCode="roomCode" :hand="hand" :seatNames="seatNames" @zoom-lord="openLordZoom" @zoom-location="zoomLocationSlug = $event" />
     <RecruitLordPanel v-if="recruitTarget" :lordSlug="recruitTarget" :lordDef="lordDefs[recruitTarget]" :hand="hand" :myPearls="myPearls" :armedDiscount="armedSelfDiscount" :mySeat="mySeat" :roomCode="roomCode" :hasMasterOfMagic="myPublicSeat?.recruited_lords.some(lord => lord.lord_slug === 'master_of_magic' && lord.status === 'free')" :canChooseAnyRace="myPublicSeat?.recruited_lords.some(lord => lord.lord_slug === 'diplomat' && lord.status === 'free')" :trustedAlliesCount="myPublicSeat?.affiliated_allies.length ?? 0" @show-allies="expandedSeat = mySeat.seatIndex" @close="recruitTarget = null" />
     <UndoVoteOverlay v-if="state.undo_request" :undoRequest="state.undo_request" :mySeat="mySeat" :seatLabel="seatLabel" :roomCode="roomCode" />
     <LordZoomOverlay v-if="zoomLordSlug" :lordDef="lordDefs[zoomLordSlug] || { name_fa: zoomLordSlug }" :canRecruit="zoomCanRecruit" @close="zoomLordSlug = null" @recruit="confirmRecruitFromZoom" />

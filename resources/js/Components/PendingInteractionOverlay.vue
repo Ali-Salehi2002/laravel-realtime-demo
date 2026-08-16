@@ -5,6 +5,7 @@ import { Icon } from '@iconify/vue';
 import GameCard from './GameCard.vue';
 import { sendAction } from '../gameActions';
 import LordCard from './LordCard.vue';
+import LocationChoiceGrid from './LocationChoiceGrid.vue';
 
 const props = defineProps({
   pending: { type: Object, required: true },
@@ -16,7 +17,7 @@ const props = defineProps({
   hand: { type: Array, default: () => [] },
   seatNames: { type: Object, default: () => ({}) },
 });
-defineEmits(['zoom-lord']);
+defineEmits(['zoom-lord', 'zoom-location']);
 const error = ref('');
 const busy = ref(false);
 const discardIds = ref([]);
@@ -44,7 +45,6 @@ function toggleDiscard(id) {
 
 function lordName(slug) { return props.lordDefs[slug]?.name_fa || slug; }
 function locationName(slug) { return props.locationDefs[slug]?.name_fa || slug; }
-function locationDescription(slug) { return props.locationDefs[slug]?.description_fa || ''; }
 function seatName(seatIndex) { return props.seatNames[seatIndex] || `بازیکن ${formatNumber(seatIndex + 1)}`; }
 function raceName(race) { return RACE_NAMES_FA[race] || race; }
 function findLord(seatIndex, instanceId) {
@@ -356,28 +356,14 @@ watch(() => props.pending?.payload?.queue?.[0]?.seat_index, () => { discardIds.v
                 </div>
               </header>
 
-              <div class="location-options">
-                <article
-                  v-for="slug in pending.payload.drawn"
-                  :key="slug"
-                  class="location-option"
-                  :class="{ selected: drawnLocationChoice === slug }"
-                >
-                  <button
-                    type="button"
-                    class="location-select"
-                    :aria-label="`انتخاب منطقه ${locationName(slug)}`"
-                    :aria-pressed="drawnLocationChoice === slug"
-                    :disabled="busy"
-                    @click="drawnLocationChoice = slug"
-                  >
-                    <span class="location-icon" aria-hidden="true"><Icon icon="mdi:city-variant-outline" /></span>
-                    <b>{{ locationName(slug) }}</b>
-                    <small>{{ locationDescription(slug) || 'توضیحی برای این منطقه ثبت نشده است.' }}</small>
-                    <span v-if="drawnLocationChoice === slug" class="selected-mark" aria-hidden="true"><Icon icon="mdi:check-bold" /></span>
-                  </button>
-                </article>
-              </div>
+              <LocationChoiceGrid
+                :slugs="pending.payload.drawn"
+                :selectedSlug="drawnLocationChoice"
+                :locationDefs="locationDefs"
+                :busy="busy"
+                @select="drawnLocationChoice = $event"
+                @info="$emit('zoom-location', $event)"
+              />
 
               <footer class="location-picker-actions">
                 <span>{{ drawnLocationChoice ? `منطقه «${locationName(drawnLocationChoice)}» انتخاب شده` : 'هنوز منطقه‌ای انتخاب نشده است' }}</span>

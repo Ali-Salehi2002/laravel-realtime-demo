@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import { Icon } from '@iconify/vue';
 import LordCard from './LordCard.vue';
+import LocationChoiceGrid from './LocationChoiceGrid.vue';
 import { sendAction } from '../gameActions';
 
 const props = defineProps({
@@ -135,47 +136,14 @@ async function confirmTake() {
       </div>
 
       <section class="panel-section locations-section">
-        <div class="loc-row">
-          <article
-            v-for="slug in choiceLocations"
-            :key="slug"
-            class="loc-pick"
-            :class="{ selected: selectedLocationSlug === slug }"
-          >
-            <button
-              class="loc-select"
-              type="button"
-              :aria-pressed="selectedLocationSlug === slug"
-              :disabled="busy"
-              @click="selectLocation(slug)"
-            >
-              <span class="loc-visual">
-                <img
-                  v-if="locationDefs[slug]?.image_path"
-                  class="loc-image"
-                  :src="locationDefs[slug].image_path"
-                  alt=""
-                  loading="lazy"
-                >
-                <span v-else class="loc-image-fallback"><Icon icon="mdi:island-variant" /></span>
-              </span>
-              <span class="loc-copy">
-                <strong class="loc-name">{{ locationDefs[slug]?.name_fa || slug }}</strong>
-              </span>
-              <span class="selection-mark" aria-hidden="true">
-                <Icon :icon="selectedLocationSlug === slug ? 'mdi:check-circle' : 'mdi:circle-outline'" />
-              </span>
-            </button>
-            <button
-              class="info-btn"
-              type="button"
-              :title="`توضیحات ${locationDefs[slug]?.name_fa || slug}`"
-              :aria-label="`دیدن توضیحات ${locationDefs[slug]?.name_fa || slug}`"
-              @click.stop="emit('zoom-location', slug)"
-            ><Icon icon="mdi:information-outline" /></button>
-          </article>
-          <p v-if="!choiceLocations.length" class="empty-note">در حال حاضر هیچ منطقه قابل انتخابی نیست</p>
-        </div>
+        <LocationChoiceGrid
+          :slugs="choiceLocations"
+          :selectedSlug="selectedLocationSlug"
+          :locationDefs="locationDefs"
+          :busy="busy"
+          @select="selectLocation"
+          @info="emit('zoom-location', $event)"
+        />
       </section>
 
       <section v-if="!drawUsed" class="draw-block">
