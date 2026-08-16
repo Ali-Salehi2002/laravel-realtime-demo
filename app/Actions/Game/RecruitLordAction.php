@@ -47,6 +47,9 @@ class RecruitLordAction implements GameAction
         if ($distinctRaces->count() < $lord->required_race_count) {
             throw new GameActionException('Not enough different races represented.');
         }
+        if ($distinctRaces->count() > $lord->required_race_count) {
+            throw new GameActionException('Too many different races represented.');
+        }
         if ($lord->mandatory_race !== null && ! $distinctRaces->contains($lord->mandatory_race) && ! $canChooseAnyRace) {
             throw new GameActionException('Missing the required race for this Lord.');
         }

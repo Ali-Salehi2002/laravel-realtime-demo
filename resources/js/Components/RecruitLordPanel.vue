@@ -28,8 +28,17 @@ const sortedHand = computed(() => sortHand(props.hand));
 
 function toggle(cardId) {
   const i = selectedIds.value.indexOf(cardId);
-  if (i === -1) selectedIds.value.push(cardId);
-  else selectedIds.value.splice(i, 1);
+  if (i !== -1) {
+    selectedIds.value.splice(i, 1);
+    return;
+  }
+
+  const card = props.hand.find((candidate) => candidate.id === cardId);
+  if (!card || (distinctRaces.value.size >= props.lordDef.required_race_count && !distinctRaces.value.has(card.race))) {
+    return;
+  }
+
+  selectedIds.value.push(cardId);
 }
 
 function formatNumber(value) {
@@ -40,7 +49,12 @@ const selectedCards = computed(() => props.hand.filter((c) => selectedIds.value.
 const distinctRaces = computed(() => new Set(selectedCards.value.map((c) => c.race)));
 const totalValue = computed(() => selectedCards.value.reduce((sum, c) => sum + c.value, 0));
 
-const raceCountOk = computed(() => distinctRaces.value.size >= props.lordDef.required_race_count);
+const raceCountOk = computed(() => distinctRaces.value.size === props.lordDef.required_race_count);
+const isCardDisabled = (card) => (
+  !selectedIds.value.includes(card.id)
+  && distinctRaces.value.size >= props.lordDef.required_race_count
+  && !distinctRaces.value.has(card.race)
+);
 const mandatoryOk = computed(() => (
   props.canChooseAnyRace || !props.lordDef.mandatory_race || distinctRaces.value.has(props.lordDef.mandatory_race)
 ));
@@ -122,7 +136,9 @@ async function confirm() {
       <div class="hand-row">
         <div
           v-for="(card, i) in sortedHand" :key="card.id"
-          class="pickable" :class="{ selected: selectedIds.includes(card.id), 'group-start': isGroupStart(sortedHand, i) }"
+          class="pickable"
+          :class="{ selected: selectedIds.includes(card.id), disabled: isCardDisabled(card), 'group-start': isGroupStart(sortedHand, i) }"
+          :aria-disabled="isCardDisabled(card)"
           @click="toggle(card.id)"
         >
           <GameCard :race="card.race" :value="card.value" type="ally" />
@@ -414,6 +430,20 @@ async function confirm() {
   border-color: color-mix(in srgb, var(--color-amber) 68%, transparent);
   background: rgba(217, 168, 78, 0.035);
   box-shadow: 0 0 0 1px rgba(217, 168, 78, 0.16), 0 7px 16px rgba(0, 0, 0, 0.3);
+}
+
+.pickable.disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+  filter: grayscale(0.55);
+}
+
+.pickable.disabled:hover {
+  z-index: auto;
+  transform: none;
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
 }
 
 .pickable.selected {

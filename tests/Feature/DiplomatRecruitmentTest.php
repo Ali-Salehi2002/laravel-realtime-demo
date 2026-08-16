@@ -50,6 +50,25 @@ class DiplomatRecruitmentTest extends TestCase
         ]);
     }
 
+    #[Test]
+    public function a_lord_cannot_be_paid_with_more_distinct_races_than_required(): void
+    {
+        [$game, $seat] = $this->recruitmentContext([
+            $this->card('crab-card', 'crab', 2),
+            $this->card('seahorse-card', 'seahorse', 2),
+            $this->card('jellyfish-card', 'jellyfish', 2),
+            $this->card('octopus-card', 'octopus', 2),
+        ]);
+
+        $this->expectException(GameActionException::class);
+        $this->expectExceptionMessage('Too many different races represented.');
+
+        (new RecruitLordAction)->authorize($game, $seat, [
+            'lord_slug' => 'crab-lord',
+            'ally_card_ids' => ['crab-card', 'seahorse-card', 'jellyfish-card', 'octopus-card'],
+        ]);
+    }
+
     private function recruitmentContext(array $hand): array
     {
         Lord::query()->updateOrCreate(['slug' => 'crab-lord'], [
