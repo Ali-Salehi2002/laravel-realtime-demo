@@ -10,7 +10,7 @@ import seahorseIcon from '@iconify-icons/game-icons/seahorse';
 import { makeEcho } from '../echo';
 import { findMySeat } from '../seatIdentity';
 
-const props = defineProps({ roomCode: String, status: String, playerCount: Number, seats: Array, seatIdentity: Object });
+const props = defineProps({ roomCode: String, status: String, seats: Array, seatIdentity: Object });
 const page = usePage();
 
 const liveSeats = ref(props.seats.map((seat) => ({ ...seat })));
@@ -20,6 +20,9 @@ const selectedLogo = ref('octopus');
 const mySeat = ref(findMySeat(props.roomCode, props.seatIdentity));
 const joinError = ref('');
 const copied = ref(false);
+const showStartConfirmation = ref(false);
+const starting = ref(false);
+const startError = ref('');
 let echo;
 let statusPoll;
 let enteringGame = false;
@@ -30,12 +33,26 @@ const logoOptions = [
   { value: 'jellyfish', label: 'عروس دریایی', icon: jellyfishIcon },
   { value: 'seahorse', label: 'اسب دریایی', icon: seahorseIcon },
 ];
-const allClaimed = computed(() => liveSeats.value.every((seat) => seat.claimed));
 const claimedCount = computed(() => liveSeats.value.filter((seat) => seat.claimed).length);
+const roomIsFull = computed(() => claimedCount.value >= liveSeats.value.length);
+const canStart = computed(() => claimedCount.value >= 2 && Boolean(mySeat.value));
+const startButtonLabel = computed(() => {
+  if (!mySeat.value) return 'برای شروع، ابتدا به اتاق بپیوندید';
+  if (claimedCount.value < 2) return 'در انتظار بازیکن دوم';
+  return `شروع بازی با ${claimedCount.value} بازیکن`;
+});
 const startedStatuses = new Set(['active', 'final_round', 'finished']);
 
 function gameHasStarted(status) {
   return startedStatuses.has(status);
+}
+
+function handleKeydown(event) {
+  if (event.key === 'Escape') closeStartConfirmation();
+}
+
+function closeStartConfirmation() {
+  if (!starting.value) showStartConfirmation.value = false;
 }
 
 function logoOption(value, seatIndex = 0) {
@@ -91,11 +108,13 @@ onMounted(() => {
   });
 
   statusPoll = window.setInterval(checkGameStatus, 2500);
+  window.addEventListener('keydown', handleKeydown);
 });
 
 onUnmounted(() => {
   echo?.disconnect();
   if (statusPoll) window.clearInterval(statusPoll);
+  window.removeEventListener('keydown', handleKeydown);
 });
 
 function join() {
@@ -124,13 +143,32 @@ function join() {
       }
     },
     onError: (errors) => {
-      joinError.value = errors.message || 'خطا در پیوستن.';
+      joinError.value = errors.display_name || errors.logo || 'خطا در پیوستن.';
     },
   });
 }
 
-function start() {
-  router.post(`/rooms/${props.roomCode}/start`);
+function requestStart() {
+  if (!canStart.value) return;
+  startError.value = '';
+  showStartConfirmation.value = true;
+}
+
+function confirmStart() {
+  if (!canStart.value || starting.value) return;
+
+  router.post(`/rooms/${props.roomCode}/start`, {
+    confirmed: true,
+    seat_index: mySeat.value.seatIndex,
+    rejoin_token: mySeat.value.token,
+  }, {
+    onStart: () => { starting.value = true; },
+    onError: (errors) => {
+      startError.value = errors.start || 'شروع بازی ناموفق بود. دوباره تلاش کنید.';
+      showStartConfirmation.value = false;
+    },
+    onFinish: () => { starting.value = false; },
+  });
 }
 
 async function copyRoomCode() {
@@ -198,7 +236,7 @@ async function copyRoomCode() {
           </div>
 
           <div class="join-dock">
-            <form v-if="!mySeat" @submit.prevent="join">
+            <form v-if="!mySeat && !roomIsFull" @submit.prevent="join">
               <div class="logo-picker" role="radiogroup" aria-label="انتخاب نماد">
                 <button
                   v-for="option in logoOptions"
@@ -218,17 +256,37 @@ async function copyRoomCode() {
               </div>
               <p v-if="joinError" class="inline-error">{{ joinError }}</p>
             </form>
-            <div v-else class="joined-message">
-              <span>✓</span><div><b>شما به خدمه پیوستید</b><small>پس از تکمیل صندلی‌ها، بازی آماده‌ی آغاز است</small></div>
+            <div v-else-if="mySeat" class="joined-message">
+              <span>✓</span><div><b>شما به خدمه پیوستید</b><small>از ۲ بازیکن می‌توانید شروع کنید؛ ظرفیت اتاق ۵ نفر است.</small></div>
+            </div>
+            <div v-else class="joined-message room-full-message">
+              <span>!</span><div><b>اتاق تکمیل است</b><small>هر پنج جایگاه گرفته شده است.</small></div>
             </div>
           </div>
 
-          <button v-if="liveStatus !== 'active'" class="start-game" type="button" :disabled="!allClaimed" @click="start">
-            شروع
+          <button v-if="liveStatus !== 'active'" class="start-game" type="button" :disabled="!canStart" @click="requestStart">
+            {{ startButtonLabel }}
           </button>
+          <p v-if="startError" class="start-error" role="alert">{{ startError }}</p>
         </section>
       </div>
     </section>
+
+    <div v-if="showStartConfirmation" class="confirm-backdrop" @click.self="closeStartConfirmation">
+      <section class="confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-description">
+        <span class="confirm-icon" aria-hidden="true">!</span>
+        <h2 id="confirm-title">از شروع بازی مطمئنید؟</h2>
+        <p id="confirm-description">
+          بازی با <b>{{ claimedCount }}</b> بازیکن آغاز می‌شود و پس از شروع، بازیکن جدیدی نمی‌تواند وارد شود.
+        </p>
+        <div class="confirm-actions">
+          <button type="button" class="cancel-start" :disabled="starting" @click="closeStartConfirmation">فعلاً نه</button>
+          <button type="button" class="confirm-start" :disabled="starting" autofocus @click="confirmStart">
+            {{ starting ? 'در حال شروع…' : 'بله، شروع شود' }}
+          </button>
+        </div>
+      </section>
+    </div>
   </main>
 </template>
 
@@ -243,11 +301,13 @@ async function copyRoomCode() {
 .lobby-layout { direction:rtl; } .crew-panel { border:1px solid rgba(76,164,159,.29);border-radius:15px;background:linear-gradient(135deg,rgba(255,255,255,.035),transparent 38%),rgba(6,22,30,.9);box-shadow:0 25px 65px rgba(0,0,0,.36),inset 0 1px rgba(255,255,255,.035);backdrop-filter:blur(18px);position:relative;padding:20px 24px 22px; } .crew-panel::before { content:"";position:absolute;top:-1px;left:30%;right:30%;height:1px;background:linear-gradient(90deg,transparent,var(--color-teal),transparent);opacity:.5; }
 .room-strip { min-height:62px;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:9px 12px 9px 10px;border:1px solid rgba(54,112,119,.28);border-radius:9px;background:rgba(1,9,13,.52); } .tiny-label { display:block;color:#668187;font-size:8px;letter-spacing:.04em; } .code-line { display:flex;align-items:center;gap:12px;margin-top:3px;direction:ltr; } .code-line b { color:var(--color-teal);font:600 20px/1.1 var(--font-mono);letter-spacing:.18em;text-shadow:0 0 15px rgba(77,229,208,.25); } .code-line span{color:#355a61;letter-spacing:2px}.copy-button{height:34px;display:flex;align-items:center;gap:7px;padding:0 12px;border:1px solid rgba(77,229,208,.28);border-radius:6px;color:#8ab8b5;background:rgba(77,229,208,.04);font-size:9px;cursor:pointer}.copy-glyph{color:var(--color-teal);font-size:13px}
 .crew-title-row{display:flex;align-items:flex-end;justify-content:space-between;margin:20px 2px 11px}.crew-title-row h2{margin:2px 0 0;font-size:15px;color:#e7efec}.seat-count{direction:ltr;color:#688489;font:12px var(--font-mono)}.seat-count b{color:var(--color-teal)}
-.seat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:9px;direction:rtl}.seat-card{min-width:0;height:148px;position:relative;display:flex;flex-direction:column;align-items:center;padding:11px 8px 9px;border:1px solid rgba(64,112,119,.28);border-radius:9px;background:linear-gradient(180deg,rgba(16,48,59,.62),rgba(3,15,21,.66));overflow:hidden}.seat-card::after{content:"";position:absolute;inset:auto 0 0;height:38%;opacity:.12;background:radial-gradient(circle at 50% 100%,var(--seat-color,var(--color-teal)),transparent 70%)}.seat-card.claimed{--seat-color:#536baa;border-color:color-mix(in srgb,var(--seat-color) 52%,#4d7d81)}.seat-card.crab{--seat-color:#b9564d}.seat-card.jellyfish{--seat-color:#9169c0}.seat-card.seahorse{--seat-color:#b49a51}.seat-card.mine{border-color:var(--color-amber);box-shadow:inset 0 0 16px rgba(217,168,78,.07)}
+.seat-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;direction:rtl}.seat-card{min-width:0;height:148px;position:relative;display:flex;flex-direction:column;align-items:center;padding:11px 8px 9px;border:1px solid rgba(64,112,119,.28);border-radius:9px;background:linear-gradient(180deg,rgba(16,48,59,.62),rgba(3,15,21,.66));overflow:hidden}.seat-card::after{content:"";position:absolute;inset:auto 0 0;height:38%;opacity:.12;background:radial-gradient(circle at 50% 100%,var(--seat-color,var(--color-teal)),transparent 70%)}.seat-card.claimed{--seat-color:#536baa;border-color:color-mix(in srgb,var(--seat-color) 52%,#4d7d81)}.seat-card.crab{--seat-color:#b9564d}.seat-card.jellyfish{--seat-color:#9169c0}.seat-card.seahorse{--seat-color:#b49a51}.seat-card.mine{border-color:var(--color-amber);box-shadow:inset 0 0 16px rgba(217,168,78,.07)}
 .seat-number{position:absolute;top:7px;right:8px;color:#3d5b62;font:8px var(--font-mono)}.porthole{width:65px;height:65px;position:relative;display:grid;place-items:center;margin-bottom:6px;border:2px solid color-mix(in srgb,var(--seat-color,#36545b) 55%,#5c7b80);border-radius:50%;color:#f3e4b7;background:radial-gradient(circle at 35% 27%,rgba(255,255,255,.09),rgba(8,25,32,.45) 34%,#020a0e 72%);box-shadow:inset 0 0 16px rgba(0,0,0,.75),0 0 13px color-mix(in srgb,var(--seat-color,#000) 18%,transparent)}.porthole-rim{position:absolute;inset:4px;border:1px dashed color-mix(in srgb,var(--seat-color,#5d7a80) 48%,transparent);border-radius:50%;opacity:.7}.seat-creature{width:37px;height:37px;filter:drop-shadow(0 0 7px color-mix(in srgb,var(--seat-color) 60%,transparent))}.waiting-mark{color:#3d5c63;font:300 23px Arial}.seat-card strong{max-width:100%;color:#e6eeeb;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.seat-status{margin-top:2px;color:#607d82;font-size:7px}.status-light{position:absolute;left:8px;top:8px;width:4px;height:4px;border-radius:50%;background:#365159}.claimed .status-light{background:var(--color-teal);box-shadow:0 0 7px var(--color-teal)}
 .join-dock{min-height:87px;margin-top:13px;padding:12px;border-top:1px solid rgba(62,111,117,.22);border-radius:0 0 8px 8px;background:linear-gradient(180deg,rgba(0,0,0,.05),rgba(1,9,13,.28))}.join-dock form{display:grid;grid-template-columns:auto 1fr;gap:13px;align-items:center}.logo-picker{display:flex;gap:6px;direction:ltr}.logo-picker button{width:39px;height:39px;display:grid;place-items:center;border:1px solid rgba(62,112,119,.38);border-radius:50%;color:#668187;background:rgba(1,8,12,.68);cursor:pointer;transition:border-color .18s,color .18s,background .18s,transform .18s}.logo-picker button:hover{color:#a8d5d1;border-color:rgba(77,229,208,.55);transform:translateY(-1px)}.logo-picker button.selected{color:var(--color-amber-bright);border-color:var(--color-amber);background:rgba(217,168,78,.1);box-shadow:0 0 12px rgba(217,168,78,.12)}.logo-picker svg{width:22px;height:22px}.name-field{height:43px;display:flex;direction:rtl;border:1px solid rgba(62,112,119,.38);border-radius:7px;background:rgba(1,8,12,.68);overflow:hidden}.name-field:focus-within{border-color:var(--color-teal);box-shadow:0 0 0 3px rgba(77,229,208,.07)}.name-field.has-error{border-color:#b9564d}.name-field input{flex:1;min-width:0;padding:0 12px;border:0;outline:0;color:var(--color-pearl);background:transparent;font-size:11px}.name-field button{display:flex;align-items:center;gap:9px;padding:0 15px;border:0;color:#161108;background:linear-gradient(135deg,#f0cf79,#b97b2f);font-size:10px;font-weight:700;cursor:pointer}.inline-error{grid-column:2;margin:-8px 3px 0;color:#d8776f;font-size:8px}.joined-message{min-height:60px;display:flex;align-items:center;justify-content:center;gap:10px;color:#9eddd3}.joined-message>span{width:28px;height:28px;display:grid;place-items:center;border:1px solid rgba(77,229,208,.45);border-radius:50%;color:var(--color-teal)}.joined-message b,.joined-message small{display:block}.joined-message b{font-size:11px}.joined-message small{margin-top:2px;color:#617f83;font-size:8px}
-.start-game{width:100%;min-height:43px;margin-top:14px;display:flex;align-items:center;justify-content:center;border:1px solid #e2bb61;border-radius:7px;color:#1c1508;background:linear-gradient(135deg,#f0cf79,#b77a2f);font-size:10px;font-weight:700;cursor:pointer}.start-game:disabled{border-color:#304b50;color:#587075;background:rgba(27,51,58,.45);cursor:not-allowed}
+.start-game{width:100%;min-height:43px;margin-top:14px;display:flex;align-items:center;justify-content:center;border:1px solid #e2bb61;border-radius:7px;color:#1c1508;background:linear-gradient(135deg,#f0cf79,#b77a2f);font-size:10px;font-weight:700;cursor:pointer}.start-game:disabled{border-color:#304b50;color:#587075;background:rgba(27,51,58,.45);cursor:not-allowed}.start-game:focus-visible,.confirm-actions button:focus-visible{outline:2px solid var(--color-teal);outline-offset:3px}.start-error{margin:9px 2px 0;color:#e2847c;font-size:9px;text-align:center}
+.confirm-backdrop{position:fixed;inset:0;z-index:50;display:grid;place-items:center;padding:18px;background:rgba(0,5,8,.78);backdrop-filter:blur(7px)}.confirm-dialog{width:min(420px,100%);padding:25px 24px 22px;border:1px solid rgba(217,168,78,.5);border-radius:14px;background:radial-gradient(circle at 50% 0%,rgba(217,168,78,.1),transparent 42%),#071820;box-shadow:0 28px 80px rgba(0,0,0,.65);text-align:center}.confirm-icon{width:42px;height:42px;margin:0 auto 12px;display:grid;place-items:center;border:1px solid rgba(217,168,78,.55);border-radius:50%;color:var(--color-amber-bright);background:rgba(217,168,78,.08);font:700 18px Georgia,serif}.confirm-dialog h2{margin:0;color:#f2ead5;font-size:18px}.confirm-dialog p{margin:10px auto 20px;color:#8fa6a7;font-size:10px;line-height:1.9}.confirm-dialog p b{color:var(--color-teal)}.confirm-actions{display:grid;grid-template-columns:1fr 1.35fr;gap:9px}.confirm-actions button{min-height:43px;border-radius:7px;font-size:10px;font-weight:700;cursor:pointer}.confirm-actions button:disabled{opacity:.55;cursor:wait}.cancel-start{border:1px solid rgba(90,130,133,.36);color:#8ba2a3;background:rgba(255,255,255,.025)}.confirm-start{border:1px solid #e2bb61;color:#1c1508;background:linear-gradient(135deg,#f0cf79,#b77a2f)}
 @keyframes rise{0%{transform:translateY(30px) scale(.7);opacity:0}15%{opacity:1}100%{transform:translateY(-70vh) scale(1.15);opacity:0}}
+@media(max-width:820px){.seat-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:620px){.stage{padding:18px 13px 24px}.crew-panel{padding:16px 13px 17px}.seat-grid{grid-template-columns:repeat(2,1fr)}.seat-card{height:140px}.join-dock form{grid-template-columns:1fr}.logo-picker{justify-content:center}.inline-error{grid-column:1}.room-strip{align-items:flex-start}.code-line b{font-size:17px}.copy-button{flex:0 0 auto}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 </style>

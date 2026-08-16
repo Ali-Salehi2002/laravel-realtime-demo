@@ -13,17 +13,16 @@ class RoomSettingsTest extends TestCase
         $game = new Game([
             'room_code' => 'ABYSS',
             'status' => 'lobby',
-            'player_count' => 4,
+            'player_count' => 5,
         ]);
 
         $this->mock(GameSetupService::class)
             ->shouldReceive('createRoom')
             ->once()
-            ->with(4, ['disable_seven_lords_trigger' => true])
+            ->with(['disable_seven_lords_trigger' => true])
             ->andReturn($game);
 
         $this->post(route('rooms.create'), [
-            'player_count' => 4,
             'disable_seven_lords_trigger' => true,
         ])->assertRedirect(route('rooms.lobby', ['roomCode' => 'ABYSS']));
     }

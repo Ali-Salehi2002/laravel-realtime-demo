@@ -3,8 +3,8 @@
 namespace App\Services\Game;
 
 use App\Models\Game;
-use App\Models\Lord;
 use App\Models\LocationTile;
+use App\Models\Lord;
 use App\Support\Game\DeckFactory;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -13,17 +13,21 @@ use RuntimeException;
 
 class GameSetupService
 {
-    public function createRoom(int $playerCount, array $settings = []): Game
+    public const MIN_PLAYERS = 2;
+
+    public const MAX_PLAYERS = 5;
+
+    public function createRoom(array $settings = []): Game
     {
-        return DB::transaction(function () use ($playerCount, $settings) {
+        return DB::transaction(function () use ($settings) {
             $game = Game::create([
                 'room_code' => $this->generateRoomCode(),
                 'status' => 'lobby',
-                'player_count' => $playerCount,
+                'player_count' => self::MAX_PLAYERS,
                 'state' => ['settings' => $settings],
             ]);
 
-            for ($i = 0; $i < $playerCount; $i++) {
+            for ($i = 0; $i < self::MAX_PLAYERS; $i++) {
                 $game->seats()->create([
                     'seat_index' => $i,
                     'display_name' => null,
@@ -42,7 +46,13 @@ class GameSetupService
     public function claimSeat(Game $game, string $displayName, string $logo): array
     {
         return DB::transaction(function () use ($game, $displayName, $logo) {
-            $seat = $game->seats()->whereNull('rejoin_token_hash')->lockForUpdate()->orderBy('seat_index')->first();
+            $lockedGame = Game::query()->lockForUpdate()->findOrFail($game->getKey());
+
+            if ($lockedGame->hasStarted()) {
+                throw new RuntimeException('This game has already started.');
+            }
+
+            $seat = $lockedGame->seats()->whereNull('rejoin_token_hash')->lockForUpdate()->orderBy('seat_index')->first();
             if (! $seat) {
                 throw new RuntimeException('This room is full.');
             }
@@ -61,64 +71,84 @@ class GameSetupService
 
     public function startGame(Game $game): void
     {
-        if ($game->seats()->whereNull('rejoin_token_hash')->exists()) {
-            throw new RuntimeException('All seats must be claimed before starting.');
-        }
+        DB::transaction(function () use ($game) {
+            $game = Game::query()->lockForUpdate()->findOrFail($game->getKey());
 
-        $settings = $game->state['settings'] ?? []; // preserved from createRoom — startGame() overwrites state wholesale otherwise
+            if ($game->hasStarted()) {
+                throw new RuntimeException('This game has already started.');
+            }
 
-        $lordSlugs = Lord::pluck('slug')->shuffle()->values();
-        $locationSlugs = LocationTile::pluck('slug')->shuffle()->values();
+            $claimedSeats = $game->seats()
+                ->whereNotNull('rejoin_token_hash')
+                ->lockForUpdate()
+                ->orderBy('seat_index')
+                ->get();
+            $playerCount = $claimedSeats->count();
 
-        if ($lordSlugs->count() < 6 || $locationSlugs->isEmpty()) {
-            throw new RuntimeException('Game reference data is missing. Run the database migrations before starting a room.');
-        }
+            if ($playerCount < self::MIN_PLAYERS) {
+                throw new RuntimeException('At least two players are required to start.');
+            }
 
-        $court = $lordSlugs->splice(0, 6)->values()->all();
-        $availableLocations = [$locationSlugs->shift()];
+            if ($playerCount > self::MAX_PLAYERS) {
+                throw new RuntimeException('A room can have at most five players.');
+            }
 
-        $seatsPublic = $game->seats()->orderBy('seat_index')->get()->map(fn ($seat) => [
-            'seat_index' => $seat->seat_index,
-            'logo' => $seat->logo,
-            'pearls' => 1,
-            'free_keys' => 0,
-            'affiliated_allies' => [],
-            'recruited_lords' => [],
-            'controlled_locations' => [],
-            'monster_tokens_held' => 0,
-        ])->all();
+            $game->seats()->whereNull('rejoin_token_hash')->delete();
 
-        $game->update([
-            'status' => 'active',
-            'state' => [
-                'settings' => $settings,
-                'board' => [
-                    'lord_deck' => $lordSlugs->values()->all(),
-                    'court' => $court,
-                    'exploration_deck' => DeckFactory::buildExplorationDeck(),
-                    'exploration_discard' => [],
-                    'exploration_track' => [],
-                    'council' => array_fill_keys(['octopus', 'crab', 'seahorse', 'jellyfish', 'nautilus'], []),
-                    'location_deck' => $locationSlugs->values()->all(),
-                    'available_locations' => $availableLocations,
-                    'threat_track_position' => 1,
-                    'key_pool_remaining' => 10,
-                    'monster_token_bag' => DeckFactory::buildMonsterTokenBag(),
-                    'monster_tokens_drawn' => [],
-                    'undo_request' => null,
+            $settings = $game->state['settings'] ?? [];
+            $lordSlugs = Lord::pluck('slug')->shuffle()->values();
+            $locationSlugs = LocationTile::pluck('slug')->shuffle()->values();
+
+            if ($lordSlugs->count() < 6 || $locationSlugs->isEmpty()) {
+                throw new RuntimeException('Game reference data is missing. Run the database migrations before starting a room.');
+            }
+
+            $court = $lordSlugs->splice(0, 6)->values()->all();
+            $availableLocations = [$locationSlugs->shift()];
+            $seatsPublic = $claimedSeats->map(fn ($seat) => [
+                'seat_index' => $seat->seat_index,
+                'logo' => $seat->logo,
+                'pearls' => 1,
+                'free_keys' => 0,
+                'affiliated_allies' => [],
+                'recruited_lords' => [],
+                'controlled_locations' => [],
+                'monster_tokens_held' => 0,
+            ])->all();
+
+            $game->update([
+                'player_count' => $playerCount,
+                'status' => 'active',
+                'state' => [
+                    'settings' => $settings,
+                    'board' => [
+                        'lord_deck' => $lordSlugs->values()->all(),
+                        'court' => $court,
+                        'exploration_deck' => DeckFactory::buildExplorationDeck(),
+                        'exploration_discard' => [],
+                        'exploration_track' => [],
+                        'council' => array_fill_keys(['octopus', 'crab', 'seahorse', 'jellyfish', 'nautilus'], []),
+                        'location_deck' => $locationSlugs->values()->all(),
+                        'available_locations' => $availableLocations,
+                        'threat_track_position' => 1,
+                        'key_pool_remaining' => 10,
+                        'monster_token_bag' => DeckFactory::buildMonsterTokenBag(),
+                        'monster_tokens_drawn' => [],
+                        'undo_request' => null,
+                    ],
+                    'turn' => [
+                        'active_seat' => random_int(0, $playerCount - 1),
+                        'phase' => 'plot_at_court',
+                        'purchases_this_turn' => [],
+                        'current_price' => 1,
+                        'activated_this_turn' => [],
+                    ],
+                    'armed_abilities' => [],
+                    'pending' => null,
+                    'seats_public' => $seatsPublic,
                 ],
-                'turn' => [
-                    'active_seat' => random_int(0, $game->player_count - 1),
-                    'phase' => 'plot_at_court',
-                    'purchases_this_turn' => [],
-                    'current_price' => 1,
-                    'activated_this_turn' => [],
-                ],
-                'armed_abilities' => [],
-                'pending' => null,
-                'seats_public' => $seatsPublic,
-            ],
-        ]);
+            ]);
+        });
     }
 
     private function generateRoomCode(): string

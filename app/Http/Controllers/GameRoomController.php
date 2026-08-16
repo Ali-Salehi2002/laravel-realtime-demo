@@ -20,10 +20,9 @@ class GameRoomController extends Controller
     public function create(Request $request)
     {
         $data = $request->validate([
-            'player_count' => ['required', 'integer', 'min:2', 'max:4'],
             'disable_seven_lords_trigger' => ['sometimes', 'boolean'],
         ]);
-        $game = $this->setup->createRoom($data['player_count'], [
+        $game = $this->setup->createRoom([
             'disable_seven_lords_trigger' => (bool) ($data['disable_seven_lords_trigger'] ?? false),
         ]);
 
@@ -41,7 +40,6 @@ class GameRoomController extends Controller
         return Inertia::render('Lobby', [
             'roomCode' => $game->room_code,
             'status' => $game->status,
-            'playerCount' => $game->player_count,
             'seatIdentity' => $request->session()->get("seat_identity:{$roomCode}"),
             'seats' => $game->seats()->orderBy('seat_index')->get(['seat_index', 'display_name', 'logo'])
                 ->map(fn ($s) => [
@@ -84,12 +82,30 @@ class GameRoomController extends Controller
         return back()->with('rejoin_token', $result['token'])->with('claimed_seat_index', $result['seat_index']);
     }
 
-    public function start(string $roomCode)
+    public function start(Request $request, string $roomCode)
     {
+        $data = $request->validate([
+            'confirmed' => ['accepted'],
+            'seat_index' => ['required', 'integer', 'min:0', 'max:4'],
+            'rejoin_token' => ['required', 'string'],
+        ]);
         $game = Game::where('room_code', $roomCode)->firstOrFail();
-        $this->setup->startGame($game);
+        $seat = $game->seats()->where('seat_index', $data['seat_index'])->first();
 
-        event(new GameStateUpdated($roomCode, $game->fresh()->state, 0, ['type' => 'game_started'], $game->fresh()->status));
+        if (! $seat?->rejoin_token_hash || ! Hash::check($data['rejoin_token'], $seat->rejoin_token_hash)) {
+            throw ValidationException::withMessages([
+                'start' => ['Only a player in this room can start the game.'],
+            ]);
+        }
+
+        try {
+            $this->setup->startGame($game);
+        } catch (\RuntimeException $e) {
+            throw ValidationException::withMessages(['start' => [$e->getMessage()]]);
+        }
+
+        $freshGame = $game->fresh();
+        event(new GameStateUpdated($roomCode, $freshGame->state, 0, ['type' => 'game_started'], $freshGame->status));
 
         return redirect()->route('rooms.play', ['roomCode' => $roomCode]);
     }

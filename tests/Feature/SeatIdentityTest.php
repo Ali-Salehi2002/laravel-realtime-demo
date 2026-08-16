@@ -18,7 +18,7 @@ class SeatIdentityTest extends TestCase
     {
         Event::fake([SeatClaimed::class]);
 
-        $game = app(GameSetupService::class)->createRoom(2);
+        $game = app(GameSetupService::class)->createRoom();
         $lobbyUrl = route('rooms.lobby', ['roomCode' => $game->room_code]);
 
         $joinResponse = $this->from($lobbyUrl)->post(route('rooms.join', ['roomCode' => $game->room_code]), [

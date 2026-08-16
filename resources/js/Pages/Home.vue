@@ -8,7 +8,6 @@ import nautilusIcon from '@iconify-icons/game-icons/nautilus-shell';
 import octopusIcon from '@iconify-icons/game-icons/octopus';
 import seahorseIcon from '@iconify-icons/game-icons/seahorse';
 
-const playerCount = ref(4);
 const joinCode = ref('');
 const showSettings = ref(false);
 const disableSevenLordsTrigger = ref(true);
@@ -23,7 +22,6 @@ const showcase = [
 
 function createRoom() {
   router.post('/rooms', {
-    player_count: playerCount.value,
     disable_seven_lords_trigger: disableSevenLordsTrigger.value,
   });
 }
@@ -79,16 +77,12 @@ function joinRoom() {
             <h2>اتاق جدید</h2>
           </div>
 
-          <label class="field-label">تعداد بازیکنان</label>
-          <div class="segmented" role="group" aria-label="تعداد بازیکنان">
-            <button
-              v-for="count in [2, 3, 4]"
-              :key="count"
-              type="button"
-              :class="{ active: playerCount === count }"
-              :aria-pressed="playerCount === count"
-              @click="playerCount = count"
-            ><b>{{ count }}</b><span>نفر</span></button>
+          <div class="room-capacity">
+            <Icon icon="mdi:account-group-outline" aria-hidden="true" />
+            <div>
+              <b>۲ تا ۵ بازیکن</b>
+              <span>اتاق را بسازید؛ بازی پس از پیوستن دو بازیکن آماده‌ی شروع است.</span>
+            </div>
           </div>
 
           <button class="settings-toggle" type="button" :aria-expanded="showSettings" @click="showSettings = !showSettings">
@@ -176,10 +170,10 @@ function joinRoom() {
 .panel-glint { position:absolute; top:-1px; left:30%; right:30%; height:1px; background:linear-gradient(90deg,transparent,var(--color-teal),transparent); opacity:.55; }
 .lobby-block { display:flex; min-width:0; flex-direction:column; padding:2px 8px; } .section-heading { display:flex; gap:12px; align-items:center; margin-bottom:24px; padding-bottom:14px; border-bottom:1px solid rgba(70,125,130,.18); text-align:right; } .heading-icon { width:38px; height:38px; flex:0 0 auto; display:grid; place-items:center; padding-top:1px; border:1px solid rgba(217,168,78,.42); border-radius:10px; color:var(--color-amber-bright); font-size:13px; line-height:1; background:rgba(217,168,78,.06); box-shadow:inset 0 0 14px rgba(217,168,78,.04); } .heading-icon.cyan { color:var(--color-teal); border-color:rgba(77,229,208,.36); background:rgba(77,229,208,.045); box-shadow:inset 0 0 14px rgba(77,229,208,.04); }
 .section-heading h2 { margin:0; color:#edf5f2; font-size:18px; font-weight:700; } .field-label { display:block; margin-bottom:9px; color:#acbdbd; font-size:11px; font-weight:600; }
-.segmented { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; padding:5px; direction:rtl; border:1px solid rgba(70,130,137,.3); border-radius:10px; background:rgba(1,8,12,.72); box-shadow:inset 0 1px 8px rgba(0,0,0,.2); } .segmented button { min-height:52px; border:1px solid transparent; border-radius:7px; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; padding:0 10px; background:transparent; color:#718a8f; transition:.2s ease; } .segmented button b { display:block; font:600 19px/1 Georgia,serif; } .segmented button span { display:block; font-size:8px; line-height:1; } .segmented button:hover { color:var(--color-pearl); background:rgba(77,229,208,.05); } .segmented button.active { border-color:rgba(217,168,78,.55); color:var(--color-amber-bright); background:linear-gradient(180deg,rgba(217,168,78,.16),rgba(217,168,78,.045)); box-shadow:0 4px 12px rgba(0,0,0,.16),inset 0 1px rgba(255,255,255,.04); }
+.room-capacity { min-height:64px; display:flex; align-items:center; gap:12px; padding:11px 13px; border:1px solid rgba(77,229,208,.22); border-radius:10px; background:linear-gradient(135deg,rgba(77,229,208,.075),rgba(1,8,12,.54)); } .room-capacity > svg { width:27px; height:27px; flex:0 0 auto; color:var(--color-teal); } .room-capacity b,.room-capacity span { display:block; } .room-capacity b { color:#dfece8; font-size:12px; } .room-capacity span { margin-top:4px; color:#78979a; font-size:9px; line-height:1.7; }
 .settings-toggle { width:100%; min-height:44px; margin:18px 0 4px; padding:10px 9px; display:flex; align-items:center; gap:9px; border:1px solid transparent; border-radius:8px; background:rgba(77,229,208,.018); color:#78969a; font-size:10px; line-height:1.5; cursor:pointer; } .settings-toggle:hover { border-color:rgba(77,229,208,.14); color:var(--color-teal); background:rgba(77,229,208,.035); } .settings-icon { width:17px; height:17px; flex:0 0 auto; color:#668a8e; } .chevron { width:18px; height:18px; flex:0 0 auto; margin-right:auto; transition:transform .2s ease; } .chevron.open { transform:rotate(180deg); }
 .settings-drawer { display:grid; grid-template-rows:0fr; opacity:0; transition:grid-template-rows .25s,opacity .2s; } .settings-drawer.open { grid-template-rows:1fr; opacity:1; } .settings-inner { min-height:0; overflow:hidden; } .check-field { display:flex; align-items:center; gap:9px; margin:5px 0 12px; padding:10px 9px; border:1px solid rgba(70,125,130,.2); border-radius:7px; background:rgba(1,8,12,.34); color:#91a8aa; font-size:9px; line-height:1.8; cursor:pointer; } .check-field input { position:absolute; opacity:0; } .custom-check { width:17px; height:17px; flex:0 0 auto; display:grid; place-items:center; border:1px solid #35565d; border-radius:4px; color:transparent; line-height:1; } .check-field input:checked + .custom-check { background:var(--color-teal-dim); border-color:var(--color-teal); color:var(--color-abyss); }
-.primary-button,.secondary-button { width:100%; min-height:50px; margin-top:auto; display:flex; align-items:center; justify-content:center; gap:12px; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer; transition:.2s ease; } .primary-button { border:1px solid #e9c66c; color:#1d170b; background:linear-gradient(135deg,#f0cf79,#b97b2f); box-shadow:0 8px 24px rgba(183,119,38,.2); } .secondary-button { border:1px solid rgba(77,229,208,.62); color:var(--color-teal); background:linear-gradient(180deg,rgba(77,229,208,.1),rgba(77,229,208,.025)); } .primary-button:hover,.secondary-button:not(:disabled):hover { transform:translateY(-2px); filter:brightness(1.08); } .secondary-button:disabled { opacity:.38; cursor:not-allowed; } .primary-button:focus-visible,.secondary-button:focus-visible,.segmented button:focus-visible,.settings-toggle:focus-visible { outline:2px solid var(--color-teal); outline-offset:3px; } .arrow { font:16px Arial,sans-serif; }
+.primary-button,.secondary-button { width:100%; min-height:50px; margin-top:auto; display:flex; align-items:center; justify-content:center; gap:12px; border-radius:8px; font-size:12px; font-weight:700; cursor:pointer; transition:.2s ease; } .primary-button { border:1px solid #e9c66c; color:#1d170b; background:linear-gradient(135deg,#f0cf79,#b97b2f); box-shadow:0 8px 24px rgba(183,119,38,.2); } .secondary-button { border:1px solid rgba(77,229,208,.62); color:var(--color-teal); background:linear-gradient(180deg,rgba(77,229,208,.1),rgba(77,229,208,.025)); } .primary-button:hover,.secondary-button:not(:disabled):hover { transform:translateY(-2px); filter:brightness(1.08); } .secondary-button:disabled { opacity:.38; cursor:not-allowed; } .primary-button:focus-visible,.secondary-button:focus-visible,.settings-toggle:focus-visible { outline:2px solid var(--color-teal); outline-offset:3px; } .arrow { font:16px Arial,sans-serif; }
 .divider { display:flex; align-items:center; justify-content:center; position:relative; } .divider::before { content:""; position:absolute; top:0; bottom:0; width:1px; background:linear-gradient(transparent,rgba(77,146,150,.28) 20%,rgba(77,146,150,.28) 80%,transparent); } .divider span { position:relative; z-index:1; display:grid; place-items:center; width:24px; height:24px; border-radius:50%; border:1px solid rgba(77,146,150,.25); background:#071921; color:#5f7f84; font-size:8px; }
 .code-field { height:55px; display:flex; align-items:center; direction:ltr; padding:0 15px; border:1px solid rgba(62,114,122,.44); border-radius:9px; background:rgba(1,8,12,.74); transition:.2s; } .code-field:focus-within { border-color:var(--color-teal); box-shadow:0 0 0 3px rgba(77,229,208,.08); } .code-field > span { color:#3f686e; font:17px monospace; } .code-field input { width:100%; min-width:0; border:0; outline:0; color:var(--color-pearl); background:transparent; text-align:center; direction:ltr; font:600 17px/1.2 var(--font-mono); letter-spacing:.16em; text-transform:uppercase; } .code-field input::placeholder { color:#315159; opacity:.65; } .field-hint { margin:7px 2px 15px; color:#5e7d82; font-size:8px; text-align:right; }
 @keyframes rise { 0% { transform:translateY(30px) scale(.7); opacity:0; } 15% { opacity:1; } 100% { transform:translateY(-70vh) scale(1.15); opacity:0; } }
@@ -219,8 +213,7 @@ function joinRoom() {
   .section-heading { margin-bottom:16px; padding-bottom:10px; }
   .section-heading h2 { font-size:17px; }
   .field-label { margin-bottom:8px; font-size:11px; }
-  .segmented button { min-height:52px; }
-  .segmented button b { font-size:21px; }
+  .room-capacity { min-height:68px; }
   .settings-toggle { min-height:48px; margin-top:9px; padding-inline:8px; font-size:11px; }
   .check-field { min-height:52px; margin-bottom:8px; font-size:10px; }
   .primary-button,.secondary-button { min-height:52px; margin-top:14px; font-size:13px; touch-action:manipulation; }
@@ -237,7 +230,7 @@ function joinRoom() {
   .code-field { height:56px; }
   .code-field input { font-size:18px; }
   .field-hint { margin-top:8px; font-size:9px; }
-  .segmented button,.settings-toggle,.check-field,.code-field input { touch-action:manipulation; }
+  .settings-toggle,.check-field,.code-field input { touch-action:manipulation; }
 }
 @media (max-width:360px) {
   .home { padding-right:max(9px,env(safe-area-inset-right)); padding-left:max(9px,env(safe-area-inset-left)); }
@@ -247,7 +240,7 @@ function joinRoom() {
 }
 @media (hover:none) {
   .fan-item:hover { transform:rotate(var(--rotate)); filter:drop-shadow(0 12px 12px rgba(0,0,0,.45)); z-index:calc(var(--card-index) + 1); }
-  .primary-button:active,.secondary-button:not(:disabled):active,.segmented button:active,.settings-toggle:active { transform:scale(.985); }
+  .primary-button:active,.secondary-button:not(:disabled):active,.settings-toggle:active { transform:scale(.985); }
 }
 @media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; transition-duration:.01ms !important; } }
 </style>
