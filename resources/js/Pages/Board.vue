@@ -267,7 +267,7 @@ async function doRequestSupport(race) {
 <template>
   <div v-if="toastMessage" class="game-toast show">{{ toastMessage }}</div>
 
-  <main v-if="state" class="play-shell" dir="rtl">
+  <main v-if="state" class="play-shell" :class="{ spectator: !mySeat }" dir="rtl">
     <header class="play-topbar">
       <div class="room-id"><span>اتاق</span><b>#{{ roomCode }}</b></div>
       <div class="turn-pill" :class="{ mine: isMyTurn }"><i /><small>نوبت</small><strong>{{ seatLabel(activeSeatIndex) }}</strong></div>
@@ -302,23 +302,25 @@ async function doRequestSupport(race) {
 
         <section class="play-panel locations-panel">
           <header><b>مناطق</b><small>{{ state.board.available_locations.length }} منطقه رو شده</small></header>
-          <button
-            v-for="slug in state.board.available_locations" :key="slug"
-            @click="zoomLocationSlug = slug"
-          >
-            <img
-              v-if="locationDefs[slug]?.image_path"
-              :src="locationDefs[slug].image_path"
-              alt=""
-              loading="lazy"
+          <div class="location-strip">
+            <button
+              v-for="slug in state.board.available_locations" :key="slug"
+              @click="zoomLocationSlug = slug"
             >
-            <span class="location-copy">
-              <b>{{ locationDefs[slug]?.name_fa || slug }}</b>
-              <small>مشاهده جزئیات</small>
-            </span>
-            <span class="location-arrow">←</span>
-          </button>
-          <p v-if="!state.board.available_locations.length" class="empty-state">منطقه‌ای فعال نیست</p>
+              <img
+                v-if="locationDefs[slug]?.image_path"
+                :src="locationDefs[slug].image_path"
+                alt=""
+                loading="lazy"
+              >
+              <span class="location-copy">
+                <b>{{ locationDefs[slug]?.name_fa || slug }}</b>
+                <small>مشاهده جزئیات</small>
+              </span>
+              <span class="location-arrow">←</span>
+            </button>
+            <p v-if="!state.board.available_locations.length" class="empty-state">منطقه‌ای فعال نیست</p>
+          </div>
         </section>
       </aside>
 

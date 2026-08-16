@@ -1,4 +1,5 @@
 <script setup>
+import GameCard from './GameCard.vue';
 import LordCard from './LordCard.vue';
 
 defineProps({
@@ -35,7 +36,24 @@ defineEmits(['zoom-lord', 'zoom-location']);
         <b>{{ locationDefs[slug]?.name_fa || slug }}</b>
       </span>
     </div>
-    <p v-if="!seatPublic.recruited_lords.length && !seatPublic.controlled_locations.length" class="empty-note">
+    <section
+      v-if="seatPublic.hand?.length"
+      class="public-hand-section"
+      :class="{ 'without-lords': !seatPublic.recruited_lords.length }"
+      aria-label="کارت‌های دست بازیکن"
+    >
+      <span class="hand-label">دست</span>
+      <div class="public-hand-row">
+        <span
+          v-for="(card, index) in seatPublic.hand"
+          :key="`${card.race}-${card.value}-${index}`"
+          class="public-hand-card"
+        >
+          <GameCard :race="card.race" :value="card.value" :type="card.type ?? 'ally'" />
+        </span>
+      </div>
+    </section>
+    <p v-if="!seatPublic.recruited_lords.length && !seatPublic.controlled_locations.length && !seatPublic.hand?.length" class="empty-note">
       هنوز چیزی ندارد
     </p>
   </div>
@@ -69,11 +87,19 @@ defineEmits(['zoom-lord', 'zoom-location']);
 }
 
 .lords-row {
-  flex: 1 1 auto;
-  align-items: center;
-  overflow: visible;
-  padding: 10px;
+  flex: 1 1 0;
+  align-items: stretch;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 2px 2px 6px;
+  overscroll-behavior-inline: contain;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(77,229,208,.34) transparent;
 }
+
+.lords-row::-webkit-scrollbar { height:4px; }
+.lords-row::-webkit-scrollbar-track { background:transparent; }
+.lords-row::-webkit-scrollbar-thumb { border-radius:999px; background:rgba(77,229,208,.34); }
 
 /* =========================================================
    RECRUITED LORDS
@@ -81,11 +107,13 @@ defineEmits(['zoom-lord', 'zoom-location']);
 
 .lord-wrap {
   position: relative;
-  flex: 1 1 116px;
+  flex: 0 0 auto;
 
-  width: 116px;
+  width: auto;
+  height: 100%;
   min-width: 0;
-  max-width: 116px;
+  max-width: none;
+  max-height: 150px;
   aspect-ratio: 108 / 150;
 
   overflow: visible;
@@ -226,6 +254,78 @@ defineEmits(['zoom-lord', 'zoom-location']);
 .loc-chip:hover img { filter:saturate(1) brightness(1); }
 
 /* =========================================================
+   PUBLIC HAND
+   ========================================================= */
+
+.public-hand-section {
+  min-width:0;
+  min-height:72px;
+  flex:0 0 72px;
+  display:grid;
+  grid-template-columns:auto minmax(0,1fr);
+  align-items:center;
+  gap:6px;
+  padding-top:5px;
+  border-top:1px solid rgba(77,229,208,.22);
+}
+
+.public-hand-section.without-lords {
+  min-height:0;
+  flex:1 1 72px;
+}
+
+.hand-label {
+  color:#668589;
+  font-size:.52rem;
+  line-height:1.2;
+  white-space:nowrap;
+}
+
+.public-hand-row {
+  min-width:0;
+  height:66px;
+  display:flex;
+  align-items:center;
+  gap:5px;
+  overflow-x:auto;
+  overflow-y:hidden;
+  padding:0 2px 5px;
+  direction:rtl;
+  overscroll-behavior-inline:contain;
+  scrollbar-width:thin;
+  scrollbar-color:rgba(77,229,208,.34) transparent;
+}
+
+.public-hand-row::-webkit-scrollbar { height:4px; }
+.public-hand-row::-webkit-scrollbar-track { background:transparent; }
+.public-hand-row::-webkit-scrollbar-thumb { border-radius:999px; background:rgba(77,229,208,.34); }
+
+.public-hand-section.without-lords .public-hand-row {
+  height:100%;
+  min-height:0;
+  padding-block:9px 6px;
+}
+
+.public-hand-card {
+  width:42px;
+  height:auto;
+  flex:0 0 42px;
+  aspect-ratio:5 / 7;
+  display:block;
+  filter:drop-shadow(0 3px 4px rgba(0,0,0,.42));
+}
+
+.public-hand-section.without-lords .public-hand-card {
+  width:auto;
+  height:min(58px, calc(100% - 15px));
+  flex-basis:auto;
+}
+
+.public-hand-card :deep(.card) { width:100% !important; height:100% !important; padding:0 !important; border-radius:5px; }
+.public-hand-card :deep(.card-rim) { inset:2px; border-radius:3px; }
+.public-hand-card :deep(.value) { top:2px; right:2px; width:16px; font-size:8px; }
+
+/* =========================================================
    EMPTY STATE
    ========================================================= */
 
@@ -251,16 +351,18 @@ defineEmits(['zoom-lord', 'zoom-location']);
     gap: 0.22rem;
   }
 
-  .lord-wrap {
-    flex-basis: clamp(62px, 6vw, 72px);
-    min-width: 62px;
-    max-width: 72px;
-  }
+  .lord-wrap { max-height:100px; }
 
   .loc-chip {
     max-width: 110px;
     padding: 0.14rem 0.4rem;
     font-size: 0.6rem;
   }
+
+  .public-hand-section { min-height:64px; flex-basis:64px; gap:4px; }
+  .public-hand-row { height:58px; gap:4px; }
+  .public-hand-card { width:37px; flex-basis:37px; }
+  .public-hand-section.without-lords { min-height:0; flex-basis:64px; }
+  .public-hand-section.without-lords .public-hand-card { width:auto; height:min(51px, calc(100% - 15px)); flex-basis:auto; }
 }
 </style>

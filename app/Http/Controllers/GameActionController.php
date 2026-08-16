@@ -27,6 +27,7 @@ use App\Events\GameStateUpdated;
 use App\Events\SeatHandUpdated;
 use App\Exceptions\GameActionException;
 use App\Models\Game;
+use App\Support\Game\PublicHandState;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -103,6 +104,8 @@ class GameActionController extends Controller
                 }
 
                 $event = $action->apply($game, $seat, $data['input'] ?? []);
+
+                $game->state = PublicHandState::forGame($game, $game->state);
 
                 $game->event_seq += 1;
                 $game->save();

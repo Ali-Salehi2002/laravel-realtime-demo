@@ -110,6 +110,7 @@ class GameSetupService
                 'logo' => $seat->logo,
                 'pearls' => 1,
                 'free_keys' => 0,
+                'hand' => [],
                 'affiliated_allies' => [],
                 'recruited_lords' => [],
                 'controlled_locations' => [],

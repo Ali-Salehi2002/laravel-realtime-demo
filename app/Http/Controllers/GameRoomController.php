@@ -7,6 +7,7 @@ use App\Events\SeatClaimed;
 use App\Models\Game;
 use App\Services\Game\GameSetupService;
 use App\Support\Game\PublicGameEventSerializer;
+use App\Support\Game\PublicHandState;
 use App\Support\Game\PublicStateSerializer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -131,7 +132,7 @@ class GameRoomController extends Controller
 
         return response()->json([
             'status' => $game->status,
-            'state' => PublicStateSerializer::forBroadcast($game->state),
+            'state' => PublicStateSerializer::forBroadcast(PublicHandState::forGame($game)),
         ]);
     }
 
