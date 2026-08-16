@@ -372,4 +372,13 @@ const sortedPublicHand = computed(() => sortHand(props.seatPublic.hand ?? []));
   .public-hand-section.without-lords { min-height:0; flex-basis:64px; }
   .public-hand-section.without-lords .public-hand-card { width:auto; height:min(51px, calc(100% - 15px)); flex-basis:auto; }
 }
+
+@media (max-height: 720px) and (min-width: 1051px) {
+  .public-hand-section { min-height:52px; flex-basis:52px; }
+  .public-hand-row { height:47px; }
+  .public-hand-card { width:30px; flex-basis:30px; }
+  .public-hand-section.without-lords { min-height:0; flex-basis:52px; }
+  .public-hand-section.without-lords .public-hand-card { height:min(43px, calc(100% - 10px)); }
+  .lord-wrap { max-height:90px; }
+}
 </style>
