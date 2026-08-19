@@ -281,7 +281,7 @@ const sortedPublicHand = computed(() => sortHand(props.seatPublic.hand ?? []));
 
 .hand-label {
   color:#668589;
-  font-size:.52rem;
+  font-size:.56rem;
   line-height:1.2;
   white-space:nowrap;
 }
@@ -330,7 +330,7 @@ const sortedPublicHand = computed(() => sortHand(props.seatPublic.hand ?? []));
 
 .public-hand-card :deep(.card) { width:100% !important; height:100% !important; padding:0 !important; border-radius:5px; }
 .public-hand-card :deep(.card-rim) { inset:2px; border-radius:3px; }
-.public-hand-card :deep(.value) { top:2px; right:2px; width:16px; font-size:8px; }
+.public-hand-card :deep(.value) { top:2px; right:2px; width:16px; font-size:9px; }
 
 /* =========================================================
    EMPTY STATE
@@ -373,12 +373,29 @@ const sortedPublicHand = computed(() => sortHand(props.seatPublic.hand ?? []));
   .public-hand-section.without-lords .public-hand-card { width:auto; height:min(51px, calc(100% - 15px)); flex-basis:auto; }
 }
 
-@media (max-height: 720px) and (min-width: 1051px) {
-  .public-hand-section { min-height:58px; flex-basis:58px; }
-  .public-hand-row { height:52px; }
+@media (max-height: 720px) {
+  .tableau { gap:3px; }
+  .lords-row { padding-bottom:2px; scrollbar-width:none; }
+  .lords-row::-webkit-scrollbar,.public-hand-row::-webkit-scrollbar { display:none; }
+  .public-hand-section { min-height:50px; flex-basis:50px; gap:3px; padding-top:2px; }
+  .public-hand-row { height:44px; gap:3px; padding:2px; scrollbar-width:none; }
   .public-hand-card { width:30px; flex-basis:30px; }
-  .public-hand-section.without-lords { min-height:0; flex-basis:52px; }
-  .public-hand-section.without-lords .public-hand-card { height:min(43px, calc(100% - 10px)); }
+  .public-hand-section.without-lords { min-height:0; flex-basis:44px; }
+  .public-hand-section.without-lords .public-hand-card { height:min(40px, calc(100% - 4px)); }
   .lord-wrap { max-height:90px; }
+}
+
+@media (max-height: 520px) {
+  .tableau { gap:2px; }
+  .tableau-row { gap:2px; }
+  .lords-row { padding-block:1px; }
+  .public-hand-section { min-height:38px; flex-basis:38px; padding-top:1px; }
+  .public-hand-row { height:34px; padding:1px; }
+  .public-hand-card { width:23px; flex-basis:23px; }
+  .public-hand-section.without-lords { flex-basis:34px; }
+  .public-hand-section.without-lords .public-hand-card { height:min(31px, calc(100% - 2px)); }
+  .lord-wrap { max-height:64px; }
+  .loc-chip { padding:.08rem .25rem; font-size:.56rem; }
+  .loc-chip img { width:22px; height:16px; }
 }
 </style>

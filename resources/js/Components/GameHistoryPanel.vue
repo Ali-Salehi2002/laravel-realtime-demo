@@ -170,14 +170,20 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape));
 .history-list article.undo { --event-color:#d4887e; }
 .event-mark { width:29px; height:29px; display:grid; place-items:center; border:1px solid color-mix(in srgb,var(--event-color) 48%,transparent); border-radius:50%; color:var(--event-color); background:color-mix(in srgb,var(--event-color) 7%,transparent); font:14px Georgia,serif; }
 .history-list article p { margin:0; color:#c8d6d3; font-size:11px; line-height:1.75; }
-.history-list article small { display:block; margin-top:3px; color:#4f6d72; font:8px var(--font-mono,monospace); }
+.history-list article small { display:block; margin-top:3px; color:#4f6d72; font:9px var(--font-mono,monospace); }
 .history-error { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:9px 12px; border-top:1px solid rgba(203,105,97,.22); background:rgba(203,105,97,.06); color:#d58a82; font-size:9px; }
-.history-error button { padding:5px 8px; border:1px solid currentColor; border-radius:5px; background:transparent; color:inherit; font-family:inherit; font-size:8px; cursor:pointer; }
+.history-error button { min-height:26px; padding:5px 8px; border:1px solid currentColor; border-radius:5px; background:transparent; color:inherit; font-family:inherit; font-size:9px; cursor:pointer; }
 .history-layer-enter-active,.history-layer-leave-active { transition:opacity .18s ease; }
 .history-layer-enter-active .history-drawer,.history-layer-leave-active .history-drawer { transition:transform .2s ease; }
 .history-layer-enter-from,.history-layer-leave-to { opacity:0; }
 .history-layer-enter-from .history-drawer,.history-layer-leave-to .history-drawer { transform:translateX(-100%); }
 @media (max-width:1050px) { .history-layer { inset:44px 0 0; } }
 @media (max-width:620px) { .history-drawer { width:calc(100vw - 18px); } }
+@media (max-height:520px) {
+  .history-drawer > header { min-height:46px; padding:6px 10px; }
+  .history-heading-mark { width:28px; height:28px; }
+  .history-list { gap:6px; padding:8px; }
+  .history-list article { gap:7px; padding:7px; }
+}
 @media (prefers-reduced-motion:reduce) { .history-layer,.history-drawer { transition:none !important; } }
 </style>

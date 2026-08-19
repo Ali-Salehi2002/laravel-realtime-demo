@@ -828,6 +828,9 @@ async function confirm() {
     max-height: 96dvh;
     gap: 0.5rem;
     padding: 0.8rem 1rem;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
   }
 
   .overlay-title::after {
@@ -839,6 +842,7 @@ async function confirm() {
   }
 
   .hand-row {
+    min-height: 92px;
     padding-block: 0.35rem 0.55rem;
   }
 

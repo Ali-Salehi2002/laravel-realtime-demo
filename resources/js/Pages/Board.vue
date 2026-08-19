@@ -372,15 +372,20 @@ async function doRequestSupport(race) {
           <div class="explore-grid" :class="{ 'has-offer': state.pending?.type === 'ally_buy_offer' }">
             <div
               v-for="(entry, index) in trackSlots" :key="`track-${index}`"
-              class="ally-board-slot"
-              :class="{ filled: entry, empty: !entry, offered: isOfferedSlot(index), final: index === trackSlots.length - 1 }"
-              :title="index === trackSlots.length - 1 ? 'خانه آخر: 1 مروارید اضافه' : undefined"
+              class="ally-track-item"
+              :class="{ offered: isOfferedSlot(index) }"
             >
-              <GameCard v-if="entry" :race="entry.card.race ?? null" :value="entry.card.value ?? null" :type="entry.card.type" />
-              <span v-else class="slot-number">{{ index + 1 }}</span>
-              <span v-if="index === trackSlots.length - 1" class="final-slot-bonus">
-                <i class="pearl-dot" /> +1
-              </span>
+              <div
+                class="ally-board-slot"
+                :class="{ filled: entry, empty: !entry, final: index === trackSlots.length - 1 }"
+                :title="index === trackSlots.length - 1 ? 'خانه آخر: 1 مروارید اضافه' : undefined"
+              >
+                <GameCard v-if="entry" :race="entry.card.race ?? null" :value="entry.card.value ?? null" :type="entry.card.type" />
+                <span v-else class="slot-number">{{ index + 1 }}</span>
+                <span v-if="index === trackSlots.length - 1" class="final-slot-bonus">
+                  <i class="pearl-dot" /> +1
+                </span>
+              </div>
               <div v-if="isOfferedSlot(index)" class="offer-dock" dir="rtl">
                 <div class="offer-price" title="قیمت خرید" :aria-label="`قیمت خرید: ${allyOfferPrice} مروارید`">
                   <i class="pearl-dot" aria-hidden="true" />

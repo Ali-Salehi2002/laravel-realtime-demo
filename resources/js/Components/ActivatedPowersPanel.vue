@@ -175,7 +175,9 @@ button:disabled { opacity:.4; cursor:not-allowed; }
   bottom:calc(var(--lower-height, 210px) + clamp(8px,1vw,14px));
   width:min(520px,calc(100vw - 24px));
   max-height:min(42dvh,320px);
-  overflow:hidden;
+  overflow-x:hidden;
+  overflow-y:auto;
+  overscroll-behavior:contain;
   padding:.72rem;
   border:1px solid color-mix(in srgb,var(--color-current) 70%,var(--color-teal) 30%);
   border-radius:12px;
@@ -198,7 +200,7 @@ button:disabled { opacity:.4; cursor:not-allowed; }
 .race-label { min-width:0; display:inline-flex; align-items:center; gap:.32rem; white-space:nowrap; }
 .race-label svg { width:15px; height:15px; flex:0 0 auto; color:var(--color-teal); }
 
-.cards-scroll { grid-template-columns:repeat(auto-fit,minmax(46px,1fr)); gap:.36rem; max-height:170px; overflow:hidden; padding:.15rem; }
+.cards-scroll { grid-template-columns:repeat(auto-fit,minmax(46px,1fr)); gap:.36rem; max-height:170px; overflow:auto; padding:.15rem; }
 .pickable { width:100%; max-width:76px; min-width:0; aspect-ratio:92/128; justify-self:center; padding:3px; overflow:hidden; border:1px solid transparent; border-radius:8px; background:transparent; cursor:pointer; transition:.15s; }
 .pickable :deep(.game-card) { width:100%!important; height:100%!important; }
 .pickable:hover:not(:disabled) { border-color:var(--color-amber); transform:translateY(-2px); }
@@ -208,7 +210,7 @@ button:disabled { opacity:.4; cursor:not-allowed; }
 
 @media (max-height:700px) {
   .power-popover { max-height:36dvh; padding:.55rem; }
-  .cards-scroll { max-height:128px; grid-template-columns:repeat(auto-fit,minmax(38px,1fr)); }
+  .cards-scroll { max-height:128px; grid-template-columns:repeat(auto-fit,minmax(44px,1fr)); }
 }
 
 @media (max-width:700px) {

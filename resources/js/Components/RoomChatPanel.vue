@@ -1316,7 +1316,7 @@ onUnmounted(() => {
 .voice-summary em {
   margin-right: auto;
   color: var(--color-teal, #4de5d0);
-  font-size: 7px;
+  font-size: 9px;
   font-style: normal;
   white-space: nowrap;
 }
@@ -1339,7 +1339,7 @@ onUnmounted(() => {
   min-height: 25px;
   border-radius: 6px;
   font-family: inherit;
-  font-size: 7px;
+  font-size: 9px;
   cursor: pointer;
 }
 
@@ -1395,7 +1395,7 @@ onUnmounted(() => {
   border-radius: 999px;
   background: rgba(77, 229, 208, .055);
   color: #8ca7aa;
-  font-size: 7px;
+  font-size: 9px;
 }
 
 .voice-members i {
@@ -1506,7 +1506,7 @@ onUnmounted(() => {
   border-radius: 6px;
   background: rgba(205, 103, 99, .055);
   color: #d58a82;
-  font-size: 7px;
+  font-size: 9px;
   line-height: 1.55;
 }
 
@@ -1524,13 +1524,14 @@ onUnmounted(() => {
 
 .chat-error button {
   flex: 0 0 auto;
+  min-height: 24px;
   padding: 2px 5px;
   border: 1px solid currentColor;
   border-radius: 4px;
   background: transparent;
   color: inherit;
   font-family: inherit;
-  font-size: 6px;
+  font-size: 9px;
   cursor: pointer;
 }
 
@@ -1620,6 +1621,16 @@ onUnmounted(() => {
   .voice-summary b {
     font-size: 13px;
   }
+}
+
+@media (max-height: 520px) {
+  .room-chat-panel.play-panel { min-height:0; }
+  .chat-heading { min-height:40px; padding:5px 8px; }
+  .voice-bar { margin:4px 6px 0; padding:4px 5px; }
+  .voice-members { max-height:34px; overflow-y:auto; margin-top:3px; padding-top:3px; }
+  .message-list { min-height:42px; gap:4px; padding:5px 6px; }
+  .message-composer { padding:4px 6px 5px; }
+  .message-composer textarea { max-height:52px; resize:none; }
 }
 
 @media (prefers-reduced-motion: no-preference) {

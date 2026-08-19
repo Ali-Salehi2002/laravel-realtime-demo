@@ -102,5 +102,5 @@ const iconName = computed(() => {
 .value > span { display:block; line-height:1; transform:translateY(.045em); }
 
 .icon { position:absolute; z-index:1; top:50%; left:50%; width:48%; height:48%; transform:translate(-50%,-50%); filter:drop-shadow(0 0 8px currentColor); }
-.card-kind { position:relative; z-index:1; align-self:flex-end; color:color-mix(in srgb,currentColor 55%,#fff); font:600 clamp(.45rem,.58vw,.62rem) var(--font-fa); }
+.card-kind { position:relative; z-index:1; align-self:flex-end; color:color-mix(in srgb,currentColor 55%,#fff); font:600 clamp(.52rem,.58vw,.62rem) var(--font-fa); }
 </style>

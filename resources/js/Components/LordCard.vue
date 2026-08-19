@@ -313,7 +313,7 @@ const guildIcon = computed(() => {
   gap: 2px;
 
   color: #9bb6b6;
-  font: 700 clamp(0.46rem, 7.8cqw, 0.58rem) var(--font-mono);
+  font: 700 clamp(0.5rem, 7.8cqw, 0.58rem) var(--font-mono);
   white-space: nowrap;
 }
 
@@ -353,7 +353,7 @@ const guildIcon = computed(() => {
     min-width: 21px;
     height: 18px;
     padding: 0 4px;
-    font-size: 7px;
+    font-size: 8px;
   }
 
   .lord-information {
@@ -362,7 +362,7 @@ const guildIcon = computed(() => {
   }
 
   .lord-name {
-    font-size: 0.5rem;
+    font-size: 0.54rem;
   }
 
   .lord-requirements {
@@ -370,7 +370,7 @@ const guildIcon = computed(() => {
   }
 
   .requirement {
-    font-size: 0.42rem;
+    font-size: 0.5rem;
   }
 
   .lord-requirements > i {

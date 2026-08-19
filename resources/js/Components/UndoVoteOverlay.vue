@@ -54,7 +54,7 @@ async function castVote(vote) {
 
 <style scoped>
 .overlay-backdrop { position:fixed; inset:0; padding:16px; background:rgba(0,7,11,.86); backdrop-filter:blur(12px); display:flex; align-items:center; justify-content:center; z-index:110; }
-.overlay-panel { position:relative; background:linear-gradient(145deg,rgba(255,255,255,.035),transparent 32%),linear-gradient(155deg,rgba(10,34,43,.99),rgba(2,11,16,.99)); border:1px solid rgba(217,168,78,.56); border-radius:14px; padding:2rem; width:min(90vw,430px); font-family:var(--font-fa); text-align:center; box-shadow:0 30px 90px rgba(0,0,0,.68); }
+.overlay-panel { position:relative; width:min(90vw,430px); max-height:calc(100dvh - 32px); overflow-y:auto; overscroll-behavior:contain; padding:2rem; border:1px solid rgba(217,168,78,.56); border-radius:14px; background:linear-gradient(145deg,rgba(255,255,255,.035),transparent 32%),linear-gradient(155deg,rgba(10,34,43,.99),rgba(2,11,16,.99)); font-family:var(--font-fa); text-align:center; box-shadow:0 30px 90px rgba(0,0,0,.68); }
 .overlay-panel::before { content:""; position:absolute; top:-1px; right:24%; left:24%; height:1px; background:linear-gradient(90deg,transparent,var(--color-amber),transparent); }
 .undo-mark { width:44px; height:44px; display:grid; place-items:center; margin:0 auto .7rem; border:1px solid rgba(217,168,78,.38); border-radius:50%; background:rgba(217,168,78,.07); color:var(--color-amber-bright); }
 .undo-mark svg { width:23px; height:23px; }
@@ -71,4 +71,11 @@ async function castVote(vote) {
 .btn-amber:disabled { opacity: 0.35; cursor: not-allowed; }
 .btn-outline { background:rgba(77,229,208,.045); color:var(--color-teal); border:1px solid rgba(77,229,208,.62); border-radius:7px; padding:.55rem 1.2rem; cursor:pointer; font-family:var(--font-fa); }
 .overlay-error { color: var(--color-amber); font-size: 0.8rem; margin-top: 0.75rem; }
+@media (max-height:600px) {
+  .overlay-backdrop { padding:8px; }
+  .overlay-panel { max-height:calc(100dvh - 16px); padding:.9rem; }
+  .undo-mark { width:38px; height:38px; margin-bottom:.4rem; }
+  .overlay-sub { margin-bottom:.7rem; }
+  .vote-list { gap:.35rem; margin-bottom:.7rem; }
+}
 </style>
