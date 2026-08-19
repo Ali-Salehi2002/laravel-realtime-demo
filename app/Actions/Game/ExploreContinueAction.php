@@ -15,7 +15,15 @@ class ExploreContinueAction implements GameAction
         if ($game->state['turn']['active_seat'] !== $seat->seat_index) throw new GameActionException('It is not your turn.');
         if ($game->state['pending'] !== null) throw new GameActionException('An Ally offer is still pending.');
         if ($game->state['turn']['forced_take'] ?? false) throw new GameActionException('Track is full — you must take this Ally.');
-        if ($game->state['turn']['forced_fight'] ?? false) throw new GameActionException('Track is full — you must fight this Monster.');
+
+        $track = $game->state['board']['exploration_track'];
+        $last = $track[count($track) - 1] ?? null;
+        $monsterAtFinalThreatPosition = ($last['card']['type'] ?? null) === 'monster'
+            && ($game->state['board']['threat_track_position'] ?? 1) >= ExplorationEngine::FINAL_THREAT_POSITION;
+
+        if (($game->state['turn']['forced_fight'] ?? false) || $monsterAtFinalThreatPosition) {
+            throw new GameActionException('You must fight this Monster.');
+        }
         if (count($game->state['board']['exploration_deck']) === 0 && empty($game->state['board']['exploration_discard'])) {
             throw new GameActionException('The exploration deck is empty.');
         }
@@ -30,7 +38,10 @@ class ExploreContinueAction implements GameAction
         if ($last['card']['type'] === 'ally') {
             $state['board']['exploration_track'][$lastIndex]['status'] = 'unsold';
         } else {
-            $state['board']['threat_track_position'] = min(6, $state['board']['threat_track_position'] + 1);
+            $state['board']['threat_track_position'] = min(
+                ExplorationEngine::FINAL_THREAT_POSITION,
+                $state['board']['threat_track_position'] + 1,
+            );
         }
 
         ExplorationEngine::revealNextCard($state, $seat->seat_index, $game->player_count);

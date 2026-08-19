@@ -76,7 +76,12 @@ const forcedTake = computed(
 );
 
 const forcedFight = computed(
-  () => props.state.turn.forced_fight,
+  () =>
+    Boolean(props.state.turn.forced_fight) ||
+    (
+      lastEntry.value?.card?.type === 'monster' &&
+      props.state.board.threat_track_position >= 6
+    ),
 );
 </script>
 

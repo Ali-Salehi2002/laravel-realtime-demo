@@ -7,6 +7,10 @@ use App\Support\Game\Abilities\PassiveModifiers;
 
 class ExplorationEngine
 {
+    public const TRACK_CAPACITY = 7;
+
+    public const FINAL_THREAT_POSITION = 6;
+
     /** Reshuffles the discard pile into a fresh deck if the deck is empty and there's something to recycle. */
     public static function ensureDeckNotEmpty(array &$state): bool
     {
@@ -34,7 +38,7 @@ class ExplorationEngine
 
         $state['board']['exploration_track'][] = ['card' => $card, 'status' => 'revealed'];
         $lastIndex = count($state['board']['exploration_track']) - 1;
-        $trackFull = count($state['board']['exploration_track']) >= 7;
+        $trackFull = count($state['board']['exploration_track']) >= self::TRACK_CAPACITY;
 
         if ($card['type'] === 'ally') {
             $queue = self::buyerQueue(
@@ -60,7 +64,8 @@ class ExplorationEngine
             }
         } else {
             $state['pending'] = null;
-            $state['turn']['forced_fight'] = $trackFull;
+            $threatTrackFull = ($state['board']['threat_track_position'] ?? 1) >= self::FINAL_THREAT_POSITION;
+            $state['turn']['forced_fight'] = $trackFull || $threatTrackFull;
         }
 
         return ['card' => $card, 'track_full' => $trackFull];

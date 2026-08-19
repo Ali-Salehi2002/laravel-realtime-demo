@@ -36,6 +36,7 @@ class ExploreFightMonsterAction implements GameAction
     {
         $state = $game->state;
         $lastIndex = count($state['board']['exploration_track']) - 1;
+        $bonusPearl = count($state['board']['exploration_track']) >= ExplorationEngine::TRACK_CAPACITY;
         $monsterCard = $state['board']['exploration_track'][$lastIndex]['card'];
         array_splice($state['board']['exploration_track'], $lastIndex, 1);
         $state['board']['exploration_discard'][] = $monsterCard;
@@ -57,8 +58,6 @@ class ExploreFightMonsterAction implements GameAction
         }
 
         $reward = self::THREAT_REWARDS[$position];
-        $bonusPearl = $state['turn']['forced_fight'] ?? false;
-
         foreach ($state['seats_public'] as &$sp) {
             if ($sp['seat_index'] === $seat->seat_index) {
                 $sp['free_keys'] += $reward['keys'];
