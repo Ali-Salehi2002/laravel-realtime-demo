@@ -4,7 +4,7 @@
     "scripts": {
         "build": "vite build",
         "dev": "vite",
-        "test": "node --test tests/webrtcSession.test.js"
+        "test": "node --test tests/webrtcSession.test.js tests/pearlFeedback.test.js"
     },
     "devDependencies": {
         "@tailwindcss/vite": "^4.3.3",

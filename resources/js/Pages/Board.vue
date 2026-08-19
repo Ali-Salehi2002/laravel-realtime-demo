@@ -23,6 +23,7 @@ import { findMySeat } from '../seatIdentity';
 import { sendAction, registerHandUpdater } from '../gameActions';
 import { sortHand, isGroupStart } from '../cardSort';
 import { playerLogo } from '../playerLogos';
+import { createPearlSoundPlayer, pearlChangesBetween } from '../pearlFeedback';
 
 const props = defineProps({ roomCode: String, seatNames: Object, seatIdentity: Object });
 const state = ref(null);
@@ -47,9 +48,14 @@ const historyError = ref('');
 const historyOpen = ref(false);
 const chatOpen = ref(false);
 const unreadChatCount = ref(0);
+const pearlFeedback = ref({});
+const effectsSoundEnabled = ref(true);
 const sortedHand = computed(() => sortHand(hand.value));
+const pearlSound = createPearlSoundPlayer();
+const pearlFeedbackTimers = new Map();
 let echo;
 let toastTimer = null;
+let pearlFeedbackId = 0;
 
 const RACES = ['octopus', 'crab', 'seahorse', 'jellyfish', 'nautilus'];
 const RACE_ICONS = {
@@ -157,8 +163,74 @@ function handleBoardKeydown(event) {
   if (event.key === 'Escape' && chatOpen.value) closeChat();
 }
 
+function pearlFeedbackFor(seatIndex) {
+  return pearlFeedback.value[String(seatIndex)] ?? null;
+}
+
+function signedPearlDelta(change) {
+  return change.delta > 0 ? `+${change.delta}` : `${change.delta}`;
+}
+
+function pearlChangeLabel(change) {
+  const action = change.delta > 0 ? 'گرفت' : 'از دست داد';
+  return `${seatLabel(change.seatIndex)} ${Math.abs(change.delta)} مروارید ${action}`;
+}
+
+function clearPearlFeedback(seatKey, id) {
+  if (pearlFeedback.value[seatKey]?.id !== id) return;
+
+  const nextFeedback = { ...pearlFeedback.value };
+  delete nextFeedback[seatKey];
+  pearlFeedback.value = nextFeedback;
+  pearlFeedbackTimers.delete(seatKey);
+}
+
+function showPearlFeedback(changes) {
+  if (!changes.length) return;
+
+  const nextFeedback = { ...pearlFeedback.value };
+  for (const change of changes) {
+    const seatKey = String(change.seatIndex);
+    const id = ++pearlFeedbackId;
+    nextFeedback[seatKey] = { ...change, id };
+
+    clearTimeout(pearlFeedbackTimers.get(seatKey));
+    pearlFeedbackTimers.set(
+      seatKey,
+      setTimeout(() => clearPearlFeedback(seatKey, id), 1500),
+    );
+  }
+  pearlFeedback.value = nextFeedback;
+
+  if (effectsSoundEnabled.value && document.visibilityState !== 'hidden') {
+    pearlSound.play(changes);
+  }
+}
+
+function applyRealtimeState(nextState) {
+  const changes = pearlChangesBetween(state.value?.seats_public, nextState?.seats_public);
+  state.value = nextState;
+  showPearlFeedback(changes);
+}
+
+async function unlockEffectsSound() {
+  if (await pearlSound.unlock()) {
+    window.removeEventListener('pointerdown', unlockEffectsSound);
+    window.removeEventListener('keydown', unlockEffectsSound);
+  }
+}
+
+function toggleEffectsSound() {
+  effectsSoundEnabled.value = !effectsSoundEnabled.value;
+  localStorage.setItem('abyss:effects-sound', effectsSoundEnabled.value ? 'on' : 'off');
+  if (effectsSoundEnabled.value) unlockEffectsSound();
+}
+
 onMounted(async () => {
   window.addEventListener('keydown', handleBoardKeydown);
+  window.addEventListener('pointerdown', unlockEffectsSound);
+  window.addEventListener('keydown', unlockEffectsSound);
+  effectsSoundEnabled.value = localStorage.getItem('abyss:effects-sound') !== 'off';
   try {
     await Promise.all([loadState(), loadHand(), loadLordDefs(), loadLocationDefs()]);
   } catch (error) {
@@ -173,7 +245,7 @@ onMounted(async () => {
   );
   realtime.value = echo;
   echo.channel(`games.${props.roomCode}`).listen('.state.updated', (event) => {
-    state.value = event.state;
+    applyRealtimeState(event.state);
     gameStatus.value = event.status;
     if (event.last_event?.type === 'game_restarted') historyEvents.value = [];
     else appendHistoryEvent(event.last_event);
@@ -188,6 +260,11 @@ onMounted(async () => {
 });
 onUnmounted(() => {
   window.removeEventListener('keydown', handleBoardKeydown);
+  window.removeEventListener('pointerdown', unlockEffectsSound);
+  window.removeEventListener('keydown', unlockEffectsSound);
+  for (const timer of pearlFeedbackTimers.values()) clearTimeout(timer);
+  pearlFeedbackTimers.clear();
+  pearlSound.dispose();
   realtime.value = null;
   echo?.disconnect();
 });
@@ -286,6 +363,17 @@ async function doRequestSupport(race) {
         </div>
       </div>
       <div class="topbar-actions">
+        <button
+          class="sound-action"
+          type="button"
+          :aria-pressed="!effectsSoundEnabled"
+          :aria-label="effectsSoundEnabled ? 'قطع صدای جلوه‌های بازی' : 'روشن کردن صدای جلوه‌های بازی'"
+          :title="effectsSoundEnabled ? 'قطع صدای جلوه‌ها' : 'روشن کردن صدای جلوه‌ها'"
+          @click="toggleEffectsSound"
+        >
+          <Icon :icon="effectsSoundEnabled ? 'mdi:volume-high' : 'mdi:volume-off'" aria-hidden="true" />
+          <span>صدا</span>
+        </button>
         <button
           v-if="mySeat"
           class="chat-action"
@@ -452,7 +540,13 @@ async function doRequestSupport(race) {
         <div class="player-grid">
           <button
             v-for="seatPublic in state.seats_public" :key="seatPublic.seat_index"
-            class="compact-player" :class="{ active: seatPublic.seat_index === activeSeatIndex, mine: mySeat?.seatIndex === seatPublic.seat_index }"
+            class="compact-player"
+            :class="{
+              active: seatPublic.seat_index === activeSeatIndex,
+              mine: mySeat?.seatIndex === seatPublic.seat_index,
+              'pearl-gained': pearlFeedbackFor(seatPublic.seat_index)?.delta > 0,
+              'pearl-lost': pearlFeedbackFor(seatPublic.seat_index)?.delta < 0,
+            }"
             @click="expandedSeat = seatPublic.seat_index"
           >
             <div class="player-stats">
@@ -466,12 +560,26 @@ async function doRequestSupport(race) {
                 </span>
                 <b>{{ seatLabel(seatPublic.seat_index) }}</b>
               </div>
-              <span :aria-label="`مروارید ${seatPublic.pearls}، کلید ${totalKeys(seatPublic)}، نشان هیولا ${seatPublic.monster_tokens_held ?? 0}`">
-                <i class="pearl-dot" aria-hidden="true" />{{ seatPublic.pearls }}
+              <span class="player-resources" :aria-label="`مروارید ${seatPublic.pearls}، کلید ${totalKeys(seatPublic)}، نشان هیولا ${seatPublic.monster_tokens_held ?? 0}`">
+                <span
+                  class="player-pearl-stat"
+                  :key="pearlFeedbackFor(seatPublic.seat_index)?.id ?? `pearl-${seatPublic.seat_index}`"
+                ><i class="pearl-dot" aria-hidden="true" />{{ seatPublic.pearls }}</span>
                 <Icon icon="mdi:key" aria-hidden="true" />{{ totalKeys(seatPublic) }}
                 <Icon class="player-token-icon" icon="mdi:hexagon-slice-6" aria-hidden="true" />{{ seatPublic.monster_tokens_held ?? 0 }}
               </span>
             </div>
+            <span
+              v-if="pearlFeedbackFor(seatPublic.seat_index)"
+              :key="pearlFeedbackFor(seatPublic.seat_index).id"
+              class="pearl-change-burst"
+              :class="pearlFeedbackFor(seatPublic.seat_index).delta > 0 ? 'gain' : 'loss'"
+              role="status"
+              :aria-label="pearlChangeLabel(pearlFeedbackFor(seatPublic.seat_index))"
+            >
+              <i class="pearl-burst-orb" aria-hidden="true" />
+              <b>{{ signedPearlDelta(pearlFeedbackFor(seatPublic.seat_index)) }}</b>
+            </span>
             <PlayerTableau
               :seatPublic="seatPublic" :lordDefs="lordDefs" :locationDefs="locationDefs"
               @zoom-lord="openLordZoom" @zoom-location="zoomLocationSlug = $event"
@@ -508,7 +616,26 @@ async function doRequestSupport(race) {
           <section class="hand-resources" aria-label="منابع شما">
             <header><b>منابع شما</b></header>
             <div class="resource-panel">
-              <span class="pearl-resource" data-tooltip="مروارید" :aria-label="`مروارید: ${myPearls}`" tabindex="0"><span class="resource-icon"><i class="pearl-dot" /></span><b>{{ myPearls }}</b></span>
+              <span
+                class="pearl-resource"
+                :class="{
+                  'pearl-gained': pearlFeedbackFor(mySeat.seatIndex)?.delta > 0,
+                  'pearl-lost': pearlFeedbackFor(mySeat.seatIndex)?.delta < 0,
+                }"
+                data-tooltip="مروارید"
+                :aria-label="`مروارید: ${myPearls}`"
+                tabindex="0"
+              >
+                <span class="resource-icon"><i class="pearl-dot" /></span>
+                <b :key="pearlFeedbackFor(mySeat.seatIndex)?.id ?? 'my-pearls'">{{ myPearls }}</b>
+                <span
+                  v-if="pearlFeedbackFor(mySeat.seatIndex)"
+                  :key="pearlFeedbackFor(mySeat.seatIndex).id"
+                  class="pearl-resource-delta"
+                  :class="pearlFeedbackFor(mySeat.seatIndex).delta > 0 ? 'gain' : 'loss'"
+                  aria-hidden="true"
+                >{{ signedPearlDelta(pearlFeedbackFor(mySeat.seatIndex)) }}</span>
+              </span>
               <span class="key-resource" data-tooltip="کلیدها" :aria-label="`کلیدها: ${myTotalKeys}`" tabindex="0"><span class="resource-icon"><Icon icon="mdi:key" /></span><b>{{ myTotalKeys }}</b></span>
               <span class="token-resource" data-tooltip="نشان هیولا" :aria-label="`نشان هیولا: ${myPublicSeat?.monster_tokens_held ?? 0}`" tabindex="0"><span class="resource-icon"><Icon icon="mdi:hexagon-slice-6" /></span><b>{{ myPublicSeat?.monster_tokens_held ?? 0 }}</b></span>
               <span class="lord-resource" data-tooltip="لردها" :aria-label="`لردها: ${myPublicSeat?.recruited_lords.length ?? 0}`" tabindex="0"><span class="resource-icon"><Icon icon="mdi:crown" /></span><b>{{ myPublicSeat?.recruited_lords.length ?? 0 }}</b></span>
