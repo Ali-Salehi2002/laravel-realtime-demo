@@ -10,19 +10,42 @@ class DrawAndChooseLocationResolver implements TargetedAbilityResolver
 {
     public function computePending(array &$state, string $sourceLordInstanceId, int $actorSeat, array $params): ?array
     {
+        $drawSource = 'deck';
         $drawCount = min($params['draw_count'], count($state['board']['location_deck']));
+
+        if ($drawCount > 0) {
+            $drawn = array_splice($state['board']['location_deck'], 0, $drawCount);
+        } else {
+            $drawSource = 'revealed';
+            $eligibleRevealed = array_values(array_filter(
+                $state['board']['available_locations'] ?? [],
+                fn (string $slug): bool => $slug !== 'black_chimney',
+            ));
+            $drawCount = min($params['draw_count'], count($eligibleRevealed));
+
+            if ($drawCount > 0) {
+                shuffle($eligibleRevealed);
+                $drawn = array_slice($eligibleRevealed, 0, $drawCount);
+            }
+        }
+
         if ($drawCount === 0) {
             return null;
         }
 
-        $drawn = array_splice($state['board']['location_deck'], 0, $drawCount); // the actual reveal — a real mutation
-
-        return [
+        $pending = [
             'ability_code' => 'draw_and_take_location',
             'actor_seat' => $actorSeat,
             'source_lord_instance_id' => $sourceLordInstanceId,
             'drawn' => $drawn,
+            'draw_source' => $drawSource,
         ];
+
+        if (count($drawn) === 1) {
+            $pending['auto_resolve_input'] = ['chosen_location_slug' => $drawn[0]];
+        }
+
+        return $pending;
     }
 
     public function resolve(array &$state, array $pendingPayload, array $input, Game $game): void
@@ -43,7 +66,15 @@ class DrawAndChooseLocationResolver implements TargetedAbilityResolver
             );
         }
 
-        $leftover = array_values(array_diff($pendingPayload['drawn'], [$chosen]));
-        array_push($state['board']['available_locations'], ...$leftover);
+        if (($pendingPayload['draw_source'] ?? 'deck') === 'revealed') {
+            $chosenIndex = array_search($chosen, $state['board']['available_locations'], true);
+            if ($chosenIndex === false) {
+                throw new GameActionException('Selected revealed Location is no longer available.');
+            }
+            array_splice($state['board']['available_locations'], $chosenIndex, 1);
+        } else {
+            $leftover = array_values(array_diff($pendingPayload['drawn'], [$chosen]));
+            array_push($state['board']['available_locations'], ...$leftover);
+        }
     }
 }

@@ -131,6 +131,16 @@ class RecruitLordAction implements GameAction
         $courtPos = array_search($lordSlug, $state['board']['court'], true);
         array_splice($state['board']['court'], $courtPos, 1);
 
+        $seat->update(['private_state' => ['hand' => $remainingHand->all()]]);
+
+        $abilitySkipped = OnRecruitAbilityTrigger::apply(
+            $state,
+            $game,
+            $seat->seat_index,
+            $instanceId,
+            $lord->ability,
+        );
+
         if (count($state['board']['court']) <= 2 && count($state['board']['lord_deck']) > 0) {
             $need = min(6 - count($state['board']['court']), count($state['board']['lord_deck']));
             array_push($state['board']['court'], ...array_splice($state['board']['lord_deck'], 0, $need));
@@ -141,16 +151,6 @@ class RecruitLordAction implements GameAction
             }
             unset($sp);
         }
-
-        $seat->update(['private_state' => ['hand' => $remainingHand->all()]]);
-
-        $abilitySkipped = OnRecruitAbilityTrigger::apply(
-            $state,
-            $game,
-            $seat->seat_index,
-            $instanceId,
-            $lord->ability,
-        );
 
         EndGameEngine::checkAndMaybeStart($state, $seat->seat_index, $game->player_count);
         $game->state = $state;

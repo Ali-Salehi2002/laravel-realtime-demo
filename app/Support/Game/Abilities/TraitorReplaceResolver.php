@@ -24,6 +24,7 @@ class TraitorReplaceResolver implements TargetedAbilityResolver
         $courtSlug = $input['court_lord_slug'] ?? null;
         if ($ownId === null) return;
         if (! in_array($ownId, $pendingPayload['eligible_own_lord_instance_ids'], true)) throw new GameActionException('Invalid own Lord to discard.');
+        if (! in_array($courtSlug, $pendingPayload['eligible_court_slugs'], true)) throw new GameActionException('That Lord was not an eligible Court choice.');
         if (! in_array($courtSlug, $state['board']['court'], true)) throw new GameActionException('That Lord is not currently in the Court.');
 
         array_splice($state['board']['court'], array_search($courtSlug, $state['board']['court'], true), 1);

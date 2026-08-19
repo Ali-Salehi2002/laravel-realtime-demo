@@ -61,7 +61,16 @@ class OnRecruitAbilityTrigger
                     );
 
                     if ($pendingPayload !== null) {
-                        $state['pending'] = ['type' => 'ability_target_choice', 'payload' => $pendingPayload];
+                        if (isset($pendingPayload['auto_resolve_input'])) {
+                            $resolver->resolve(
+                                $state,
+                                $pendingPayload,
+                                $pendingPayload['auto_resolve_input'],
+                                $game,
+                            );
+                        } else {
+                            $state['pending'] = ['type' => 'ability_target_choice', 'payload' => $pendingPayload];
+                        }
                     } else {
                         $abilitySkipped = true;
                     }

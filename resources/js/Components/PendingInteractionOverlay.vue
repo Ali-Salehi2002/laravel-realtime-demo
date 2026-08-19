@@ -453,7 +453,8 @@ watch(() => props.pending?.payload?.queue?.[0]?.seat_index, () => { discardIds.v
                 <span class="location-picker-mark" aria-hidden="true"><Icon icon="mdi:map-marker-radius-outline" /></span>
                 <div>
                   <p id="location-picker-title" class="overlay-title">انتخاب منطقه</p>
-                  <p class="overlay-sub">توضیحات هر منطقه را بخوانید، یک منطقه را انتخاب و سپس تأیید کنید.</p>
+                  <p v-if="pending.payload.draw_source === 'revealed'" class="overlay-sub">این گزینه‌ها به‌صورت تصادفی از مناطق آشکار انتخاب شده‌اند. یک منطقه را انتخاب کنید.</p>
+                  <p v-else class="overlay-sub">توضیحات هر منطقه را بخوانید، یک منطقه را انتخاب و سپس تأیید کنید.</p>
                 </div>
               </header>
 
