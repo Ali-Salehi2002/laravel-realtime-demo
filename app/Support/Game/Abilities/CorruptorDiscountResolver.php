@@ -3,6 +3,7 @@
 namespace App\Support\Game\Abilities;
 use App\Exceptions\GameActionException;
 use App\Models\Game;
+use App\Models\Lord;
 use Illuminate\Support\Str;
 
 class CorruptorDiscountResolver implements TargetedAbilityResolver
@@ -26,13 +27,14 @@ class CorruptorDiscountResolver implements TargetedAbilityResolver
         $courtIdx = array_search($slug, $state['board']['court'], true);
         if ($courtIdx === false) return; // no longer there (shouldn't happen mid-resolution, but safe)
 
-        $lord = \App\Models\Lord::where('slug', $slug)->first();
+        $lord = Lord::where('slug', $slug)->first();
+        $replacementInstanceId = (string) Str::uuid();
         array_splice($state['board']['court'], $courtIdx, 1);
 
         foreach ($state['seats_public'] as &$sp) {
             if ($sp['seat_index'] === $pendingPayload['actor_seat']) {
                 $sp['pearls'] -= 5;
-                $sp['recruited_lords'][] = ['instance_id' => (string) Str::uuid(), 'lord_slug' => $slug, 'status' => 'free'];
+                $sp['recruited_lords'][] = ['instance_id' => $replacementInstanceId, 'lord_slug' => $slug, 'status' => 'free'];
             }
         }
         unset($sp);
@@ -41,7 +43,15 @@ class CorruptorDiscountResolver implements TargetedAbilityResolver
             $need = min(6 - count($state['board']['court']), count($state['board']['lord_deck']));
             array_push($state['board']['court'], ...array_splice($state['board']['lord_deck'], 0, $need));
         }
-        // Deliberately not triggering this Lord's own power — same infinite-recursion
-        // guard already used for Schemer/Traitor's replacement Lords.
+
+        if ($lord !== null) {
+            OnRecruitAbilityTrigger::apply(
+                $state,
+                $game,
+                $pendingPayload['actor_seat'],
+                $replacementInstanceId,
+                $lord->ability,
+            );
+        }
     }
 }

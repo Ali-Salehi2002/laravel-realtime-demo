@@ -3,6 +3,7 @@
 namespace App\Support\Game\Abilities;
 use App\Exceptions\GameActionException;
 use App\Models\Game;
+use App\Models\Lord;
 use Illuminate\Support\Str;
 
 class SchemerReplaceResolver implements TargetedAbilityResolver
@@ -24,15 +25,25 @@ class SchemerReplaceResolver implements TargetedAbilityResolver
         if (empty($state['board']['lord_deck'])) return;
 
         $newSlug = array_shift($state['board']['lord_deck']);
+        $replacementInstanceId = (string) Str::uuid();
         foreach ($state['seats_public'] as &$sp) {
             if ($sp['seat_index'] === $pendingPayload['actor_seat']) {
                 $sp['recruited_lords'] = array_values(array_filter($sp['recruited_lords'], fn ($rl) => $rl['instance_id'] !== $targetId));
-                // NOTE: the replacement's own power deliberately does NOT fire — avoids
-                // unbounded recursion if the replacement is itself Schemer/Traitor/Assassin.
-                $sp['recruited_lords'][] = ['instance_id' => (string) Str::uuid(), 'lord_slug' => $newSlug, 'status' => 'free'];
+                $sp['recruited_lords'][] = ['instance_id' => $replacementInstanceId, 'lord_slug' => $newSlug, 'status' => 'free'];
             }
         }
         unset($sp);
         AbilityRegistry::voidArmedAbilities($state, $targetId);
+
+        $replacementLord = Lord::where('slug', $newSlug)->first();
+        if ($replacementLord !== null) {
+            OnRecruitAbilityTrigger::apply(
+                $state,
+                $game,
+                $pendingPayload['actor_seat'],
+                $replacementInstanceId,
+                $replacementLord->ability,
+            );
+        }
     }
 }
