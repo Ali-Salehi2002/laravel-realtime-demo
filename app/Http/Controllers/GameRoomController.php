@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Events\GameStateUpdated;
 use App\Events\SeatClaimed;
+use App\Events\SeatHandUpdated;
 use App\Models\Game;
 use App\Services\Game\GameSetupService;
 use App\Support\Game\PublicGameEventSerializer;
@@ -108,6 +109,40 @@ class GameRoomController extends Controller
 
         $freshGame = $game->fresh();
         event(new GameStateUpdated($roomCode, $freshGame->state, 0, ['type' => 'game_started'], $freshGame->status));
+
+        return redirect()->route('rooms.play', ['roomCode' => $roomCode]);
+    }
+
+    public function restart(Request $request, string $roomCode)
+    {
+        $data = $request->validate([
+            'seat_index' => ['required', 'integer', 'min:0', 'max:4'],
+            'rejoin_token' => ['required', 'string'],
+        ]);
+        $game = Game::where('room_code', $roomCode)->firstOrFail();
+        $seat = $game->seats()->where('seat_index', $data['seat_index'])->first();
+
+        if (! $seat?->rejoin_token_hash || ! Hash::check($data['rejoin_token'], $seat->rejoin_token_hash)) {
+            throw ValidationException::withMessages([
+                'restart' => ['Only a player in this room can restart the game.'],
+            ]);
+        }
+
+        try {
+            $restarted = $this->setup->restartGame($game);
+        } catch (\RuntimeException $e) {
+            throw ValidationException::withMessages(['restart' => [$e->getMessage()]]);
+        }
+
+        if ($restarted) {
+            $freshGame = $game->fresh();
+            $event = ['type' => 'game_restarted', 'payload' => ['seat_index' => $seat->seat_index]];
+            event(new GameStateUpdated($roomCode, $freshGame->state, 0, $event, $freshGame->status));
+
+            foreach ($freshGame->seats()->get() as $freshSeat) {
+                event(new SeatHandUpdated($roomCode, $freshSeat->seat_index, []));
+            }
+        }
 
         return redirect()->route('rooms.play', ['roomCode' => $roomCode]);
     }

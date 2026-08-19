@@ -208,6 +208,7 @@
 
 .final-slot-bonus .pearl-dot { width: 10px; height: 10px; }
 .explore-grid { min-height: 0; display: grid; grid-template-columns: repeat(7,minmax(0,var(--ally-card-width))); align-items: center; justify-content: center; gap: clamp(5px,.6vw,9px); direction: rtl; }
+.explore-grid.has-offer { padding-bottom:52px; }
 .ally-board-slot { width: 100%; height: auto; aspect-ratio: 5 / 7; position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; border: 1px dashed #315158; border-radius: 7px; background: rgba(1,9,13,.44); color: #45646a; }
 .ally-board-slot.filled { border: 0; background: transparent; }
 .ally-board-slot :deep(.card) { width: 100% !important; height: 100% !important; max-width: 100%; max-height: 100%; object-fit: contain; }
@@ -215,11 +216,19 @@
 .slot-number { font: 15px var(--font-mono); }
 .final-slot-bonus { position: absolute; z-index: 4; top: 5px; left: 5px; display: inline-flex; align-items: center; gap: 3px; padding: 3px 5px; border: 1px solid rgba(217,168,78,.68); border-radius: 999px; background: rgba(4,13,17,.9); color: var(--color-amber-bright); font: 700 9px var(--font-fa); direction: rtl; box-shadow: 0 2px 8px rgba(0,0,0,.35); }
 .ally-board-slot.offered { overflow: visible; border: 1px solid var(--color-amber); box-shadow: 0 0 14px rgba(217,168,78,.2); }
-.offer-actions { width: calc(100% - 10px); position: absolute; z-index: 5; bottom: 6px; left: 50%; display: grid; grid-template-columns: repeat(2,1fr); gap: 5px; direction: rtl; transform: translateX(-50%); }
-.offer-actions button { min-height: 29px; padding: 5px 6px; border: 1px solid var(--color-amber); border-radius: 5px; background: rgba(5,18,23,.96); color: var(--color-amber-bright); font-size: 10px; font-weight: 700; line-height: 1.2; cursor: pointer; white-space: nowrap; box-shadow: 0 3px 9px rgba(0,0,0,.4); }
-.offer-actions button:first-child { background: var(--color-amber); color: #151006; }
-.offer-actions button:disabled { opacity: .45; cursor: wait; }
-.offer-actions small { grid-column: 1 / -1; padding: 5px 7px; border-radius: 4px; background: #071419; color: var(--color-amber-bright); font-size: 9px; white-space: nowrap; }
+.offer-dock { width:100%; position:absolute; z-index:5; top:calc(100% + 4px); right:0; display:grid; gap:3px; padding:3px; border:1px solid rgba(217,168,78,.48); border-radius:6px; background:rgba(4,17,22,.96); box-shadow:0 4px 10px rgba(0,0,0,.4); }
+.offer-price { min-height:15px; display:flex; align-items:center; justify-content:center; gap:3px; color:var(--color-amber-bright); font-family:var(--font-fa); white-space:nowrap; }
+.offer-price > b { color:#fff2c5; font:800 11px/1 var(--font-mono); }
+.offer-price > small { color:#c7a862; font-size:7px; }
+.offer-price .pearl-dot { width:8px; height:8px; flex:0 0 auto; }
+.offer-actions { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:3px; }
+.offer-actions button { min-width:0; min-height:24px; display:inline-flex; align-items:center; justify-content:center; padding:3px; border-radius:4px; font-family:var(--font-fa); font-size:9px; font-weight:700; line-height:1; cursor:pointer; transition:transform .15s ease,filter .15s ease,background .15s ease; }
+.offer-actions .offer-buy { border:1px solid #e8bd59; background:linear-gradient(145deg,#e2b64e,#a96e27); color:#171106; box-shadow:0 2px 7px rgba(217,168,78,.2); }
+.offer-actions .offer-pass { border:1px solid rgba(129,171,174,.48); background:rgba(45,82,87,.2); color:#bfd0cf; }
+.offer-actions button:hover:not(:disabled) { transform:translateY(-1px); filter:brightness(1.1); }
+.offer-actions button:disabled { opacity:.45; cursor:wait; }
+.offer-waiting { min-height:24px; display:flex; align-items:center; justify-content:center; overflow:hidden; padding:3px; border:1px solid rgba(129,171,174,.25); border-radius:4px; background:rgba(45,82,87,.12); color:#9fb5b4; font:600 7px var(--font-fa); white-space:nowrap; }
+.offer-waiting span { overflow:hidden; text-overflow:ellipsis; }
 
 .action-panel { display:flex; flex-direction:column; gap:3px; overflow:visible; }
 .action-panel :deep(.primary-board-action) { width:100%; max-width:190px; min-height:42px; display:grid; grid-template-columns:24px minmax(0,1fr) auto; align-items:center; justify-self:start; gap:6px; padding:5px 8px; border:1px solid rgba(217,168,78,.44); border-radius:8px; background:linear-gradient(135deg,rgba(217,168,78,.13),rgba(217,168,78,.035)); color:var(--color-amber-bright); text-align:right; cursor:pointer; }

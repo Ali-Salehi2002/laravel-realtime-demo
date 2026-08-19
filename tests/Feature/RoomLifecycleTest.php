@@ -3,10 +3,12 @@
 namespace Tests\Feature;
 
 use App\Events\GameStateUpdated;
+use App\Events\SeatHandUpdated;
 use App\Models\Game;
 use App\Services\Game\GameSetupService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Hash;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -119,5 +121,88 @@ class RoomLifecycleTest extends TestCase
         ])->assertSessionHasErrors('confirmed');
 
         $this->assertSame('lobby', $game->fresh()->status);
+    }
+
+    public function test_a_finished_game_restarts_in_the_same_room_with_the_same_players(): void
+    {
+        Event::fake([GameStateUpdated::class, SeatHandUpdated::class]);
+
+        $setup = app(GameSetupService::class);
+        $game = $setup->createRoom(['disable_seven_lords_trigger' => true]);
+        $alice = $setup->claimSeat($game, 'Alice', 'octopus');
+        $bob = $setup->claimSeat($game, 'Bob', 'crab');
+        $setup->startGame($game);
+
+        $finishedState = $game->fresh()->state;
+        $finishedState['final_scores'] = ['0' => ['total' => 10], '1' => ['total' => 8]];
+        $finishedState['winner_seat'] = 0;
+        $game->update([
+            'status' => 'finished',
+            'event_seq' => 3,
+            'state' => $finishedState,
+            'undo_snapshot' => ['legacy' => true],
+        ]);
+        $game->events()->create(['seq' => 3, 'type' => 'game_finished', 'payload' => []]);
+        $game->undoSnapshots()->create([
+            'state' => $finishedState,
+            'status' => 'active',
+            'event_seq' => 2,
+            'seats' => [],
+        ]);
+        $game->seats()->where('seat_index', 0)->update([
+            'private_state' => ['hand' => [['id' => 'old-card', 'type' => 'ally']]],
+        ]);
+
+        $roomCode = $game->room_code;
+
+        $this->post(route('rooms.restart', ['roomCode' => $roomCode]), [
+            'seat_index' => $alice['seat_index'],
+            'rejoin_token' => $alice['token'],
+        ])->assertRedirect(route('rooms.play', ['roomCode' => $roomCode]));
+
+        $game->refresh();
+
+        $this->assertSame($roomCode, $game->room_code);
+        $this->assertSame('active', $game->status);
+        $this->assertSame(0, $game->event_seq);
+        $this->assertNull($game->undo_snapshot);
+        $this->assertTrue($game->state['settings']['disable_seven_lords_trigger']);
+        $this->assertArrayNotHasKey('final_scores', $game->state);
+        $this->assertSame(['Alice', 'Bob'], $game->seats()->orderBy('seat_index')->pluck('display_name')->all());
+        $this->assertTrue(Hash::check($alice['token'], $game->seats()->where('seat_index', 0)->value('rejoin_token_hash')));
+        $this->assertTrue(Hash::check($bob['token'], $game->seats()->where('seat_index', 1)->value('rejoin_token_hash')));
+        $this->assertSame(['hand' => []], $game->seats()->where('seat_index', 0)->value('private_state'));
+        $this->assertSame(['hand' => []], $game->seats()->where('seat_index', 1)->value('private_state'));
+        $this->assertCount(0, $game->events);
+        $this->assertCount(0, $game->undoSnapshots);
+        Event::assertDispatchedTimes(GameStateUpdated::class, 1);
+        Event::assertDispatchedTimes(SeatHandUpdated::class, 2);
+
+        // A nearly simultaneous click from another player must not reset the new game again.
+        $restartedState = $game->state;
+        $this->post(route('rooms.restart', ['roomCode' => $roomCode]), [
+            'seat_index' => $bob['seat_index'],
+            'rejoin_token' => $bob['token'],
+        ])->assertRedirect(route('rooms.play', ['roomCode' => $roomCode]));
+
+        $this->assertSame($restartedState, $game->fresh()->state);
+        Event::assertDispatchedTimes(GameStateUpdated::class, 1);
+    }
+
+    public function test_restart_requires_a_valid_player_from_the_finished_room(): void
+    {
+        $setup = app(GameSetupService::class);
+        $game = $setup->createRoom();
+        $setup->claimSeat($game, 'Alice', 'octopus');
+        $setup->claimSeat($game, 'Bob', 'crab');
+        $setup->startGame($game);
+        $game->update(['status' => 'finished']);
+
+        $this->post(route('rooms.restart', ['roomCode' => $game->room_code]), [
+            'seat_index' => 0,
+            'rejoin_token' => 'not-a-valid-token',
+        ])->assertSessionHasErrors('restart');
+
+        $this->assertSame('finished', $game->fresh()->status);
     }
 }

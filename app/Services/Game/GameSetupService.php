@@ -6,6 +6,7 @@ use App\Models\Game;
 use App\Models\LocationTile;
 use App\Models\Lord;
 use App\Support\Game\DeckFactory;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
@@ -97,63 +98,113 @@ class GameSetupService
 
             $game->seats()->whereNull('rejoin_token_hash')->delete();
 
-            $settings = $game->state['settings'] ?? [];
-            $lordSlugs = Lord::pluck('slug')->shuffle()->values();
-            $locationSlugs = LocationTile::pluck('slug')->shuffle()->values();
+            $this->initializeGame($game, $claimedSeats);
+        });
+    }
 
-            if ($lordSlugs->count() < 6 || $locationSlugs->isEmpty()) {
-                throw new RuntimeException('Game reference data is missing. Run the database migrations before starting a room.');
+    /**
+     * Reset a finished game in place so its room, seats, names, and rejoin tokens survive.
+     * Returns false when another player has already restarted the game.
+     */
+    public function restartGame(Game $game): bool
+    {
+        return DB::transaction(function () use ($game) {
+            $game = Game::query()->lockForUpdate()->findOrFail($game->getKey());
+
+            // Multiple players can press restart at nearly the same time. Once the
+            // first request wins the lock, every later request becomes a safe no-op.
+            if ($game->status === 'active') {
+                return false;
             }
 
-            $court = $lordSlugs->splice(0, 6)->values()->all();
-            $availableLocations = [$locationSlugs->shift()];
-            $seatsPublic = $claimedSeats->map(fn ($seat) => [
-                'seat_index' => $seat->seat_index,
-                'logo' => $seat->logo,
-                'pearls' => 1,
-                'free_keys' => 0,
-                'hand' => [],
-                'affiliated_allies' => [],
-                'recruited_lords' => [],
-                'controlled_locations' => [],
-                'monster_tokens_held' => 0,
-            ])->all();
+            if ($game->status !== 'finished') {
+                throw new RuntimeException('Only a finished game can be restarted.');
+            }
 
-            $game->update([
-                'player_count' => $playerCount,
-                'status' => 'active',
-                'state' => [
-                    'settings' => $settings,
-                    'board' => [
-                        'lord_deck' => $lordSlugs->values()->all(),
-                        'court' => $court,
-                        'exploration_deck' => DeckFactory::buildExplorationDeck(),
-                        'exploration_discard' => [],
-                        'exploration_track' => [],
-                        'council' => array_fill_keys(['octopus', 'crab', 'seahorse', 'jellyfish', 'nautilus'], []),
-                        'location_deck' => $locationSlugs->values()->all(),
-                        'available_locations' => $availableLocations,
-                        'threat_track_position' => 1,
-                        'key_pool_remaining' => 10,
-                        'monster_token_bag' => DeckFactory::buildMonsterTokenBag(),
-                        'monster_tokens_drawn' => [],
-                        'undo_request' => null,
-                    ],
-                    'turn' => [
-                        'active_seat' => random_int(0, $playerCount - 1),
-                        'phase' => 'plot_at_court',
-                        'purchases_this_turn' => [],
-                        'current_price' => 1,
-                        'activated_this_turn' => [],
-                    ],
-                    'armed_abilities' => [],
-                    'pending' => null,
-                    'undo_request' => null,
-                    'undo_steps_available' => 0,
-                    'seats_public' => $seatsPublic,
-                ],
-            ]);
+            $claimedSeats = $game->seats()
+                ->whereNotNull('rejoin_token_hash')
+                ->lockForUpdate()
+                ->orderBy('seat_index')
+                ->get();
+
+            if ($claimedSeats->count() < self::MIN_PLAYERS) {
+                throw new RuntimeException('At least two players are required to restart.');
+            }
+
+            $game->events()->delete();
+            $game->undoSnapshots()->delete();
+            $this->initializeGame($game, $claimedSeats);
+
+            return true;
         });
+    }
+
+    private function initializeGame(Game $game, Collection $claimedSeats): void
+    {
+        $playerCount = $claimedSeats->count();
+
+        foreach ($claimedSeats as $seat) {
+            $seat->update(['private_state' => ['hand' => []]]);
+        }
+
+        $settings = $game->state['settings'] ?? [];
+        $lordSlugs = Lord::pluck('slug')->shuffle()->values();
+        $locationSlugs = LocationTile::pluck('slug')->shuffle()->values();
+
+        if ($lordSlugs->count() < 6 || $locationSlugs->isEmpty()) {
+            throw new RuntimeException('Game reference data is missing. Run the database migrations before starting a room.');
+        }
+
+        $court = $lordSlugs->splice(0, 6)->values()->all();
+        $availableLocations = [$locationSlugs->shift()];
+        $seatsPublic = $claimedSeats->map(fn ($seat) => [
+            'seat_index' => $seat->seat_index,
+            'logo' => $seat->logo,
+            'pearls' => 1,
+            'free_keys' => 0,
+            'hand' => [],
+            'affiliated_allies' => [],
+            'recruited_lords' => [],
+            'controlled_locations' => [],
+            'monster_tokens_held' => 0,
+        ])->all();
+
+        $game->update([
+            'player_count' => $playerCount,
+            'status' => 'active',
+            'event_seq' => 0,
+            'undo_snapshot' => null,
+            'state' => [
+                'settings' => $settings,
+                'board' => [
+                    'lord_deck' => $lordSlugs->values()->all(),
+                    'court' => $court,
+                    'exploration_deck' => DeckFactory::buildExplorationDeck(),
+                    'exploration_discard' => [],
+                    'exploration_track' => [],
+                    'council' => array_fill_keys(['octopus', 'crab', 'seahorse', 'jellyfish', 'nautilus'], []),
+                    'location_deck' => $locationSlugs->values()->all(),
+                    'available_locations' => $availableLocations,
+                    'threat_track_position' => 1,
+                    'key_pool_remaining' => 10,
+                    'monster_token_bag' => DeckFactory::buildMonsterTokenBag(),
+                    'monster_tokens_drawn' => [],
+                    'undo_request' => null,
+                ],
+                'turn' => [
+                    'active_seat' => random_int(0, $playerCount - 1),
+                    'phase' => 'plot_at_court',
+                    'purchases_this_turn' => [],
+                    'current_price' => 1,
+                    'activated_this_turn' => [],
+                ],
+                'armed_abilities' => [],
+                'pending' => null,
+                'undo_request' => null,
+                'undo_steps_available' => 0,
+                'seats_public' => $seatsPublic,
+            ],
+        ]);
     }
 
     private function generateRoomCode(): string

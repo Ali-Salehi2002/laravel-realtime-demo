@@ -7,7 +7,8 @@ const props = defineProps({
   finalScores: { type: Object, required: true },
   winnerSeat: { type: [Number, String], required: true },
   seatNames: { type: Object, default: () => ({}) },
-  settings: { type: Object, default: () => ({}) },
+  roomCode: { type: String, required: true },
+  mySeat: { type: Object, default: null },
   canUndo: { type: Boolean, default: false },
   undoStepsAvailable: { type: Number, default: 0 },
 });
@@ -16,6 +17,7 @@ const emit = defineEmits(['undo']);
 
 const expandedSeat = ref(null);
 const restartBusy = ref(false);
+const restartError = ref('');
 
 const rows = computed(() =>
   Object.entries(props.finalScores)
@@ -46,12 +48,15 @@ function toggleRow(seatIndex) {
 }
 
 function restartGame() {
-  if (restartBusy.value) return;
+  if (restartBusy.value || !props.mySeat) return;
 
-  router.post('/rooms', {
-    disable_seven_lords_trigger: Boolean(props.settings?.disable_seven_lords_trigger),
+  restartError.value = '';
+  router.post(`/rooms/${props.roomCode}/restart`, {
+    seat_index: props.mySeat.seatIndex,
+    rejoin_token: props.mySeat.token,
   }, {
     onStart: () => { restartBusy.value = true; },
+    onError: (errors) => { restartError.value = errors.restart || 'شروع دوبارهٔ بازی ناموفق بود.'; },
     onFinish: () => { restartBusy.value = false; },
   });
 }
@@ -176,6 +181,7 @@ function restartGame() {
       </div>
 
       <p class="winner-note"><Icon icon="mdi:crown" /> {{ seatLabel(winnerSeat) }} برنده شد</p>
+      <p v-if="restartError" class="restart-error">{{ restartError }}</p>
 
       <div class="score-actions">
         <button v-if="canUndo" class="score-action secondary" type="button" @click="emit('undo')">
@@ -187,9 +193,9 @@ function restartGame() {
           <Icon icon="mdi:home-outline" />
           رفتن به خانه
         </Link>
-        <button class="score-action primary" type="button" :disabled="restartBusy" @click="restartGame">
+        <button v-if="mySeat" class="score-action primary" type="button" :disabled="restartBusy" @click="restartGame">
           <Icon :icon="restartBusy ? 'mdi:loading' : 'mdi:restart'" :class="{ spinning: restartBusy }" />
-          {{ restartBusy ? 'در حال ساخت اتاق…' : 'بازی دوباره' }}
+          {{ restartBusy ? 'در حال شروع بازی…' : 'بازی دوباره' }}
         </button>
       </div>
     </div>
@@ -238,6 +244,7 @@ function restartGame() {
 .tie-breakers svg,.tie-breakers b { color:var(--color-amber); }
 .legacy-details { padding:1rem; color:#789497; font-family:var(--font-fa); font-size:.75rem; }
 .winner-note { display:flex; align-items:center; justify-content:center; gap:.4rem; margin:1.25rem 0 0; font-size:1.05rem; color:var(--color-amber); }
+.restart-error { margin:.65rem 0 0; color:#d9837a; font-size:.75rem; }
 .score-actions { display:flex; justify-content:center; gap:.7rem; margin-top:1rem; }
 .score-action { min-width:145px; min-height:44px; display:inline-flex; align-items:center; justify-content:center; gap:.45rem; padding:.65rem 1rem; border-radius:8px; font-family:var(--font-fa); font-size:.78rem; font-weight:600; text-decoration:none; cursor:pointer; transition:transform .18s ease,filter .18s ease; }
 .score-action:hover { transform:translateY(-1px); filter:brightness(1.08); }

@@ -175,7 +175,8 @@ onMounted(async () => {
   echo.channel(`games.${props.roomCode}`).listen('.state.updated', (event) => {
     state.value = event.state;
     gameStatus.value = event.status;
-    appendHistoryEvent(event.last_event);
+    if (event.last_event?.type === 'game_restarted') historyEvents.value = [];
+    else appendHistoryEvent(event.last_event);
     if (event.last_event?.type === 'lord_recruited' && event.last_event.details?.ability_skipped && mySeat.value?.seatIndex === event.last_event.actor_seat) {
       showToast('قدرت این لرد در حال حاضر هدفی برای اعمال نداشت.');
     }
@@ -219,6 +220,9 @@ const expandedSeatPublic = computed(() => expandedSeat.value !== null
   ? state.value.seats_public.find((seat) => seat.seat_index === expandedSeat.value)
   : null);
 const isMyBuyDecision = computed(() => state.value.pending?.type === 'ally_buy_offer' && mySeat.value && state.value.pending.payload.current_seat === mySeat.value.seatIndex);
+const allyOfferPrice = computed(() => state.value?.pending?.type === 'ally_buy_offer'
+  ? state.value.pending.payload.price
+  : null);
 const undoStepsAvailable = computed(() => state.value?.undo_steps_available ?? null);
 const canUndo = computed(() => undoStepsAvailable.value === null || undoStepsAvailable.value > 0);
 
@@ -365,7 +369,7 @@ async function doRequestSupport(race) {
             <div><span class="zone-mark">⌁</span><span><b>مسیر اکتشاف</b></span></div>
             <p>پشته <b>{{ state.board.exploration_deck_count }}</b><i /> دورریز <b>{{ state.board.exploration_discard_count }}</b></p>
           </header>
-          <div class="explore-grid">
+          <div class="explore-grid" :class="{ 'has-offer': state.pending?.type === 'ally_buy_offer' }">
             <div
               v-for="(entry, index) in trackSlots" :key="`track-${index}`"
               class="ally-board-slot"
@@ -377,12 +381,23 @@ async function doRequestSupport(race) {
               <span v-if="index === trackSlots.length - 1" class="final-slot-bonus">
                 <i class="pearl-dot" /> +1
               </span>
-              <div v-if="isOfferedSlot(index)" class="offer-actions">
-                <template v-if="isMyBuyDecision">
-                  <button :disabled="buyBusy" @click="buyCard">خرید</button>
-                  <button :disabled="buyBusy" @click="passCard">رد</button>
-                </template>
-                <small v-else>{{ seatLabel(state.pending.payload.current_seat) }}...</small>
+              <div v-if="isOfferedSlot(index)" class="offer-dock" dir="rtl">
+                <div class="offer-price" title="قیمت خرید" :aria-label="`قیمت خرید: ${allyOfferPrice} مروارید`">
+                  <i class="pearl-dot" aria-hidden="true" />
+                  <b>{{ allyOfferPrice }}</b>
+                  <small>مروارید</small>
+                </div>
+                <div v-if="isMyBuyDecision" class="offer-actions">
+                  <button class="offer-buy" type="button" :disabled="buyBusy" @click="buyCard">
+                    خرید
+                  </button>
+                  <button class="offer-pass" type="button" :disabled="buyBusy" @click="passCard">
+                    رد
+                  </button>
+                </div>
+                <div v-else class="offer-waiting">
+                  <span>منتظر {{ seatLabel(state.pending.payload.current_seat) }}</span>
+                </div>
               </div>
             </div>
           </div>
@@ -522,7 +537,8 @@ async function doRequestSupport(race) {
       :finalScores="state.final_scores"
       :winnerSeat="state.winner_seat"
       :seatNames="seatNames"
-      :settings="state.settings"
+      :room-code="roomCode"
+      :my-seat="mySeat"
       :can-undo="Boolean(mySeat) && canUndo && !state.undo_request"
       :undo-steps-available="undoStepsAvailable ?? 0"
       @undo="proposeUndo"
