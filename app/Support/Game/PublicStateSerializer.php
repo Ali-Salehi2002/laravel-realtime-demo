@@ -24,7 +24,7 @@ class PublicStateSerializer
         $board['council'] = array_map('count', $board['council'] ?? []); // counts only, not the cards
         // Games started before the discard pile was introduced do not have this key.
         $board['exploration_discard_count'] = $explorationDiscardCount;
-            
+
         unset(
             $board['lord_deck'],
             $board['exploration_deck'],
@@ -45,6 +45,7 @@ class PublicStateSerializer
             'end_game' => $state['end_game'] ?? null,
             'settings' => $state['settings'] ?? [],
             'undo_request' => $state['undo_request'] ?? null,
+            'undo_steps_available' => $state['undo_steps_available'] ?? null,
         ];
     }
 }

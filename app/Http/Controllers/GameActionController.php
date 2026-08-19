@@ -27,6 +27,7 @@ use App\Events\GameStateUpdated;
 use App\Events\SeatHandUpdated;
 use App\Exceptions\GameActionException;
 use App\Models\Game;
+use App\Services\Game\UndoHistoryService;
 use App\Support\Game\ExplorationEngine;
 use App\Support\Game\PublicHandState;
 use Illuminate\Http\Request;
@@ -35,6 +36,8 @@ use Illuminate\Support\Facades\Hash;
 
 class GameActionController extends Controller
 {
+    public function __construct(private UndoHistoryService $undoHistory) {}
+
     private array $actions = [
         'plot_at_court' => PlotAtCourtAction::class,
         'explore' => StartExploreAction::class,
@@ -92,16 +95,7 @@ class GameActionController extends Controller
                 $action->authorize($game, $seat, $data['input'] ?? []);
 
                 if (! $isMeta) {
-                    $seatsSnapshot = [];
-                    foreach ($game->seats()->get() as $s) {
-                        $seatsSnapshot[$s->seat_index] = $s->private_state;
-                    }
-                    $game->undo_snapshot = [
-                        'state' => $game->state,
-                        'status' => $game->status,
-                        'event_seq' => $game->event_seq,
-                        'seats' => $seatsSnapshot,
-                    ];
+                    $this->undoHistory->push($game);
                 }
 
                 $event = $action->apply($game, $seat, $data['input'] ?? []);
@@ -109,6 +103,7 @@ class GameActionController extends Controller
                 if (! $isMeta) {
                     $state = $game->state;
                     ExplorationEngine::ensureDeckNotEmpty($state);
+                    $state['undo_steps_available'] = $this->undoHistory->count($game);
                     $game->state = $state;
                 }
 

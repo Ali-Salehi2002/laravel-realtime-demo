@@ -148,6 +148,8 @@ class GameSetupService
                     ],
                     'armed_abilities' => [],
                     'pending' => null,
+                    'undo_request' => null,
+                    'undo_steps_available' => 0,
                     'seats_public' => $seatsPublic,
                 ],
             ]);

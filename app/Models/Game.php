@@ -28,6 +28,11 @@ class Game extends Model
         return $this->hasMany(GameEvent::class);
     }
 
+    public function undoSnapshots(): HasMany
+    {
+        return $this->hasMany(GameUndoSnapshot::class);
+    }
+
     public function chatMessages(): HasMany
     {
         return $this->hasMany(GameChatMessage::class);

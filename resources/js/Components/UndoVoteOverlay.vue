@@ -30,6 +30,9 @@ async function castVote(vote) {
       <span class="undo-mark"><Icon icon="mdi:undo-variant" /></span>
       <p class="overlay-title">درخواست بازگشت آخرین حرکت</p>
       <p class="overlay-sub">پیشنهاد‌دهنده: {{ seatLabel(undoRequest.proposed_by_seat) }}</p>
+      <p v-if="undoRequest.steps_available > 1" class="history-note">
+        {{ undoRequest.steps_available - 1 }} حرکت قدیمی‌تر نیز پس از این بازگشت قابل بازگشت می‌ماند.
+      </p>
 
       <div class="vote-list">
         <div v-for="(vote, seatIndex) in undoRequest.votes" :key="seatIndex" class="vote-row">
@@ -50,7 +53,7 @@ async function castVote(vote) {
 </template>
 
 <style scoped>
-.overlay-backdrop { position:fixed; inset:0; padding:16px; background:rgba(0,7,11,.86); backdrop-filter:blur(12px); display:flex; align-items:center; justify-content:center; z-index:90; }
+.overlay-backdrop { position:fixed; inset:0; padding:16px; background:rgba(0,7,11,.86); backdrop-filter:blur(12px); display:flex; align-items:center; justify-content:center; z-index:110; }
 .overlay-panel { position:relative; background:linear-gradient(145deg,rgba(255,255,255,.035),transparent 32%),linear-gradient(155deg,rgba(10,34,43,.99),rgba(2,11,16,.99)); border:1px solid rgba(217,168,78,.56); border-radius:14px; padding:2rem; width:min(90vw,430px); font-family:var(--font-fa); text-align:center; box-shadow:0 30px 90px rgba(0,0,0,.68); }
 .overlay-panel::before { content:""; position:absolute; top:-1px; right:24%; left:24%; height:1px; background:linear-gradient(90deg,transparent,var(--color-amber),transparent); }
 .undo-mark { width:44px; height:44px; display:grid; place-items:center; margin:0 auto .7rem; border:1px solid rgba(217,168,78,.38); border-radius:50%; background:rgba(217,168,78,.07); color:var(--color-amber-bright); }
@@ -63,6 +66,7 @@ async function castVote(vote) {
 .vote-status.no { color: var(--color-amber); }
 .overlay-actions { display: flex; gap: 0.75rem; justify-content: center; }
 .waiting { color: var(--color-pearl-dim); font-size: 0.85rem; }
+.history-note { margin:-.35rem 0 .85rem; color:#79a8a5; font-size:.72rem; }
 .btn-amber { background:linear-gradient(135deg,#edc96f,#b97b2f); color:var(--color-abyss); border:1px solid #e6bd63; border-radius:7px; padding:.55rem 1.2rem; font-weight:600; cursor:pointer; font-family:var(--font-fa); box-shadow:0 8px 20px rgba(185,123,47,.18); }
 .btn-amber:disabled { opacity: 0.35; cursor: not-allowed; }
 .btn-outline { background:rgba(77,229,208,.045); color:var(--color-teal); border:1px solid rgba(77,229,208,.62); border-radius:7px; padding:.55rem 1.2rem; cursor:pointer; font-family:var(--font-fa); }

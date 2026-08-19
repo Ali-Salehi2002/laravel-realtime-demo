@@ -8,7 +8,11 @@ const props = defineProps({
   winnerSeat: { type: [Number, String], required: true },
   seatNames: { type: Object, default: () => ({}) },
   settings: { type: Object, default: () => ({}) },
+  canUndo: { type: Boolean, default: false },
+  undoStepsAvailable: { type: Number, default: 0 },
 });
+
+const emit = defineEmits(['undo']);
 
 const expandedSeat = ref(null);
 const restartBusy = ref(false);
@@ -174,6 +178,11 @@ function restartGame() {
       <p class="winner-note"><Icon icon="mdi:crown" /> {{ seatLabel(winnerSeat) }} برنده شد</p>
 
       <div class="score-actions">
+        <button v-if="canUndo" class="score-action secondary" type="button" @click="emit('undo')">
+          <Icon icon="mdi:undo-variant" />
+          بازگشت یک حرکت
+          <b v-if="undoStepsAvailable">{{ undoStepsAvailable }}</b>
+        </button>
         <Link class="score-action secondary" href="/">
           <Icon icon="mdi:home-outline" />
           رفتن به خانه

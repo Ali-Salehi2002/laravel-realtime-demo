@@ -219,6 +219,8 @@ const expandedSeatPublic = computed(() => expandedSeat.value !== null
   ? state.value.seats_public.find((seat) => seat.seat_index === expandedSeat.value)
   : null);
 const isMyBuyDecision = computed(() => state.value.pending?.type === 'ally_buy_offer' && mySeat.value && state.value.pending.payload.current_seat === mySeat.value.seatIndex);
+const undoStepsAvailable = computed(() => state.value?.undo_steps_available ?? null);
+const canUndo = computed(() => undoStepsAvailable.value === null || undoStepsAvailable.value > 0);
 
 function seatLabel(seatIndex) { return props.seatNames?.[seatIndex] || `بازیکن ${seatIndex + 1}`; }
 function reloadPage() { window.location.reload(); }
@@ -297,7 +299,15 @@ async function doRequestSupport(race) {
         <button class="history-action" type="button" :aria-expanded="historyOpen" @click="historyOpen = true">
           <span>تاریخچه</span><b>{{ historyEvents.length }}</b>
         </button>
-        <button v-if="mySeat && !state.undo_request" class="undo-action" @click="proposeUndo">↺ <span>بازگشت</span></button>
+        <button
+          v-if="mySeat && !state.undo_request"
+          class="undo-action"
+          :disabled="!canUndo"
+          :title="canUndo ? 'بازگشت یک مرحله' : 'حرکتی برای بازگشت وجود ندارد'"
+          @click="proposeUndo"
+        >
+          ↺ <span>بازگشت</span><b v-if="undoStepsAvailable" class="undo-count">{{ undoStepsAvailable }}</b>
+        </button>
       </div>
     </header>
 
@@ -513,6 +523,9 @@ async function doRequestSupport(race) {
       :winnerSeat="state.winner_seat"
       :seatNames="seatNames"
       :settings="state.settings"
+      :can-undo="Boolean(mySeat) && canUndo && !state.undo_request"
+      :undo-steps-available="undoStepsAvailable ?? 0"
+      @undo="proposeUndo"
     />
     <GameHistoryPanel
       :open="historyOpen"
