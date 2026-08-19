@@ -306,7 +306,7 @@ async function doRequestSupport(race) {
           :title="canUndo ? 'بازگشت یک مرحله' : 'حرکتی برای بازگشت وجود ندارد'"
           @click="proposeUndo"
         >
-          ↺ <span>بازگشت</span><b v-if="undoStepsAvailable" class="undo-count">{{ undoStepsAvailable }}</b>
+          ↺ <span>بازگشت</span>
         </button>
       </div>
     </header>

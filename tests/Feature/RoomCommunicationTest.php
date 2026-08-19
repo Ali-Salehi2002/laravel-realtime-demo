@@ -178,6 +178,77 @@ class RoomCommunicationTest extends TestCase
         });
     }
 
+    public function test_five_player_voice_mesh_can_route_every_offer_and_answer(): void
+    {
+        Event::fake([VoiceSignalSent::class]);
+        $tokens = $this->createFivePlayerVoiceRoom();
+        $expectedLinks = 0;
+
+        for ($offerer = 0; $offerer < 5; $offerer++) {
+            for ($answerer = $offerer + 1; $answerer < 5; $answerer++) {
+                $expectedLinks++;
+
+                $this->postJson(route('rooms.voice.signal', [
+                    'roomCode' => $this->game->room_code,
+                ]), [
+                    'seat_index' => $offerer,
+                    'rejoin_token' => $tokens[$offerer],
+                    'target_seat_index' => $answerer,
+                    'type' => 'offer',
+                    'payload' => ['sdp' => "offer-{$offerer}-{$answerer}"],
+                ])->assertAccepted();
+
+                $this->postJson(route('rooms.voice.signal', [
+                    'roomCode' => $this->game->room_code,
+                ]), [
+                    'seat_index' => $answerer,
+                    'rejoin_token' => $tokens[$answerer],
+                    'target_seat_index' => $offerer,
+                    'type' => 'answer',
+                    'payload' => ['sdp' => "answer-{$answerer}-{$offerer}"],
+                ])->assertAccepted();
+
+                Event::assertDispatched(VoiceSignalSent::class, function (VoiceSignalSent $event) use ($offerer, $answerer): bool {
+                    return $event->fromSeatIndex === $offerer
+                        && $event->targetSeatIndex === $answerer
+                        && $event->type === 'offer';
+                });
+                Event::assertDispatched(VoiceSignalSent::class, function (VoiceSignalSent $event) use ($offerer, $answerer): bool {
+                    return $event->fromSeatIndex === $answerer
+                        && $event->targetSeatIndex === $offerer
+                        && $event->type === 'answer';
+                });
+            }
+        }
+
+        $this->assertSame(10, $expectedLinks);
+        Event::assertDispatchedTimes(VoiceSignalSent::class, $expectedLinks * 2);
+    }
+
+    public function test_all_five_players_receive_distinct_voice_presence_identities(): void
+    {
+        $tokens = $this->createFivePlayerVoiceRoom();
+
+        foreach ($tokens as $seatIndex => $token) {
+            $response = $this->withHeaders([
+                'X-Room-Code' => $this->game->room_code,
+                'X-Seat-Index' => (string) $seatIndex,
+                'X-Rejoin-Token' => $token,
+            ])->postJson('/broadcasting/auth', [
+                'socket_id' => "1234.{$seatIndex}",
+                'channel_name' => 'presence-games.CHAT01.voice',
+            ]);
+
+            $response
+                ->assertOk()
+                ->assertJsonStructure(['auth', 'channel_data']);
+
+            $channelData = json_decode($response->json('channel_data'), true, flags: JSON_THROW_ON_ERROR);
+            $this->assertSame($seatIndex, $channelData['user_info']['seat_index']);
+            $this->assertSame("Player {$seatIndex}", $channelData['user_info']['display_name']);
+        }
+    }
+
     public function test_voice_signaling_rejects_an_invalid_target(): void
     {
         Event::fake([VoiceSignalSent::class]);
@@ -304,5 +375,34 @@ class RoomCommunicationTest extends TestCase
         $chatMessage->save();
 
         return $chatMessage;
+    }
+
+    /** @return array<int, string> */
+    private function createFivePlayerVoiceRoom(): array
+    {
+        $tokens = [
+            0 => $this->aliceToken,
+            1 => $this->bobToken,
+        ];
+
+        $this->game->seats()->where('seat_index', 0)->update(['display_name' => 'Player 0']);
+        $this->game->seats()->where('seat_index', 1)->update(['display_name' => 'Player 1']);
+
+        foreach (range(2, 4) as $seatIndex) {
+            $token = "player-{$seatIndex}-seat-token";
+            $tokens[$seatIndex] = $token;
+            $this->game->seats()->create([
+                'seat_index' => $seatIndex,
+                'display_name' => "Player {$seatIndex}",
+                'logo' => 'seahorse',
+                'rejoin_token_hash' => Hash::make($token),
+                'connection_status' => 'connected',
+                'private_state' => [],
+            ]);
+        }
+
+        $this->game->update(['player_count' => 5]);
+
+        return $tokens;
     }
 }

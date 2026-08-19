@@ -26,17 +26,45 @@ test('recovers SDP whose newlines were double-escaped in transit', () => {
   );
 });
 
-test('assigns exactly one offer initiator to every peer in a three-player mesh', () => {
-  const pairs = [[0, 1], [0, 2], [1, 2]];
+test('builds one complete, collision-free voice mesh for two through five players', () => {
+  for (let playerCount = 2; playerCount <= 5; playerCount += 1) {
+    const seats = Array.from({ length: playerCount }, (_, seatIndex) => seatIndex);
+    const pairs = [];
 
-  for (const [left, right] of pairs) {
-    assert.notEqual(
-      shouldInitiatePeer(left, right),
-      shouldInitiatePeer(right, left),
+    for (let left = 0; left < playerCount; left += 1) {
+      for (let right = left + 1; right < playerCount; right += 1) {
+        pairs.push([left, right]);
+      }
+    }
+
+    assert.equal(
+      pairs.length,
+      (playerCount * (playerCount - 1)) / 2,
+      `${playerCount} players must create the expected number of peer links`,
     );
-  }
 
-  assert.equal(shouldInitiatePeer(0, 1), true);
-  assert.equal(shouldInitiatePeer(0, 2), true);
-  assert.equal(shouldInitiatePeer(1, 2), true);
+    for (const [left, right] of pairs) {
+      assert.equal(
+        Number(shouldInitiatePeer(left, right)) + Number(shouldInitiatePeer(right, left)),
+        1,
+        `exactly one player must offer for seats ${left} and ${right}`,
+      );
+    }
+
+    for (const localSeat of seats) {
+      const connectedSeats = seats.filter((remoteSeat) => remoteSeat !== localSeat);
+      assert.equal(
+        connectedSeats.length,
+        playerCount - 1,
+        `seat ${localSeat} must have every other player in its mesh`,
+      );
+    }
+  }
+});
+
+test('rejects invalid or self-directed voice mesh pairs', () => {
+  assert.equal(shouldInitiatePeer(2, 2), false);
+  assert.equal(shouldInitiatePeer(-1, 0), false);
+  assert.equal(shouldInitiatePeer(0.5, 1), false);
+  assert.equal(shouldInitiatePeer(null, 1), false);
 });

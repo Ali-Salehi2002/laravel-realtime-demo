@@ -18,6 +18,8 @@ export function normalizeSdp(sdp) {
 export function shouldInitiatePeer(localSeatIndex, remoteSeatIndex) {
   return Number.isInteger(localSeatIndex)
     && Number.isInteger(remoteSeatIndex)
+    && localSeatIndex >= 0
+    && remoteSeatIndex >= 0
     && localSeatIndex !== remoteSeatIndex
     && localSeatIndex < remoteSeatIndex;
 }
