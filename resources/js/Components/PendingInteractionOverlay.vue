@@ -193,6 +193,10 @@ watch(() => props.pending?.payload?.queue?.[0]?.seat_index, () => { discardIds.v
         <p class="overlay-title">غنیمت هیولا</p>
         <template v-if="isMyRewardChoice">
           <p class="overlay-sub">غنیمت خود را انتخاب کنید</p>
+          <div v-if="pending.payload.keys" class="reward-key-notice" role="status">
+            <Icon icon="mdi:key-variant" aria-hidden="true" />
+            <span>علاوه بر انتخاب زیر، <b>{{ formatNumber(pending.payload.keys) }} کلید</b> نیز دریافت کردید.</span>
+          </div>
           <div class="reward-choice-grid">
             <button
               v-for="option in rewardOptions"
@@ -232,7 +236,7 @@ watch(() => props.pending?.payload?.queue?.[0]?.seat_index, () => { discardIds.v
                 <span class="assassin-mark" aria-hidden="true"><Icon icon="mdi:knife" /></span>
                 <div>
                   <p id="assassin-picker-title" class="overlay-title">قاتل — انتخاب هدف</p>
-                  <p class="overlay-sub">از لردهای آزاد هر رقیب، یک هدف انتخاب کنید. برای دیدن قدرت هر لرد روی «؟» بزنید.</p>
+                  <p class="overlay-sub">از لردهای آزادِ دارای کلید هر رقیب، یک هدف انتخاب کنید. برای دیدن قدرت هر لرد روی «؟» بزنید.</p>
                 </div>
               </header>
 
@@ -1263,6 +1267,33 @@ watch(() => props.pending?.payload?.queue?.[0]?.seat_index, () => { discardIds.v
   grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
   gap: 0.65rem;
   margin: 0.9rem auto 0;
+}
+
+.reward-key-notice {
+  width: min(100%, 560px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  margin: 0 auto;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid rgba(217, 168, 78, 0.48);
+  border-radius: 10px;
+  background: rgba(217, 168, 78, 0.1);
+  color: var(--color-pearl);
+  font-size: 0.78rem;
+  line-height: 1.7;
+}
+
+.reward-key-notice svg {
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+  color: var(--color-amber-bright);
+}
+
+.reward-key-notice b {
+  color: var(--color-amber-bright);
 }
 
 .reward-choice-btn {

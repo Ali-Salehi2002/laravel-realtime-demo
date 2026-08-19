@@ -3,6 +3,7 @@
 namespace App\Support\Game\Abilities;
 use App\Exceptions\GameActionException;
 use App\Models\Game;
+use App\Support\Game\KeyLedger;
 
 class AssassinDisableResolver implements TargetedAbilityResolver
 {
@@ -12,9 +13,9 @@ class AssassinDisableResolver implements TargetedAbilityResolver
         foreach ($state['seats_public'] as $sp) {
             if ($sp['seat_index'] === $actorSeat) continue;
             if (AbilityRegistry::isImmuneToMilitary($state, $sp['seat_index'])) continue; // NEW
-            $free = collect($sp['recruited_lords'])->where('status', 'free');
-            if ($free->isNotEmpty()) {
-                $needed[] = ['opponent_seat' => $sp['seat_index'], 'eligible_lord_instance_ids' => $free->pluck('instance_id')->all()];
+            $eligibleLordIds = array_keys(KeyLedger::lordKeyCounts($sp));
+            if ($eligibleLordIds !== []) {
+                $needed[] = ['opponent_seat' => $sp['seat_index'], 'eligible_lord_instance_ids' => $eligibleLordIds];
             }
         }
         return empty($needed) ? null : ['ability_code' => 'disable_one_lord_per_opponent', 'actor_seat' => $actorSeat, 'needed' => $needed];

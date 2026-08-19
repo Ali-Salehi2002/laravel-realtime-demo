@@ -71,7 +71,11 @@ class ExploreFightMonsterAction implements GameAction
         if ($reward['icons'] > 0) {
             $state['pending'] = [
                 'type' => 'monster_reward_choice',
-                'payload' => ['icons' => $reward['icons'], 'actor_seat' => $seat->seat_index],
+                'payload' => [
+                    'icons' => $reward['icons'],
+                    'keys' => $reward['keys'],
+                    'actor_seat' => $seat->seat_index,
+                ],
             ];
         }
 
