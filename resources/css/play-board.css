@@ -267,7 +267,14 @@
 .compact-player.active { border-color: var(--color-teal); box-shadow: inset 0 0 15px rgba(77,229,208,.07); }
 .compact-player.mine { border-color: var(--color-amber); }
 .player-stats { display: flex; align-items: center; justify-content: space-between; gap: 5px; margin-bottom: 5px; }
-.player-stats > b { max-width: 58%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 9px; }
+.player-identity { min-width:0; max-width:58%; display:flex; align-items:center; gap:5px; }
+.player-identity > b { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:9px; }
+.player-logo { --player-logo-color:#718bc9; width:22px; height:22px; flex:0 0 22px; display:grid; place-items:center; border:1px solid color-mix(in srgb,var(--player-logo-color) 55%,#315259); border-radius:50%; background:color-mix(in srgb,var(--player-logo-color) 10%,rgba(2,12,17,.9)); color:color-mix(in srgb,var(--player-logo-color) 72%,#fff); box-shadow:inset 0 0 8px rgba(0,0,0,.3),0 0 7px color-mix(in srgb,var(--player-logo-color) 15%,transparent); }
+.player-logo.crab { --player-logo-color:#c4665d; }
+.player-logo.jellyfish { --player-logo-color:#a17bc9; }
+.player-logo.seahorse { --player-logo-color:#c0a456; }
+.player-logo.nautilus { --player-logo-color:#57a99e; }
+.player-stats .player-logo svg { width:13px; height:13px; }
 .player-stats > span { display: flex; align-items: center; gap: 3px; color: #7e9799; font: 7px var(--font-mono); }
 .player-stats svg, .player-stats .pearl-dot { width: 9px; height: 9px; }
 .player-stats .player-token-icon { color:#c08270; filter:drop-shadow(0 0 2px rgba(192,130,112,.25)); }

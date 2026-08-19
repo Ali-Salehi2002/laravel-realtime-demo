@@ -17,6 +17,8 @@ class GameSetupService
 
     public const MAX_PLAYERS = 5;
 
+    public const PLAYER_LOGOS = ['octopus', 'crab', 'jellyfish', 'seahorse', 'nautilus'];
+
     public function createRoom(array $settings = []): Game
     {
         return DB::transaction(function () use ($settings) {

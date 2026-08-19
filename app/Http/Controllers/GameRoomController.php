@@ -11,6 +11,7 @@ use App\Support\Game\PublicHandState;
 use App\Support\Game\PublicStateSerializer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 
@@ -56,7 +57,7 @@ class GameRoomController extends Controller
     {
         $data = $request->validate([
             'display_name' => ['required', 'string', 'max:40'],
-            'logo' => ['required', 'string', 'in:octopus,crab,jellyfish,seahorse'],
+            'logo' => ['required', 'string', Rule::in(GameSetupService::PLAYER_LOGOS)],
         ]);
 
         $sessionKey = "claimed_seat:{$roomCode}";

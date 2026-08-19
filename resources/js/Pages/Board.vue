@@ -22,6 +22,7 @@ import { makeEcho } from '../echo';
 import { findMySeat } from '../seatIdentity';
 import { sendAction, registerHandUpdater } from '../gameActions';
 import { sortHand, isGroupStart } from '../cardSort';
+import { playerLogo } from '../playerLogos';
 
 const props = defineProps({ roomCode: String, seatNames: Object, seatIdentity: Object });
 const state = ref(null);
@@ -425,7 +426,16 @@ async function doRequestSupport(race) {
             @click="expandedSeat = seatPublic.seat_index"
           >
             <div class="player-stats">
-              <b>{{ seatLabel(seatPublic.seat_index) }}</b>
+              <div class="player-identity">
+                <span
+                  class="player-logo"
+                  :class="playerLogo(seatPublic.logo, seatPublic.seat_index).value"
+                  :title="playerLogo(seatPublic.logo, seatPublic.seat_index).label"
+                >
+                  <Icon :icon="playerLogo(seatPublic.logo, seatPublic.seat_index).icon" aria-hidden="true" />
+                </span>
+                <b>{{ seatLabel(seatPublic.seat_index) }}</b>
+              </div>
               <span :aria-label="`مروارید ${seatPublic.pearls}، کلید ${totalKeys(seatPublic)}، نشان هیولا ${seatPublic.monster_tokens_held ?? 0}`">
                 <i class="pearl-dot" aria-hidden="true" />{{ seatPublic.pearls }}
                 <Icon icon="mdi:key" aria-hidden="true" />{{ totalKeys(seatPublic) }}

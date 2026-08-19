@@ -158,7 +158,6 @@ function restartGame() {
 
                     <div class="tie-breakers">
                       <span><Icon icon="game-icons:pearl-necklace" /> مروارید برای شکستن تساوی: <b>{{ row.pearls }}</b></span>
-                      <span><Icon icon="mdi:shield-star-outline" /> بالاترین امتیاز یک لرد: <b>{{ row.highest_single_lord }}</b></span>
                     </div>
                   </div>
 

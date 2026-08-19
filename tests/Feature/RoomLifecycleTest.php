@@ -73,7 +73,7 @@ class RoomLifecycleTest extends TestCase
     {
         $setup = app(GameSetupService::class);
         $game = $setup->createRoom();
-        $logos = ['octopus', 'crab', 'jellyfish', 'seahorse', 'octopus'];
+        $logos = ['octopus', 'crab', 'jellyfish', 'seahorse', 'nautilus'];
 
         foreach ($logos as $index => $logo) {
             $setup->claimSeat($game, 'Player '.($index + 1), $logo);
@@ -84,6 +84,25 @@ class RoomLifecycleTest extends TestCase
         $this->expectException(RuntimeException::class);
         $this->expectExceptionMessage('This room is full.');
         $setup->claimSeat($game, 'Player 6', 'crab');
+    }
+
+    public function test_nautilus_logo_can_be_selected_and_is_kept_in_the_public_game_state(): void
+    {
+        $setup = app(GameSetupService::class);
+        $game = $setup->createRoom();
+
+        $this->post(route('rooms.join', ['roomCode' => $game->room_code]), [
+            'display_name' => 'Alice',
+            'logo' => 'nautilus',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame('nautilus', $game->seats()->where('seat_index', 0)->value('logo'));
+
+        $setup->claimSeat($game, 'Bob', 'crab');
+        $setup->startGame($game);
+
+        $alice = collect($game->fresh()->state['seats_public'])->firstWhere('seat_index', 0);
+        $this->assertSame('nautilus', $alice['logo']);
     }
 
     public function test_start_requires_an_explicit_confirmation_from_a_joined_player(): void
