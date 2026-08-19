@@ -25,7 +25,7 @@ class TraitorRecruitmentTimingTest extends TestCase
                 'settings' => ['disable_seven_lords_trigger' => true],
                 'board' => [
                     'court' => ['traitor', 'peddler', 'guardian'],
-                    'lord_deck' => ['trader', 'warden', 'priest', 'hunter'],
+                    'lord_deck' => ['trader', 'warden', 'priest', 'hunter', 'jailor'],
                     'exploration_discard' => [],
                     'available_locations' => [],
                 ],
@@ -82,16 +82,28 @@ class TraitorRecruitmentTimingTest extends TestCase
         $this->assertSame('ability_target_choice', $state['pending']['type']);
         $this->assertSame('replace_own_lord_with_court_choice', $state['pending']['payload']['ability_code']);
         $this->assertSame(['peddler', 'guardian'], $state['pending']['payload']['eligible_court_slugs']);
-        $this->assertCount(6, $state['board']['court']);
-        $this->assertSame(['peddler', 'guardian', 'trader', 'warden', 'priest', 'hunter'], $state['board']['court']);
-        $this->assertSame(2, $state['seats_public'][0]['pearls']);
+        $this->assertSame(['peddler', 'guardian'], $state['board']['court']);
+        $this->assertSame(0, $state['seats_public'][0]['pearls']);
 
-        $this->expectException(GameActionException::class);
-        $this->expectExceptionMessage('That Lord was not an eligible Court choice.');
+        try {
+            (new ResolveAbilityTargetAction)->apply($game, $seat, [
+                'own_lord_instance_id' => 'existing-lord',
+                'court_lord_slug' => 'trader',
+            ]);
+            $this->fail('A newly dealt Lord must not be accepted as a Traitor choice.');
+        } catch (GameActionException $exception) {
+            $this->assertSame('That Lord was not an eligible Court choice.', $exception->getMessage());
+        }
 
         (new ResolveAbilityTargetAction)->apply($game, $seat, [
             'own_lord_instance_id' => 'existing-lord',
-            'court_lord_slug' => 'trader',
+            'court_lord_slug' => 'guardian',
         ]);
+
+        $state = $game->state;
+        $this->assertCount(6, $state['board']['court']);
+        $this->assertSame(['peddler', 'trader', 'warden', 'priest', 'hunter', 'jailor'], $state['board']['court']);
+        $this->assertSame(2, $state['seats_public'][0]['pearls']);
+        $this->assertTrue(collect($state['seats_public'][0]['recruited_lords'])->contains('lord_slug', 'guardian'));
     }
 }

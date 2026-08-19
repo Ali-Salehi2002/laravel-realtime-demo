@@ -19,7 +19,7 @@ class DrawAndChooseLocationResolver implements TargetedAbilityResolver
             $drawSource = 'revealed';
             $eligibleRevealed = array_values(array_filter(
                 $state['board']['available_locations'] ?? [],
-                fn (string $slug): bool => $slug !== 'black_chimney',
+                fn ($slug): bool => is_string($slug) && $slug !== 'black_chimney',
             ));
             $drawCount = min($params['draw_count'], count($eligibleRevealed));
 
@@ -55,6 +55,15 @@ class DrawAndChooseLocationResolver implements TargetedAbilityResolver
             throw new GameActionException('Invalid selection.');
         }
 
+        $drawSource = $pendingPayload['draw_source'] ?? 'deck';
+        $chosenRevealedIndex = null;
+        if ($drawSource === 'revealed') {
+            $chosenRevealedIndex = array_search($chosen, $state['board']['available_locations'], true);
+            if ($chosenRevealedIndex === false) {
+                throw new GameActionException('Selected revealed Location is no longer available.');
+            }
+        }
+
         $controlledSlug = LocationControl::resolveSelectedSlug($state, $chosen);
         LocationControl::addToSeat($state, $pendingPayload['actor_seat'], $controlledSlug);
         if (isset($pendingPayload['source_lord_instance_id'])) {
@@ -66,12 +75,8 @@ class DrawAndChooseLocationResolver implements TargetedAbilityResolver
             );
         }
 
-        if (($pendingPayload['draw_source'] ?? 'deck') === 'revealed') {
-            $chosenIndex = array_search($chosen, $state['board']['available_locations'], true);
-            if ($chosenIndex === false) {
-                throw new GameActionException('Selected revealed Location is no longer available.');
-            }
-            array_splice($state['board']['available_locations'], $chosenIndex, 1);
+        if ($drawSource === 'revealed') {
+            array_splice($state['board']['available_locations'], $chosenRevealedIndex, 1);
         } else {
             $leftover = array_values(array_diff($pendingPayload['drawn'], [$chosen]));
             array_push($state['board']['available_locations'], ...$leftover);

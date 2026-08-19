@@ -8,6 +8,7 @@ use App\Exceptions\GameActionException;
 use App\Models\Game;
 use App\Models\GameSeat;
 use App\Support\Game\Abilities\DrawAndChooseLocationResolver;
+use App\Support\Game\Abilities\OnRecruitAbilityTrigger;
 use App\Support\Game\TurnEngine;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -173,6 +174,77 @@ class LocationControlRulesTest extends TestCase
         $this->assertSame(['old-1'], $state['board']['available_locations']);
         $this->assertSame(['still-hidden'], $state['board']['location_deck']);
         $this->assertSame('plot_at_court', $state['turn']['phase']);
+    }
+
+    #[Test]
+    public function ascetic_randomly_controls_a_revealed_location_without_a_prompt_when_the_deck_is_empty(): void
+    {
+        $revealed = ['revealed-1', 'revealed-2', 'revealed-3'];
+        $game = $this->game([
+            'available_locations' => $revealed,
+            'location_deck' => [],
+        ], [
+            'phase' => 'plot_at_court',
+        ]);
+        $state = $game->state;
+        $state['seats_public'][0]['free_keys'] = 0;
+        $state['seats_public'][0]['recruited_lords'] = [[
+            'instance_id' => 'ascetic-1',
+            'lord_slug' => 'ascetic',
+            'status' => 'free',
+        ]];
+
+        $abilitySkipped = OnRecruitAbilityTrigger::apply(
+            $state,
+            $game,
+            0,
+            'ascetic-1',
+            [
+                'ability_code' => 'draw_and_take_location',
+                'trigger' => 'on_recruit',
+                'target' => 'location_draw_choice',
+                'params' => ['draw_count' => 1],
+                'resolution' => 'immediate',
+            ],
+        );
+
+        $controlled = $state['seats_public'][0]['controlled_locations'];
+        $this->assertFalse($abilitySkipped);
+        $this->assertNull($state['pending']);
+        $this->assertCount(1, $controlled);
+        $this->assertContains($controlled[0], $revealed);
+        $this->assertCount(2, $state['board']['available_locations']);
+        $this->assertNotContains($controlled[0], $state['board']['available_locations']);
+        $this->assertSame('covered', $state['seats_public'][0]['recruited_lords'][0]['status']);
+        $this->assertSame($controlled[0], $state['seats_public'][0]['recruited_lords'][0]['covered_by_location_slug']);
+
+        $game->state = $state;
+        $this->assertSame('continues', TurnEngine::endAction($game, 0));
+        $this->assertSame('plot_at_court', $game->state['turn']['phase']);
+    }
+
+    #[Test]
+    public function multi_region_lords_sample_only_their_allowed_number_from_revealed_locations(): void
+    {
+        $revealed = ['revealed-1', 'revealed-2', 'revealed-3', 'revealed-4'];
+        $game = $this->game([
+            'available_locations' => $revealed,
+            'location_deck' => [],
+        ]);
+        $state = $game->state;
+
+        $pending = (new DrawAndChooseLocationResolver)->computePending(
+            $state,
+            'sage-1',
+            0,
+            ['draw_count' => 2],
+        );
+
+        $this->assertSame('revealed', $pending['draw_source']);
+        $this->assertCount(2, $pending['drawn']);
+        $this->assertEmpty(array_diff($pending['drawn'], $revealed));
+        $this->assertArrayNotHasKey('auto_resolve_input', $pending);
+        $this->assertSame($revealed, $state['board']['available_locations']);
     }
 
     #[Test]

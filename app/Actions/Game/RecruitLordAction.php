@@ -9,6 +9,7 @@ use App\Models\GameSeat;
 use App\Models\Lord;
 use App\Support\Game\Abilities\OnRecruitAbilityTrigger;
 use App\Support\Game\Abilities\PassiveModifiers;
+use App\Support\Game\CourtRefill;
 use App\Support\Game\EndGameEngine;
 use App\Support\Game\TurnEngine;
 use Illuminate\Support\Str;
@@ -141,18 +142,34 @@ class RecruitLordAction implements GameAction
             $lord->ability,
         );
 
-        if (count($state['board']['court']) <= 2 && count($state['board']['lord_deck']) > 0) {
-            $need = min(6 - count($state['board']['court']), count($state['board']['lord_deck']));
-            array_push($state['board']['court'], ...array_splice($state['board']['lord_deck'], 0, $need));
-            foreach ($state['seats_public'] as &$sp) {
-                if ($sp['seat_index'] === $seat->seat_index) {
-                    $sp['pearls'] += 2;
-                }
+        $courtRefillDue = count($state['board']['court']) <= 2;
+        $pendingAbilityCode = $state['pending']['payload']['ability_code'] ?? null;
+        $deferCourtRefill = $courtRefillDue
+            && count($state['board']['lord_deck']) > 0
+            && in_array($pendingAbilityCode, [
+            'replace_own_lord_with_court_choice',
+            'discount_recruit_second_court_slot',
+        ], true);
+        $courtRefillIncomplete = false;
+
+        if ($deferCourtRefill) {
+            $state['pending']['payload']['deferred_court_refill'] = [
+                'reward_seat' => $seat->seat_index,
+                'pearl_bonus' => 2,
+            ];
+        } elseif ($courtRefillDue) {
+            if (CourtRefill::refill($state)) {
+                CourtRefill::awardPearls($state, $seat->seat_index);
             }
-            unset($sp);
+            $courtRefillIncomplete = CourtRefill::isIncomplete($state);
         }
 
-        EndGameEngine::checkAndMaybeStart($state, $seat->seat_index, $game->player_count);
+        EndGameEngine::checkAndMaybeStart(
+            $state,
+            $seat->seat_index,
+            $game->player_count,
+            $courtRefillIncomplete,
+        );
         $game->state = $state;
 
         if ($state['pending'] === null) {

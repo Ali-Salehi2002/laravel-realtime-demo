@@ -192,6 +192,7 @@ onUnmounted(() => {
 
 const activeSeatIndex = computed(() => state.value?.turn?.active_seat);
 const isMyTurn = computed(() => mySeat.value && activeSeatIndex.value === mySeat.value.seatIndex);
+const isLastTurn = computed(() => state.value?.end_game?.remaining_final_turns?.includes(activeSeatIndex.value) ?? false);
 const canRecruitNow = computed(() => isMyTurn.value && state.value?.turn?.phase === 'plot_at_court');
 const showControlLocation = computed(() => isMyTurn.value && state.value?.turn?.phase === 'must_control_location');
 const myPublicSeat = computed(() => state.value && mySeat.value
@@ -270,7 +271,13 @@ async function doRequestSupport(race) {
   <main v-if="state" class="play-shell" :class="{ spectator: !mySeat }" dir="rtl">
     <header class="play-topbar">
       <div class="room-id"><span>اتاق</span><b>#{{ roomCode }}</b></div>
-      <div class="turn-pill" :class="{ mine: isMyTurn }"><i /><small>نوبت</small><strong>{{ seatLabel(activeSeatIndex) }}</strong></div>
+      <div class="turn-status">
+        <div class="turn-pill" :class="{ mine: isMyTurn }"><i /><small>نوبت</small><strong>{{ seatLabel(activeSeatIndex) }}</strong></div>
+        <div v-if="isLastTurn" class="last-turn-badge">
+          <Icon icon="mdi:timer-alert-outline" aria-hidden="true" />
+          <span>{{ isMyTurn ? 'آخرین نوبت شما' : 'آخرین نوبت' }}</span>
+        </div>
+      </div>
       <div class="topbar-actions">
         <button
           v-if="mySeat"
@@ -490,7 +497,13 @@ async function doRequestSupport(race) {
     <LordZoomOverlay v-if="zoomLordSlug" :lordDef="lordDefs[zoomLordSlug] || { name_fa: zoomLordSlug }" :canRecruit="zoomCanRecruit" @close="zoomLordSlug = null" @recruit="confirmRecruitFromZoom" />
     <LocationZoomOverlay v-if="zoomLocationSlug" :locationDef="locationDefs[zoomLocationSlug] || { name_fa: zoomLocationSlug, description_fa: '' }" @close="zoomLocationSlug = null" />
     <SeatAlliesOverlay v-if="expandedSeatPublic" :seatPublic="expandedSeatPublic" :seatName="seatLabel(expandedSeat)" @close="expandedSeat = null" />
-    <ScoreboardOverlay v-if="gameStatus === 'finished' && state.final_scores" :finalScores="state.final_scores" :winnerSeat="state.winner_seat" :seatNames="seatNames" />
+    <ScoreboardOverlay
+      v-if="gameStatus === 'finished' && state.final_scores"
+      :finalScores="state.final_scores"
+      :winnerSeat="state.winner_seat"
+      :seatNames="seatNames"
+      :settings="state.settings"
+    />
     <GameHistoryPanel
       :open="historyOpen"
       :events="historyEvents"

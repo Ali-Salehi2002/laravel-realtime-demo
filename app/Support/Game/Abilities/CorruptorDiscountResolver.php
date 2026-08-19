@@ -4,6 +4,7 @@ namespace App\Support\Game\Abilities;
 use App\Exceptions\GameActionException;
 use App\Models\Game;
 use App\Models\Lord;
+use App\Support\Game\CourtRefill;
 use Illuminate\Support\Str;
 
 class CorruptorDiscountResolver implements TargetedAbilityResolver
@@ -21,7 +22,11 @@ class CorruptorDiscountResolver implements TargetedAbilityResolver
 
     public function resolve(array &$state, array $pendingPayload, array $input, Game $game): void
     {
-        if (empty($input['accept'])) return; // actor may decline
+        if (empty($input['accept'])) {
+            CourtRefill::afterAbilityResolution($state, $pendingPayload);
+
+            return;
+        }
 
         $slug = $pendingPayload['target_lord_slug'];
         $courtIdx = array_search($slug, $state['board']['court'], true);
@@ -39,10 +44,7 @@ class CorruptorDiscountResolver implements TargetedAbilityResolver
         }
         unset($sp);
 
-        if (count($state['board']['court']) <= 2 && count($state['board']['lord_deck']) > 0) {
-            $need = min(6 - count($state['board']['court']), count($state['board']['lord_deck']));
-            array_push($state['board']['court'], ...array_splice($state['board']['lord_deck'], 0, $need));
-        }
+        CourtRefill::afterAbilityResolution($state, $pendingPayload);
 
         if ($lord !== null) {
             OnRecruitAbilityTrigger::apply(

@@ -1,0 +1,111 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Game;
+use App\Models\LocationTile;
+use App\Models\Lord;
+use App\Support\Game\ScoringEngine;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class FinalScoreBreakdownTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_final_scores_include_the_items_that_contributed_to_each_category(): void
+    {
+        Lord::create([
+            'slug' => 'test-lord',
+            'name_fa' => 'لرد آزمایشی',
+            'guild' => 'merchant',
+            'required_race_count' => 1,
+            'mandatory_race' => 'octopus',
+            'min_total_value' => 1,
+            'influence_points' => 6,
+            'key_count' => 1,
+            'ability' => [],
+        ]);
+
+        LocationTile::create([
+            'slug' => 'test-location',
+            'name_fa' => 'منطقه آزمایشی',
+            'description_fa' => 'امتیاز بر اساس هم‌پیمانان اختاپوس.',
+            'scoring_code' => 'per_affiliated_race',
+            'params' => ['race' => 'octopus', 'base' => 3, 'per_unit' => 2],
+        ]);
+
+        $game = Game::create([
+            'room_code' => 'SCORE1',
+            'status' => 'final_round',
+            'player_count' => 2,
+            'state' => [
+                'board' => [
+                    'monster_tokens_drawn' => [0 => [2, 4], 1 => []],
+                ],
+                'seats_public' => [
+                    [
+                        'seat_index' => 0,
+                        'recruited_lords' => [['lord_slug' => 'test-lord', 'status' => 'free']],
+                        'affiliated_allies' => [
+                            ['race' => 'octopus', 'value' => 2],
+                            ['race' => 'octopus', 'value' => 4],
+                            ['race' => 'crab', 'value' => 1],
+                        ],
+                        'controlled_locations' => ['test-location'],
+                        'pearls' => 7,
+                    ],
+                    [
+                        'seat_index' => 1,
+                        'recruited_lords' => [],
+                        'affiliated_allies' => [],
+                        'controlled_locations' => [],
+                        'pearls' => 2,
+                    ],
+                ],
+            ],
+        ]);
+
+        $game->seats()->createMany([
+            [
+                'seat_index' => 0,
+                'display_name' => 'Alice',
+                'private_state' => ['hand' => [
+                    ['id' => 'ally-1', 'race' => 'octopus', 'value' => 3],
+                    ['id' => 'ally-2', 'race' => 'crab', 'value' => 5],
+                ]],
+            ],
+            [
+                'seat_index' => 1,
+                'display_name' => 'Bob',
+                'private_state' => ['hand' => []],
+            ],
+        ]);
+
+        ScoringEngine::finalize($game);
+
+        $score = $game->state['final_scores'][0];
+
+        $this->assertSame(6, $score['lords']);
+        $this->assertSame(9, $score['allies']);
+        $this->assertSame(6, $score['monster_tokens']);
+        $this->assertSame(9, $score['locations']);
+        $this->assertSame(30, $score['total']);
+        $this->assertSame([
+            'slug' => 'test-lord',
+            'name_fa' => 'لرد آزمایشی',
+            'points' => 6,
+            'status' => 'free',
+        ], $score['breakdown']['lords'][0]);
+        $this->assertSame(
+            ['race' => 'octopus', 'values' => [4, 3, 2], 'points' => 4],
+            $score['breakdown']['allies'][0],
+        );
+        $this->assertSame([2, 4], $score['breakdown']['monster_tokens']);
+        $this->assertSame([
+            'slug' => 'test-location',
+            'name_fa' => 'منطقه آزمایشی',
+            'points' => 9,
+        ], $score['breakdown']['locations'][0]);
+    }
+}

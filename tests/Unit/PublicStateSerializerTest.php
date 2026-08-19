@@ -52,4 +52,29 @@ class PublicStateSerializerTest extends TestCase
         $this->assertSame(0, $publicState['board']['exploration_discard_count']);
         $this->assertArrayNotHasKey('exploration_discard', $publicState['board']);
     }
+
+    public function test_it_exposes_the_final_turn_queue_to_all_players(): void
+    {
+        $state = [
+            'board' => [
+                'lord_deck' => [],
+                'exploration_deck' => [],
+                'location_deck' => [],
+                'council' => [],
+            ],
+            'turn' => ['active_seat' => 1],
+            'armed_abilities' => [],
+            'pending' => null,
+            'seats_public' => [],
+            'end_game' => [
+                'triggered_by_seat' => 0,
+                'reason' => 'court_starved',
+                'remaining_final_turns' => [1, 2],
+            ],
+        ];
+
+        $publicState = PublicStateSerializer::forBroadcast($state);
+
+        $this->assertSame([1, 2], $publicState['end_game']['remaining_final_turns']);
+    }
 }

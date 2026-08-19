@@ -72,10 +72,11 @@
   z-index: 50;
 }
 
-.room-id, .turn-pill, .topbar-actions { direction: rtl; }
+.room-id, .turn-status, .turn-pill, .topbar-actions { direction: rtl; }
 .room-id { justify-self: start; display: flex; align-items: baseline; gap: 8px; }
 .room-id span { color: #607f84; font-size: 9px; }
 .room-id b { color: var(--color-teal); font: 600 12px var(--font-mono); letter-spacing: .16em; }
+.turn-status { display:flex; align-items:center; justify-content:center; gap:7px; }
 .turn-pill { display: flex; align-items: center; gap: 8px; padding: 6px 15px; border: 1px solid rgba(88,129,132,.32); border-radius: 999px; background: rgba(1,10,14,.58); }
 .turn-pill i { width: 6px; height: 6px; border-radius: 50%; background: #698387; box-shadow: 0 0 8px currentColor; }
 .turn-pill small { color: #6b8589; font-size: 8px; }
@@ -83,6 +84,8 @@
 .turn-pill.mine { border-color: rgba(217,168,78,.48); background: rgba(217,168,78,.045); }
 .turn-pill.mine i { background: var(--color-amber); color: var(--color-amber); }
 .turn-pill.mine strong { color: var(--color-amber-bright); }
+.last-turn-badge { display:flex; align-items:center; gap:5px; padding:6px 10px; border:1px solid rgba(224,92,78,.58); border-radius:999px; color:#ffb0a5; background:rgba(139,35,29,.18); box-shadow:0 0 14px rgba(224,92,78,.1); font-size:8px; font-weight:700; white-space:nowrap; }
+.last-turn-badge svg { width:13px; height:13px; color:#ff806f; }
 .topbar-actions { justify-self: end; display: flex; align-items: center; gap: 6px; }
 .undo-action,
 .history-action,
@@ -465,6 +468,11 @@
   .play-shell { --ally-card-width:80px; }
   .play-topbar { padding-inline: 10px; }
   .room-id span, .undo-action span, .history-action span, .chat-action span, .turn-pill small { display: none; }
+  .turn-status { gap:4px; }
+  .turn-pill { gap:5px; padding-inline:9px; }
+  .last-turn-badge { padding:5px 7px; }
+  .last-turn-badge span { font-size:0; }
+  .last-turn-badge span::after { content:"دست آخر"; font-size:8px; }
   .play-center { min-height:500px; }
   .players-deck { min-height:520px; }
   .chat-drawer-backdrop { inset:44px 0 0; }

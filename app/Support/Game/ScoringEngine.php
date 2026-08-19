@@ -53,13 +53,54 @@ class ScoringEngine
         // Step 4: score every seat
         $scores = [];
         foreach ($state['seats_public'] as $sp) {
-            $lordsIp = collect($sp['recruited_lords'])->sum(fn ($rl) => $pointsBySlug[$rl['lord_slug']] ?? 0);
-            $alliesIp = collect(self::RACES)->sum(fn ($race) => collect($sp['affiliated_allies'])->where('race', $race)->max('value') ?? 0);
-            $monsterIp = collect($sp['monster_tokens_revealed'])->sum();
-            $locationsIp = collect($sp['controlled_locations'])->sum(function ($slug) use ($locations, $sp, $state, $guildBySlug, $pointsBySlug, $keyCountBySlug) {
-                $loc = $locations[$slug];
-                return LocationScoringEngine::score($loc->scoring_code, $loc->params, $sp, $state['seats_public'], $guildBySlug, $pointsBySlug, $keyCountBySlug);
-            });
+            $lordDetails = collect($sp['recruited_lords'] ?? [])->map(function ($recruitedLord) use ($lords, $pointsBySlug) {
+                $slug = $recruitedLord['lord_slug'];
+                $lord = $lords->get($slug);
+
+                return [
+                    'slug' => $slug,
+                    'name_fa' => $lord?->name_fa ?? $slug,
+                    'points' => $pointsBySlug[$slug] ?? 0,
+                    'status' => $recruitedLord['status'] ?? 'free',
+                ];
+            })->values();
+            $lordsIp = $lordDetails->sum('points');
+
+            $affiliatedAllies = collect($sp['affiliated_allies'] ?? []);
+            $allyDetails = collect(self::RACES)->map(function ($race) use ($affiliatedAllies) {
+                $values = $affiliatedAllies->where('race', $race)
+                    ->pluck('value')
+                    ->map(fn ($value) => (int) $value)
+                    ->sortDesc()
+                    ->values();
+
+                return [
+                    'race' => $race,
+                    'values' => $values->all(),
+                    'points' => $values->max() ?? 0,
+                ];
+            })->filter(fn ($detail) => count($detail['values']) > 0)->values();
+            $alliesIp = $allyDetails->sum('points');
+
+            $monsterTokens = collect($sp['monster_tokens_revealed'] ?? [])
+                ->map(fn ($value) => (int) $value)
+                ->values();
+            $monsterIp = $monsterTokens->sum();
+
+            $locationDetails = collect($sp['controlled_locations'] ?? [])->map(function ($slug) use ($locations, $sp, $state, $guildBySlug, $pointsBySlug, $keyCountBySlug) {
+                $location = $locations->get($slug);
+                $points = $location
+                    ? LocationScoringEngine::score($location->scoring_code, $location->params, $sp, $state['seats_public'], $guildBySlug, $pointsBySlug, $keyCountBySlug)
+                    : 0;
+
+                return [
+                    'slug' => $slug,
+                    'name_fa' => $location?->name_fa ?? $slug,
+                    'points' => $points,
+                ];
+            })->values();
+            $locationsIp = $locationDetails->sum('points');
+            $highestSingleLord = $lordDetails->max('points') ?? 0;
 
             $scores[$sp['seat_index']] = [
                 'lords' => $lordsIp,
@@ -68,7 +109,13 @@ class ScoringEngine
                 'locations' => $locationsIp,
                 'total' => $lordsIp + $alliesIp + $monsterIp + $locationsIp,
                 'pearls' => $sp['pearls'],
-                'highest_single_lord' => collect($sp['recruited_lords'])->map(fn ($rl) => $pointsBySlug[$rl['lord_slug']] ?? 0)->max() ?? 0,
+                'highest_single_lord' => $highestSingleLord,
+                'breakdown' => [
+                    'lords' => $lordDetails->all(),
+                    'allies' => $allyDetails->all(),
+                    'monster_tokens' => $monsterTokens->all(),
+                    'locations' => $locationDetails->all(),
+                ],
             ];
         }
 

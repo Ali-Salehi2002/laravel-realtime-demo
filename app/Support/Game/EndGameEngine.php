@@ -4,14 +4,22 @@ namespace App\Support\Game;
 
 class EndGameEngine
 {
-    public static function checkAndMaybeStart(array &$state, int $triggeringSeat, int $playerCount): void
+    public static function checkAndMaybeStart(
+        array &$state,
+        int $triggeringSeat,
+        int $playerCount,
+        bool $courtRefillIncomplete = false,
+    ): void
     {
         if (isset($state['end_game'])) return; // already triggered, don't re-trigger
 
         $sp = collect($state['seats_public'])->firstWhere('seat_index', $triggeringSeat);
         $sevenLordsEnabled = ! ($state['settings']['disable_seven_lords_trigger'] ?? false);
         $sevenLords = $sevenLordsEnabled && count($sp['recruited_lords']) >= 7;
-        $courtStarved = count($state['board']['court']) <= 2 && count($state['board']['lord_deck']) === 0;
+        // The deck condition fires only when a required refill cannot restore all six
+        // Court slots. An empty deck beside a previously full Court must not end the
+        // game early; play continues until the next refill is actually required.
+        $courtStarved = $courtRefillIncomplete;
 
         if (! $sevenLords && ! $courtStarved) return;
 
