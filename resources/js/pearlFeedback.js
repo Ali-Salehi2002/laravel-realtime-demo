@@ -27,6 +27,43 @@ export function monsterTokenChangesBetween(previousSeats = [], nextSeats = []) {
   return seatResourceChangesBetween(previousSeats, nextSeats, 'monster_tokens_held');
 }
 
+function allyCardSignature(card = {}) {
+  return `${card.type ?? 'ally'}:${card.race ?? ''}:${card.value ?? ''}`;
+}
+
+export function allyCardsGainedBetween(previousSeats = [], nextSeats = [], seatIndex) {
+  const previousSeat = (previousSeats ?? []).find((seat) => seat.seat_index === seatIndex);
+  const nextSeat = (nextSeats ?? []).find((seat) => seat.seat_index === seatIndex);
+  if (!previousSeat || !nextSeat) return [];
+
+  const remainingPreviousCards = new Map();
+  for (const card of previousSeat.hand ?? []) {
+    const signature = allyCardSignature(card);
+    remainingPreviousCards.set(signature, (remainingPreviousCards.get(signature) ?? 0) + 1);
+  }
+
+  return (nextSeat.hand ?? []).flatMap((card) => {
+    const signature = allyCardSignature(card);
+    const remaining = remainingPreviousCards.get(signature) ?? 0;
+    if (remaining > 0) {
+      remainingPreviousCards.set(signature, remaining - 1);
+      return [];
+    }
+
+    return [{
+      type: card.type ?? 'ally',
+      race: card.race ?? null,
+      value: card.value ?? null,
+    }];
+  });
+}
+
+export function councilRacesReducedBetween(previousCouncil = {}, nextCouncil = {}) {
+  return Object.keys(previousCouncil ?? {}).filter(
+    (race) => Number(nextCouncil?.[race] ?? 0) < Number(previousCouncil?.[race] ?? 0),
+  );
+}
+
 export function createGameSoundPlayer() {
   let context = null;
   let unlocked = false;
@@ -162,6 +199,18 @@ export function createGameSoundPlayer() {
     });
   }
 
+  function playCouncilSupport(cardCount = 1) {
+    safelyPlay((now) => {
+      noise({ at: now, duration: 0.16, volume: 0.011, cutoff: 2400 });
+      noise({ at: now + 0.055, duration: 0.13, volume: 0.008, cutoff: 1800 });
+      tone({ from: 330, to: 440, at: now + 0.035, duration: 0.2, volume: 0.022, type: 'triangle' });
+      tone({ from: 494, to: 659, at: now + 0.105, duration: 0.25, volume: 0.018 });
+      if (cardCount > 1) {
+        tone({ from: 587, to: 784, at: now + 0.175, duration: 0.22, volume: 0.012, type: 'triangle' });
+      }
+    });
+  }
+
   function dispose() {
     unlocked = false;
     if (context && context.state !== 'closed') context.close()?.catch(() => {});
@@ -174,6 +223,7 @@ export function createGameSoundPlayer() {
     playMonsterEncounter,
     playMonsterDefeat,
     playMonsterTokens,
+    playCouncilSupport,
     dispose,
   };
 }

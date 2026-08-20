@@ -175,6 +175,7 @@ class GameRoomController extends Controller
 
         return response()->json([
             'status' => $game->status,
+            'event_seq' => $game->event_seq,
             'state' => PublicStateSerializer::forBroadcast(PublicHandState::forGame($game)),
         ]);
     }

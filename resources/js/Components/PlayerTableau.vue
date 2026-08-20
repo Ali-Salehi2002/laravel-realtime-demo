@@ -8,10 +8,36 @@ const props = defineProps({
   seatPublic: { type: Object, required: true },
   lordDefs: { type: Object, required: true },
   locationDefs: { type: Object, required: true },
+  councilGain: { type: Object, default: null },
 });
 defineEmits(['zoom-lord', 'zoom-location']);
 
 const sortedPublicHand = computed(() => sortHand(props.seatPublic.hand ?? []));
+
+function cardSignature(card = {}) {
+  return `${card.type ?? 'ally'}:${card.race ?? ''}:${card.value ?? ''}`;
+}
+
+const receivedCardCounts = computed(() => {
+  const counts = new Map();
+  for (const card of props.councilGain?.cards ?? []) {
+    const signature = cardSignature(card);
+    counts.set(signature, (counts.get(signature) ?? 0) + 1);
+  }
+  return counts;
+});
+
+function receivedFromCouncil(card, index) {
+  const signature = cardSignature(card);
+  const receivedCount = receivedCardCounts.value.get(signature) ?? 0;
+  if (!receivedCount) return false;
+
+  const occurrence = sortedPublicHand.value
+    .slice(0, index + 1)
+    .filter((candidate) => cardSignature(candidate) === signature)
+    .length;
+  return occurrence <= receivedCount;
+}
 </script>
 
 <template>
@@ -50,9 +76,12 @@ const sortedPublicHand = computed(() => sortHand(props.seatPublic.hand ?? []));
       <div class="public-hand-row">
         <span
           v-for="(card, index) in sortedPublicHand"
-          :key="`${card.race}-${card.value}-${index}`"
+          :key="`${card.race}-${card.value}-${index}-${receivedFromCouncil(card, index) ? councilGain.id : 'steady'}`"
           class="public-hand-card"
-          :class="{ 'group-start': isGroupStart(sortedPublicHand, index) }"
+          :class="{
+            'group-start': isGroupStart(sortedPublicHand, index),
+            'received-from-council': receivedFromCouncil(card, index),
+          }"
         >
           <GameCard :race="card.race" :value="card.value" :type="card.type ?? 'ally'" />
         </span>
@@ -321,6 +350,7 @@ const sortedPublicHand = computed(() => sortHand(props.seatPublic.hand ?? []));
 }
 
 .public-hand-card.group-start { margin-inline-start:5px; }
+.public-hand-card.received-from-council { animation:council-card-arrive .72s cubic-bezier(.18,.78,.28,1); }
 
 .public-hand-section.without-lords .public-hand-card {
   width:auto;
@@ -331,6 +361,13 @@ const sortedPublicHand = computed(() => sortHand(props.seatPublic.hand ?? []));
 .public-hand-card :deep(.card) { width:100% !important; height:100% !important; padding:0 !important; border-radius:5px; }
 .public-hand-card :deep(.card-rim) { inset:2px; border-radius:3px; }
 .public-hand-card :deep(.value) { top:2px; right:2px; width:16px; font-size:9px; }
+
+@keyframes council-card-arrive {
+  0% { opacity:0; transform:translateY(-15px) scale(.76) rotate(-5deg); filter:drop-shadow(0 0 0 rgba(77,229,208,0)); }
+  45% { opacity:1; transform:translateY(2px) scale(1.08) rotate(2deg); filter:drop-shadow(0 0 10px rgba(77,229,208,.75)); }
+  72% { transform:translateY(-1px) scale(1.02) rotate(-1deg); }
+  100% { opacity:1; transform:none; filter:drop-shadow(0 3px 4px rgba(0,0,0,.42)); }
+}
 
 /* =========================================================
    EMPTY STATE
@@ -397,5 +434,9 @@ const sortedPublicHand = computed(() => sortHand(props.seatPublic.hand ?? []));
   .lord-wrap { max-height:64px; }
   .loc-chip { padding:.08rem .25rem; font-size:.56rem; }
   .loc-chip img { width:22px; height:16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .public-hand-card.received-from-council { animation:none !important; }
 }
 </style>

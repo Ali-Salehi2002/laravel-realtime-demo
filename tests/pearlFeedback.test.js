@@ -1,7 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { monsterTokenChangesBetween, pearlChangesBetween } from '../resources/js/pearlFeedback.js';
+import {
+  allyCardsGainedBetween,
+  councilRacesReducedBetween,
+  monsterTokenChangesBetween,
+  pearlChangesBetween,
+} from '../resources/js/pearlFeedback.js';
 
 test('pearlChangesBetween reports gains and losses by seat', () => {
   const changes = pearlChangesBetween(
@@ -60,4 +65,34 @@ test('monsterTokenChangesBetween reports token awards and steals', () => {
     { seatIndex: 0, before: 1, after: 2, delta: 1 },
     { seatIndex: 1, before: 3, after: 2, delta: -1 },
   ]);
+});
+
+test('allyCardsGainedBetween reports only cards newly added to one player hand', () => {
+  const gained = allyCardsGainedBetween(
+    [{ seat_index: 1, hand: [{ type: 'ally', race: 'crab', value: 2 }] }],
+    [{
+      seat_index: 1,
+      hand: [
+        { type: 'ally', race: 'crab', value: 2 },
+        { type: 'ally', race: 'crab', value: 2 },
+        { type: 'ally', race: 'crab', value: 4 },
+      ],
+    }],
+    1,
+  );
+
+  assert.deepEqual(gained, [
+    { type: 'ally', race: 'crab', value: 2 },
+    { type: 'ally', race: 'crab', value: 4 },
+  ]);
+});
+
+test('councilRacesReducedBetween reports stacks that lost allies', () => {
+  assert.deepEqual(
+    councilRacesReducedBetween(
+      { crab: 2, octopus: 1, jellyfish: 0 },
+      { crab: 0, octopus: 1, jellyfish: 0 },
+    ),
+    ['crab'],
+  );
 });

@@ -29,7 +29,9 @@ use App\Exceptions\GameActionException;
 use App\Models\Game;
 use App\Services\Game\UndoHistoryService;
 use App\Support\Game\ExplorationEngine;
+use App\Support\Game\PublicGameEventSerializer;
 use App\Support\Game\PublicHandState;
+use App\Support\Game\PublicStateSerializer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -132,8 +134,10 @@ class GameActionController extends Controller
                 }
 
                 return response()->json([
-                    'state' => $game->state,
+                    'state' => PublicStateSerializer::forBroadcast($game->state),
                     'event_seq' => $game->event_seq,
+                    'last_event' => PublicGameEventSerializer::serialize($event, $game->event_seq),
+                    'status' => $game->status,
                     'hand' => $currentHand,
                 ]);
             });

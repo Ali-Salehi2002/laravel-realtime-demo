@@ -1,18 +1,37 @@
 const MAX_ROOM_SEATS = 5;
 
-export function findMySeat(roomCode, serverIdentity = null) {
-    const serverSeatIndex = Number(serverIdentity?.seat_index ?? serverIdentity?.seatIndex);
-    const serverToken = serverIdentity?.token;
+export function normalizeSeatIdentity(identity = null) {
+    const seatIndex = Number(identity?.seat_index ?? identity?.seatIndex);
+    const token = identity?.token;
 
     if (
-      Number.isInteger(serverSeatIndex)
-      && serverSeatIndex >= 0
-      && serverSeatIndex < MAX_ROOM_SEATS
-      && typeof serverToken === 'string'
-      && serverToken.length > 0
+      Number.isInteger(seatIndex)
+      && seatIndex >= 0
+      && seatIndex < MAX_ROOM_SEATS
+      && typeof token === 'string'
+      && token.length > 0
     ) {
-      localStorage.setItem(`abyss:${roomCode}:seat:${serverSeatIndex}`, serverToken);
-      return { seatIndex: serverSeatIndex, token: serverToken };
+      return { seatIndex, token };
+    }
+
+    return null;
+}
+
+export function seatIdentityFromPage(pageProps = {}) {
+    const sessionIdentity = normalizeSeatIdentity(pageProps.seatIdentity);
+    if (sessionIdentity) return sessionIdentity;
+
+    return normalizeSeatIdentity({
+      seat_index: pageProps.flash?.claimed_seat_index,
+      token: pageProps.flash?.rejoin_token,
+    });
+}
+
+export function findMySeat(roomCode, serverIdentity = null) {
+    const normalizedIdentity = normalizeSeatIdentity(serverIdentity);
+    if (normalizedIdentity) {
+      localStorage.setItem(`abyss:${roomCode}:seat:${normalizedIdentity.seatIndex}`, normalizedIdentity.token);
+      return normalizedIdentity;
     }
 
     for (let i = 0; i < MAX_ROOM_SEATS; i++) {

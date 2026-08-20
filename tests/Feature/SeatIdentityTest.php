@@ -31,6 +31,14 @@ class SeatIdentityTest extends TestCase
             ->assertSessionHas("seat_identity:{$game->room_code}", fn (array $identity) => $identity['seat_index'] === 0 && is_string($identity['token']) && $identity['token'] !== ''
             );
 
+        $this->get($lobbyUrl)
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Lobby')
+                ->where('seatIdentity.seat_index', 0)
+                ->where('seatIdentity.token', fn ($token) => is_string($token) && $token !== '')
+            );
+
         $game->update(['status' => 'active']);
 
         $this->get($lobbyUrl)

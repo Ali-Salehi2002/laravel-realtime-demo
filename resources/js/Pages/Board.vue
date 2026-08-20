@@ -20,10 +20,12 @@ import RoomChatPanel from '../Components/RoomChatPanel.vue';
 import GameHistoryPanel from '../Components/GameHistoryPanel.vue';
 import { makeEcho } from '../echo';
 import { findMySeat } from '../seatIdentity';
-import { sendAction, registerHandUpdater } from '../gameActions';
+import { sendAction, registerHandUpdater, registerStateUpdater } from '../gameActions';
 import { sortHand, isGroupStart } from '../cardSort';
 import { playerLogo } from '../playerLogos';
 import {
+  allyCardsGainedBetween,
+  councilRacesReducedBetween,
   createGameSoundPlayer,
   monsterTokenChangesBetween,
   pearlChangesBetween,
@@ -55,6 +57,7 @@ const unreadChatCount = ref(0);
 const pearlFeedback = ref({});
 const monsterTokenFeedback = ref({});
 const monsterEvent = ref(null);
+const councilEvent = ref(null);
 const effectsSoundEnabled = ref(true);
 const sortedHand = computed(() => sortHand(hand.value));
 const gameSound = createGameSoundPlayer();
@@ -63,8 +66,11 @@ const monsterTokenFeedbackTimers = new Map();
 let echo;
 let toastTimer = null;
 let monsterEventTimer = null;
+let councilEventTimer = null;
 let pearlFeedbackId = 0;
 let monsterFeedbackId = 0;
+let councilFeedbackId = 0;
+let latestStateEventSeq = null;
 
 const RACES = ['octopus', 'crab', 'seahorse', 'jellyfish', 'nautilus'];
 const RACE_ICONS = {
@@ -92,6 +98,7 @@ function totalKeys(seatPublic) {
 }
 
 registerHandUpdater((newHand) => { hand.value = newHand; });
+registerStateUpdater((event) => { applyStateDelivery(event); });
 
 async function proposeUndo() {
   try { await sendAction(props.roomCode, mySeat.value, 'propose_undo'); }
@@ -110,6 +117,8 @@ async function loadState() {
   const data = await fetchJson(`/rooms/${props.roomCode}/state`);
   state.value = data.state;
   gameStatus.value = data.status;
+  const eventSeq = Number(data.event_seq);
+  latestStateEventSeq = Number.isFinite(eventSeq) ? eventSeq : null;
 }
 async function loadHand() {
   if (!mySeat.value) return;
@@ -281,13 +290,65 @@ function handleMonsterEvent(nextState, lastEvent) {
   if (newestCard?.type === 'monster') showMonsterEvent('encounter', track.length - 1);
 }
 
+function handleCouncilEvent(previousState, nextState, lastEvent) {
+  const isSupportRequest = lastEvent?.type === 'support_requested';
+  const isApprenticeChoice = lastEvent?.type === 'ability_target_resolved'
+    && lastEvent.details?.ability_code === 'take_council_stack_to_hand';
+  if (!isSupportRequest && !isApprenticeChoice) return;
+
+  const actorSeat = lastEvent.actor_seat;
+  if (!Number.isInteger(actorSeat)) return;
+
+  const races = isSupportRequest && Array.isArray(lastEvent.details?.races)
+    ? lastEvent.details.races
+    : councilRacesReducedBetween(previousState?.board?.council, nextState?.board?.council);
+  const cards = allyCardsGainedBetween(
+    previousState?.seats_public,
+    nextState?.seats_public,
+    actorSeat,
+  );
+  if (!races.length || !cards.length) return;
+
+  const id = ++councilFeedbackId;
+  councilEvent.value = { id, actorSeat, races, cards, count: cards.length };
+  clearTimeout(councilEventTimer);
+  councilEventTimer = setTimeout(() => {
+    if (councilEvent.value?.id === id) councilEvent.value = null;
+  }, 1450);
+
+  if (effectsSoundEnabled.value && document.visibilityState !== 'hidden') {
+    gameSound.playCouncilSupport(cards.length);
+  }
+}
+
 function applyRealtimeState(nextState, lastEvent) {
+  const previousState = state.value;
   const pearlChanges = pearlChangesBetween(state.value?.seats_public, nextState?.seats_public);
   const monsterChanges = monsterTokenChangesBetween(state.value?.seats_public, nextState?.seats_public);
   state.value = nextState;
   showPearlFeedback(pearlChanges);
   showMonsterTokenFeedback(monsterChanges);
   handleMonsterEvent(nextState, lastEvent);
+  handleCouncilEvent(previousState, nextState, lastEvent);
+}
+
+function applyStateDelivery({ state: nextState, last_event: lastEvent, event_seq: eventSeq, status } = {}) {
+  if (!nextState) return false;
+
+  const normalizedSeq = Number(eventSeq);
+  if (Number.isFinite(normalizedSeq)) {
+    if (normalizedSeq === latestStateEventSeq) return false;
+    if (
+      latestStateEventSeq !== null
+      && normalizedSeq < latestStateEventSeq
+      && lastEvent?.type !== 'undo_performed'
+    ) return false;
+    latestStateEventSeq = normalizedSeq;
+  }
+
+  applyRealtimeState(nextState, lastEvent);
+  if (status) gameStatus.value = status;
+  return true;
 }
 
 async function unlockEffectsSound() {
@@ -322,8 +383,7 @@ onMounted(async () => {
   );
   realtime.value = echo;
   echo.channel(`games.${props.roomCode}`).listen('.state.updated', (event) => {
-    applyRealtimeState(event.state, event.last_event);
-    gameStatus.value = event.status;
+    applyStateDelivery(event);
     if (event.last_event?.type === 'game_restarted') historyEvents.value = [];
     else appendHistoryEvent(event.last_event);
     if (event.last_event?.type === 'lord_recruited' && event.last_event.details?.ability_skipped && mySeat.value?.seatIndex === event.last_event.actor_seat) {
@@ -344,6 +404,7 @@ onUnmounted(() => {
   for (const timer of monsterTokenFeedbackTimers.values()) clearTimeout(timer);
   monsterTokenFeedbackTimers.clear();
   clearTimeout(monsterEventTimer);
+  clearTimeout(councilEventTimer);
   gameSound.dispose();
   realtime.value = null;
   echo?.disconnect();
@@ -581,12 +642,15 @@ async function doRequestSupport(race) {
               </div>
             </div>
           </div>
-          <div class="exploration-council">
+          <div class="exploration-council" :class="{ 'council-giving': councilEvent }">
             <span class="council-label"><b>شورا</b></span>
             <div class="council-stack">
               <button
-                v-for="race in RACES" :key="race"
-                class="council-race" :class="[race, { selected: selectedSupportRaces.includes(race) }]"
+                v-for="race in RACES" :key="`${race}-${councilEvent?.races.includes(race) ? councilEvent.id : 'steady'}`"
+                class="council-race" :class="[race, {
+                  selected: selectedSupportRaces.includes(race),
+                  'council-stack-release': councilEvent?.races.includes(race),
+                }]"
                 :disabled="!availableCouncilRaces.includes(race) || !isMyTurn"
                 @click="toggleSupportRace(race)"
               >
@@ -635,6 +699,7 @@ async function doRequestSupport(race) {
               'pearl-lost': pearlFeedbackFor(seatPublic.seat_index)?.delta < 0,
               'monster-token-gained': monsterTokenFeedbackFor(seatPublic.seat_index)?.delta > 0,
               'monster-token-lost': monsterTokenFeedbackFor(seatPublic.seat_index)?.delta < 0,
+              'council-ally-received': councilEvent?.actorSeat === seatPublic.seat_index,
             }"
             @click="expandedSeat = seatPublic.seat_index"
           >
@@ -683,8 +748,20 @@ async function doRequestSupport(race) {
               <Icon icon="mdi:hexagon-slice-6" aria-hidden="true" />
               <b>{{ signedResourceDelta(monsterTokenFeedbackFor(seatPublic.seat_index)) }}</b>
             </span>
+            <span
+              v-if="councilEvent?.actorSeat === seatPublic.seat_index"
+              :key="councilEvent.id"
+              class="council-ally-burst"
+              role="status"
+              :aria-label="`${seatLabel(seatPublic.seat_index)} ${councilEvent.count} هم‌پیمان از شورا گرفت`"
+            >
+              <Icon icon="mdi:cards-outline" aria-hidden="true" />
+              <b>+{{ councilEvent.count }}</b>
+              <small>شورا</small>
+            </span>
             <PlayerTableau
               :seatPublic="seatPublic" :lordDefs="lordDefs" :locationDefs="locationDefs"
+              :councilGain="councilEvent?.actorSeat === seatPublic.seat_index ? councilEvent : null"
               @zoom-lord="openLordZoom" @zoom-location="zoomLocationSlug = $event"
             />
           </button>

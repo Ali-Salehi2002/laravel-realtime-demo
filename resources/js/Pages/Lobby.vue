@@ -1,11 +1,11 @@
 <!-- Drop-in replacement for resources/js/Pages/Lobby.vue -->
 <script setup>
-import { router, usePage } from '@inertiajs/vue3';
-import { ref, onMounted, onUnmounted, computed } from 'vue';
+import { router } from '@inertiajs/vue3';
+import { ref, onMounted, onUnmounted, computed, watch } from 'vue';
 import { Icon } from '@iconify/vue';
 import { makeEcho } from '../echo';
 import { PLAYER_LOGOS, playerLogo } from '../playerLogos';
-import { findMySeat } from '../seatIdentity';
+import { findMySeat, normalizeSeatIdentity, seatIdentityFromPage } from '../seatIdentity';
 
 const props = defineProps({
   roomCode: String,
@@ -14,14 +14,13 @@ const props = defineProps({
   seatIdentity: Object,
   lords: { type: Array, default: () => [] },
 });
-const page = usePage();
-
 const liveSeats = ref(props.seats.map((seat) => ({ ...seat })));
 const liveStatus = ref(props.status);
 const displayName = ref('');
 const selectedLogo = ref('octopus');
 const mySeat = ref(findMySeat(props.roomCode, props.seatIdentity));
 const joinError = ref('');
+const joining = ref(false);
 const copied = ref(false);
 const showStartConfirmation = ref(false);
 const showLordPicker = ref(false);
@@ -178,35 +177,58 @@ onUnmounted(() => {
 });
 
 function join() {
-  if (!displayName.value.trim()) {
+  if (joining.value) return;
+  const submittedName = displayName.value.trim();
+  const submittedLogo = selectedLogo.value;
+  if (!submittedName) {
     joinError.value = 'نام خود را وارد کنید.';
     return;
   }
 
   joinError.value = '';
   router.post(`/rooms/${props.roomCode}/join`, {
-    display_name: displayName.value,
-    logo: selectedLogo.value,
+    display_name: submittedName,
+    logo: submittedLogo,
   }, {
-    onSuccess: () => {
-      const token = page.props.flash?.rejoin_token;
-      const seatIndex = page.props.flash?.claimed_seat_index;
-      if (token && seatIndex !== null && seatIndex !== undefined) {
-        localStorage.setItem(`abyss:${props.roomCode}:seat:${seatIndex}`, token);
-        mySeat.value = { seatIndex, token };
-        const seat = liveSeats.value.find((item) => item.seat_index === seatIndex);
-        if (seat) {
-          seat.claimed = true;
-          seat.display_name = displayName.value;
-          seat.logo = selectedLogo.value;
-        }
+    onStart: () => { joining.value = true; },
+    onSuccess: (responsePage) => {
+      if (!applyJoinedIdentity(seatIdentityFromPage(responsePage.props), submittedName, submittedLogo)) {
+        router.reload({
+          only: ['seatIdentity', 'seats'],
+          onSuccess: (reloadedPage) => {
+            applyJoinedIdentity(seatIdentityFromPage(reloadedPage.props), submittedName, submittedLogo);
+          },
+        });
       }
     },
     onError: (errors) => {
       joinError.value = errors.display_name || errors.logo || 'خطا در پیوستن.';
     },
+    onFinish: () => { joining.value = false; },
   });
 }
+
+function applyJoinedIdentity(identity, name = displayName.value.trim(), logo = selectedLogo.value) {
+  if (!identity) return false;
+
+  localStorage.setItem(`abyss:${props.roomCode}:seat:${identity.seatIndex}`, identity.token);
+  mySeat.value = identity;
+  const seat = liveSeats.value.find((item) => item.seat_index === identity.seatIndex);
+  if (seat) {
+    seat.claimed = true;
+    seat.display_name = seat.display_name || name;
+    seat.logo = seat.logo || logo;
+  }
+  return true;
+}
+
+watch(
+  () => props.seatIdentity,
+  (identity) => {
+    applyJoinedIdentity(normalizeSeatIdentity(identity));
+  },
+  { deep: true },
+);
 
 function requestStart() {
   if (!canStart.value) return;
@@ -315,8 +337,10 @@ async function copyRoomCode() {
                 </button>
               </div>
               <div class="name-field" :class="{ 'has-error': joinError }">
-                <input v-model="displayName" placeholder="نام" aria-label="نام شما" />
-                <button type="submit">ورود به اتاق <span>←</span></button>
+                <input v-model="displayName" placeholder="نام" aria-label="نام شما" :disabled="joining" />
+                <button type="submit" :disabled="joining">
+                  {{ joining ? 'در حال ورود…' : 'ورود به اتاق' }} <span v-if="!joining">←</span>
+                </button>
               </div>
               <p v-if="joinError" class="inline-error">{{ joinError }}</p>
             </form>
