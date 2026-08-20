@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { pearlChangesBetween } from '../resources/js/pearlFeedback.js';
+import { monsterTokenChangesBetween, pearlChangesBetween } from '../resources/js/pearlFeedback.js';
 
 test('pearlChangesBetween reports gains and losses by seat', () => {
   const changes = pearlChangesBetween(
@@ -42,4 +42,22 @@ test('pearlChangesBetween accepts numeric pearl values serialized as strings', (
   );
 
   assert.deepEqual(changes, [{ seatIndex: 0, before: 2, after: 1, delta: -1 }]);
+});
+
+test('monsterTokenChangesBetween reports token awards and steals', () => {
+  const changes = monsterTokenChangesBetween(
+    [
+      { seat_index: 0, monster_tokens_held: 1 },
+      { seat_index: 1, monster_tokens_held: 3 },
+    ],
+    [
+      { seat_index: 0, monster_tokens_held: 2 },
+      { seat_index: 1, monster_tokens_held: 2 },
+    ],
+  );
+
+  assert.deepEqual(changes, [
+    { seatIndex: 0, before: 1, after: 2, delta: 1 },
+    { seatIndex: 1, before: 3, after: 2, delta: -1 },
+  ]);
 });

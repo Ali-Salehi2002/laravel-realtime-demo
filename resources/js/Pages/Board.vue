@@ -23,7 +23,11 @@ import { findMySeat } from '../seatIdentity';
 import { sendAction, registerHandUpdater } from '../gameActions';
 import { sortHand, isGroupStart } from '../cardSort';
 import { playerLogo } from '../playerLogos';
-import { createPearlSoundPlayer, pearlChangesBetween } from '../pearlFeedback';
+import {
+  createGameSoundPlayer,
+  monsterTokenChangesBetween,
+  pearlChangesBetween,
+} from '../pearlFeedback';
 
 const props = defineProps({ roomCode: String, seatNames: Object, seatIdentity: Object });
 const state = ref(null);
@@ -49,13 +53,18 @@ const historyOpen = ref(false);
 const chatOpen = ref(false);
 const unreadChatCount = ref(0);
 const pearlFeedback = ref({});
+const monsterTokenFeedback = ref({});
+const monsterEvent = ref(null);
 const effectsSoundEnabled = ref(true);
 const sortedHand = computed(() => sortHand(hand.value));
-const pearlSound = createPearlSoundPlayer();
+const gameSound = createGameSoundPlayer();
 const pearlFeedbackTimers = new Map();
+const monsterTokenFeedbackTimers = new Map();
 let echo;
 let toastTimer = null;
+let monsterEventTimer = null;
 let pearlFeedbackId = 0;
+let monsterFeedbackId = 0;
 
 const RACES = ['octopus', 'crab', 'seahorse', 'jellyfish', 'nautilus'];
 const RACE_ICONS = {
@@ -167,13 +176,22 @@ function pearlFeedbackFor(seatIndex) {
   return pearlFeedback.value[String(seatIndex)] ?? null;
 }
 
-function signedPearlDelta(change) {
+function monsterTokenFeedbackFor(seatIndex) {
+  return monsterTokenFeedback.value[String(seatIndex)] ?? null;
+}
+
+function signedResourceDelta(change) {
   return change.delta > 0 ? `+${change.delta}` : `${change.delta}`;
 }
 
 function pearlChangeLabel(change) {
   const action = change.delta > 0 ? 'گرفت' : 'از دست داد';
   return `${seatLabel(change.seatIndex)} ${Math.abs(change.delta)} مروارید ${action}`;
+}
+
+function monsterTokenChangeLabel(change) {
+  const action = change.delta > 0 ? 'گرفت' : 'از دست داد';
+  return `${seatLabel(change.seatIndex)} ${Math.abs(change.delta)} نشان هیولا ${action}`;
 }
 
 function clearPearlFeedback(seatKey, id) {
@@ -203,18 +221,77 @@ function showPearlFeedback(changes) {
   pearlFeedback.value = nextFeedback;
 
   if (effectsSoundEnabled.value && document.visibilityState !== 'hidden') {
-    pearlSound.play(changes);
+    gameSound.playPearls(changes);
   }
 }
 
-function applyRealtimeState(nextState) {
-  const changes = pearlChangesBetween(state.value?.seats_public, nextState?.seats_public);
+function clearMonsterTokenFeedback(seatKey, id) {
+  if (monsterTokenFeedback.value[seatKey]?.id !== id) return;
+
+  const nextFeedback = { ...monsterTokenFeedback.value };
+  delete nextFeedback[seatKey];
+  monsterTokenFeedback.value = nextFeedback;
+  monsterTokenFeedbackTimers.delete(seatKey);
+}
+
+function showMonsterTokenFeedback(changes) {
+  if (!changes.length) return;
+
+  const nextFeedback = { ...monsterTokenFeedback.value };
+  for (const change of changes) {
+    const seatKey = String(change.seatIndex);
+    const id = ++monsterFeedbackId;
+    nextFeedback[seatKey] = { ...change, id };
+
+    clearTimeout(monsterTokenFeedbackTimers.get(seatKey));
+    monsterTokenFeedbackTimers.set(
+      seatKey,
+      setTimeout(() => clearMonsterTokenFeedback(seatKey, id), 1500),
+    );
+  }
+  monsterTokenFeedback.value = nextFeedback;
+
+  if (effectsSoundEnabled.value && document.visibilityState !== 'hidden') {
+    gameSound.playMonsterTokens(changes);
+  }
+}
+
+function showMonsterEvent(kind, trackIndex = null) {
+  const id = ++monsterFeedbackId;
+  monsterEvent.value = { id, kind, trackIndex };
+  clearTimeout(monsterEventTimer);
+  monsterEventTimer = setTimeout(() => {
+    if (monsterEvent.value?.id === id) monsterEvent.value = null;
+  }, kind === 'encounter' ? 460 : 340);
+
+  if (!effectsSoundEnabled.value || document.visibilityState === 'hidden') return;
+  if (kind === 'encounter') gameSound.playMonsterEncounter();
+  else gameSound.playMonsterDefeat();
+}
+
+function handleMonsterEvent(nextState, lastEvent) {
+  if (lastEvent?.type === 'monster_fought') {
+    showMonsterEvent('defeated');
+    return;
+  }
+
+  if (!['explore_started', 'explore_continued'].includes(lastEvent?.type)) return;
+  const track = nextState?.board?.exploration_track;
+  const newestCard = Array.isArray(track) ? track[track.length - 1]?.card : null;
+  if (newestCard?.type === 'monster') showMonsterEvent('encounter', track.length - 1);
+}
+
+function applyRealtimeState(nextState, lastEvent) {
+  const pearlChanges = pearlChangesBetween(state.value?.seats_public, nextState?.seats_public);
+  const monsterChanges = monsterTokenChangesBetween(state.value?.seats_public, nextState?.seats_public);
   state.value = nextState;
-  showPearlFeedback(changes);
+  showPearlFeedback(pearlChanges);
+  showMonsterTokenFeedback(monsterChanges);
+  handleMonsterEvent(nextState, lastEvent);
 }
 
 async function unlockEffectsSound() {
-  if (await pearlSound.unlock()) {
+  if (await gameSound.unlock()) {
     window.removeEventListener('pointerdown', unlockEffectsSound);
     window.removeEventListener('keydown', unlockEffectsSound);
   }
@@ -245,7 +322,7 @@ onMounted(async () => {
   );
   realtime.value = echo;
   echo.channel(`games.${props.roomCode}`).listen('.state.updated', (event) => {
-    applyRealtimeState(event.state);
+    applyRealtimeState(event.state, event.last_event);
     gameStatus.value = event.status;
     if (event.last_event?.type === 'game_restarted') historyEvents.value = [];
     else appendHistoryEvent(event.last_event);
@@ -264,7 +341,10 @@ onUnmounted(() => {
   window.removeEventListener('keydown', unlockEffectsSound);
   for (const timer of pearlFeedbackTimers.values()) clearTimeout(timer);
   pearlFeedbackTimers.clear();
-  pearlSound.dispose();
+  for (const timer of monsterTokenFeedbackTimers.values()) clearTimeout(timer);
+  monsterTokenFeedbackTimers.clear();
+  clearTimeout(monsterEventTimer);
+  gameSound.dispose();
   realtime.value = null;
   echo?.disconnect();
 });
@@ -465,7 +545,14 @@ async function doRequestSupport(race) {
             >
               <div
                 class="ally-board-slot"
-                :class="{ filled: entry, empty: !entry, final: index === trackSlots.length - 1 }"
+                :class="{
+                  filled: entry,
+                  empty: !entry,
+                  final: index === trackSlots.length - 1,
+                  'monster-card-shake': monsterEvent?.kind === 'encounter'
+                    && monsterEvent.trackIndex === index
+                    && entry?.card?.type === 'monster',
+                }"
                 :title="index === trackSlots.length - 1 ? 'خانه آخر: 1 مروارید اضافه' : undefined"
               >
                 <GameCard v-if="entry" :race="entry.card.race ?? null" :value="entry.card.value ?? null" :type="entry.card.type" />
@@ -546,6 +633,8 @@ async function doRequestSupport(race) {
               mine: mySeat?.seatIndex === seatPublic.seat_index,
               'pearl-gained': pearlFeedbackFor(seatPublic.seat_index)?.delta > 0,
               'pearl-lost': pearlFeedbackFor(seatPublic.seat_index)?.delta < 0,
+              'monster-token-gained': monsterTokenFeedbackFor(seatPublic.seat_index)?.delta > 0,
+              'monster-token-lost': monsterTokenFeedbackFor(seatPublic.seat_index)?.delta < 0,
             }"
             @click="expandedSeat = seatPublic.seat_index"
           >
@@ -566,7 +655,10 @@ async function doRequestSupport(race) {
                   :key="pearlFeedbackFor(seatPublic.seat_index)?.id ?? `pearl-${seatPublic.seat_index}`"
                 ><i class="pearl-dot" aria-hidden="true" />{{ seatPublic.pearls }}</span>
                 <Icon icon="mdi:key" aria-hidden="true" />{{ totalKeys(seatPublic) }}
-                <Icon class="player-token-icon" icon="mdi:hexagon-slice-6" aria-hidden="true" />{{ seatPublic.monster_tokens_held ?? 0 }}
+                <span
+                  class="player-token-stat"
+                  :key="monsterTokenFeedbackFor(seatPublic.seat_index)?.id ?? `monster-token-${seatPublic.seat_index}`"
+                ><Icon class="player-token-icon" icon="mdi:hexagon-slice-6" aria-hidden="true" />{{ seatPublic.monster_tokens_held ?? 0 }}</span>
               </span>
             </div>
             <span
@@ -578,7 +670,18 @@ async function doRequestSupport(race) {
               :aria-label="pearlChangeLabel(pearlFeedbackFor(seatPublic.seat_index))"
             >
               <i class="pearl-burst-orb" aria-hidden="true" />
-              <b>{{ signedPearlDelta(pearlFeedbackFor(seatPublic.seat_index)) }}</b>
+              <b>{{ signedResourceDelta(pearlFeedbackFor(seatPublic.seat_index)) }}</b>
+            </span>
+            <span
+              v-if="monsterTokenFeedbackFor(seatPublic.seat_index)"
+              :key="monsterTokenFeedbackFor(seatPublic.seat_index).id"
+              class="monster-token-change-burst"
+              :class="monsterTokenFeedbackFor(seatPublic.seat_index).delta > 0 ? 'gain' : 'loss'"
+              role="status"
+              :aria-label="monsterTokenChangeLabel(monsterTokenFeedbackFor(seatPublic.seat_index))"
+            >
+              <Icon icon="mdi:hexagon-slice-6" aria-hidden="true" />
+              <b>{{ signedResourceDelta(monsterTokenFeedbackFor(seatPublic.seat_index)) }}</b>
             </span>
             <PlayerTableau
               :seatPublic="seatPublic" :lordDefs="lordDefs" :locationDefs="locationDefs"
@@ -634,10 +737,29 @@ async function doRequestSupport(race) {
                   class="pearl-resource-delta"
                   :class="pearlFeedbackFor(mySeat.seatIndex).delta > 0 ? 'gain' : 'loss'"
                   aria-hidden="true"
-                >{{ signedPearlDelta(pearlFeedbackFor(mySeat.seatIndex)) }}</span>
+                >{{ signedResourceDelta(pearlFeedbackFor(mySeat.seatIndex)) }}</span>
               </span>
               <span class="key-resource" data-tooltip="کلیدها" :aria-label="`کلیدها: ${myTotalKeys}`" tabindex="0"><span class="resource-icon"><Icon icon="mdi:key" /></span><b>{{ myTotalKeys }}</b></span>
-              <span class="token-resource" data-tooltip="نشان هیولا" :aria-label="`نشان هیولا: ${myPublicSeat?.monster_tokens_held ?? 0}`" tabindex="0"><span class="resource-icon"><Icon icon="mdi:hexagon-slice-6" /></span><b>{{ myPublicSeat?.monster_tokens_held ?? 0 }}</b></span>
+              <span
+                class="token-resource"
+                :class="{
+                  'monster-token-gained': monsterTokenFeedbackFor(mySeat.seatIndex)?.delta > 0,
+                  'monster-token-lost': monsterTokenFeedbackFor(mySeat.seatIndex)?.delta < 0,
+                }"
+                data-tooltip="نشان هیولا"
+                :aria-label="`نشان هیولا: ${myPublicSeat?.monster_tokens_held ?? 0}`"
+                tabindex="0"
+              >
+                <span class="resource-icon"><Icon icon="mdi:hexagon-slice-6" /></span>
+                <b :key="monsterTokenFeedbackFor(mySeat.seatIndex)?.id ?? 'my-monster-tokens'">{{ myPublicSeat?.monster_tokens_held ?? 0 }}</b>
+                <span
+                  v-if="monsterTokenFeedbackFor(mySeat.seatIndex)"
+                  :key="monsterTokenFeedbackFor(mySeat.seatIndex).id"
+                  class="monster-token-resource-delta"
+                  :class="monsterTokenFeedbackFor(mySeat.seatIndex).delta > 0 ? 'gain' : 'loss'"
+                  aria-hidden="true"
+                >{{ signedResourceDelta(monsterTokenFeedbackFor(mySeat.seatIndex)) }}</span>
+              </span>
               <span class="lord-resource" data-tooltip="لردها" :aria-label="`لردها: ${myPublicSeat?.recruited_lords.length ?? 0}`" tabindex="0"><span class="resource-icon"><Icon icon="mdi:crown" /></span><b>{{ myPublicSeat?.recruited_lords.length ?? 0 }}</b></span>
             </div>
           </section>

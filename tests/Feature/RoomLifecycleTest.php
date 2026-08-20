@@ -5,10 +5,12 @@ namespace Tests\Feature;
 use App\Events\GameStateUpdated;
 use App\Events\SeatHandUpdated;
 use App\Models\Game;
+use App\Models\Lord;
 use App\Services\Game\GameSetupService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Hash;
+use Inertia\Testing\AssertableInertia as Assert;
 use RuntimeException;
 use Tests\TestCase;
 
@@ -45,6 +47,22 @@ class RoomLifecycleTest extends TestCase
         $this->assertSame(GameSetupService::MAX_PLAYERS, $game->seats()->count());
     }
 
+    public function test_the_lobby_receives_the_lord_catalog_for_the_test_picker(): void
+    {
+        $game = app(GameSetupService::class)->createRoom();
+
+        $this->get(route('rooms.lobby', ['roomCode' => $game->room_code]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('Lobby')
+                ->has('lords', Lord::query()->count())
+                ->has('lords.0.slug')
+                ->has('lords.0.name_fa')
+                ->has('lords.0.image_path')
+                ->has('lords.0.guild')
+            );
+    }
+
     public function test_any_joined_player_can_confirm_start_and_unused_seats_are_removed(): void
     {
         Event::fake([GameStateUpdated::class]);
@@ -69,6 +87,53 @@ class RoomLifecycleTest extends TestCase
         $this->assertContains($game->state['turn']['active_seat'], [0, 1]);
         $this->assertTrue($game->state['settings']['disable_seven_lords_trigger']);
         Event::assertDispatched(GameStateUpdated::class);
+    }
+
+    public function test_a_joined_player_can_start_a_test_game_with_an_exact_lord_pool(): void
+    {
+        Event::fake([GameStateUpdated::class]);
+
+        $setup = app(GameSetupService::class);
+        $game = $setup->createRoom();
+        $alice = $setup->claimSeat($game, 'Alice', 'octopus');
+        $setup->claimSeat($game, 'Bob', 'crab');
+        $selectedLords = Lord::query()->orderBy('slug')->limit(7)->pluck('slug')->all();
+
+        $this->post(route('rooms.start', ['roomCode' => $game->room_code]), [
+            'confirmed' => true,
+            'seat_index' => $alice['seat_index'],
+            'rejoin_token' => $alice['token'],
+            'test_lord_slugs' => $selectedLords,
+        ])->assertRedirect(route('rooms.play', ['roomCode' => $game->room_code]));
+
+        $state = $game->fresh()->state;
+        $actualLordPool = [...$state['board']['court'], ...$state['board']['lord_deck']];
+        $savedLordPool = $state['settings']['test_lord_slugs'];
+        sort($actualLordPool);
+        sort($savedLordPool);
+        sort($selectedLords);
+
+        $this->assertSame($selectedLords, $actualLordPool);
+        $this->assertCount(6, $state['board']['court']);
+        $this->assertCount(1, $state['board']['lord_deck']);
+        $this->assertSame($selectedLords, $savedLordPool);
+    }
+
+    public function test_a_test_game_requires_at_least_seven_distinct_valid_lords(): void
+    {
+        $setup = app(GameSetupService::class);
+        $game = $setup->createRoom();
+        $alice = $setup->claimSeat($game, 'Alice', 'octopus');
+        $setup->claimSeat($game, 'Bob', 'crab');
+
+        $this->post(route('rooms.start', ['roomCode' => $game->room_code]), [
+            'confirmed' => true,
+            'seat_index' => $alice['seat_index'],
+            'rejoin_token' => $alice['token'],
+            'test_lord_slugs' => Lord::query()->limit(6)->pluck('slug')->all(),
+        ])->assertSessionHasErrors('test_lord_slugs');
+
+        $this->assertSame('lobby', $game->fresh()->status);
     }
 
     public function test_only_five_players_can_claim_a_room(): void

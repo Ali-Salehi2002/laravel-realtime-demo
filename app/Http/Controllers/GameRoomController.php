@@ -6,6 +6,7 @@ use App\Events\GameStateUpdated;
 use App\Events\SeatClaimed;
 use App\Events\SeatHandUpdated;
 use App\Models\Game;
+use App\Models\Lord;
 use App\Services\Game\GameSetupService;
 use App\Support\Game\PublicGameEventSerializer;
 use App\Support\Game\PublicHandState;
@@ -44,6 +45,10 @@ class GameRoomController extends Controller
             'roomCode' => $game->room_code,
             'status' => $game->status,
             'seatIdentity' => $request->session()->get("seat_identity:{$roomCode}"),
+            'lords' => Lord::query()
+                ->orderBy('guild')
+                ->orderBy('name_fa')
+                ->get(['slug', 'name_fa', 'image_path', 'guild']),
             'seats' => $game->seats()->orderBy('seat_index')->get(['seat_index', 'display_name', 'logo'])
                 ->map(fn ($s) => [
                     'seat_index' => $s->seat_index,
@@ -91,6 +96,8 @@ class GameRoomController extends Controller
             'confirmed' => ['accepted'],
             'seat_index' => ['required', 'integer', 'min:0', 'max:4'],
             'rejoin_token' => ['required', 'string'],
+            'test_lord_slugs' => ['sometimes', 'array', 'min:'.GameSetupService::MIN_TEST_LORDS],
+            'test_lord_slugs.*' => ['required', 'string', 'distinct', Rule::exists('lords', 'slug')],
         ]);
         $game = Game::where('room_code', $roomCode)->firstOrFail();
         $seat = $game->seats()->where('seat_index', $data['seat_index'])->first();
@@ -102,7 +109,7 @@ class GameRoomController extends Controller
         }
 
         try {
-            $this->setup->startGame($game);
+            $this->setup->startGame($game, $data['test_lord_slugs'] ?? null);
         } catch (\RuntimeException $e) {
             throw ValidationException::withMessages(['start' => [$e->getMessage()]]);
         }

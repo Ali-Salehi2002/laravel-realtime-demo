@@ -18,6 +18,8 @@ class GameSetupService
 
     public const MAX_PLAYERS = 5;
 
+    public const MIN_TEST_LORDS = 7;
+
     public const PLAYER_LOGOS = ['octopus', 'crab', 'jellyfish', 'seahorse', 'nautilus'];
 
     public function createRoom(array $settings = []): Game
@@ -72,9 +74,9 @@ class GameSetupService
         });
     }
 
-    public function startGame(Game $game): void
+    public function startGame(Game $game, ?array $testLordSlugs = null): void
     {
-        DB::transaction(function () use ($game) {
+        DB::transaction(function () use ($game, $testLordSlugs) {
             $game = Game::query()->lockForUpdate()->findOrFail($game->getKey());
 
             if ($game->hasStarted()) {
@@ -94,6 +96,30 @@ class GameSetupService
 
             if ($playerCount > self::MAX_PLAYERS) {
                 throw new RuntimeException('A room can have at most five players.');
+            }
+
+            if ($testLordSlugs !== null) {
+                $selectedLordSlugs = collect($testLordSlugs)
+                    ->filter(fn ($slug) => is_string($slug) && $slug !== '')
+                    ->unique()
+                    ->values();
+
+                if ($selectedLordSlugs->count() !== count($testLordSlugs)) {
+                    throw new RuntimeException('The test lord selection must contain distinct lord IDs.');
+                }
+
+                if ($selectedLordSlugs->count() < self::MIN_TEST_LORDS) {
+                    throw new RuntimeException('Select at least seven lords for a test game.');
+                }
+
+                if (Lord::query()->whereIn('slug', $selectedLordSlugs)->count() !== $selectedLordSlugs->count()) {
+                    throw new RuntimeException('The test lord selection contains an unknown lord.');
+                }
+
+                $state = $game->state;
+                $state['settings'] ??= [];
+                $state['settings']['test_lord_slugs'] = $selectedLordSlugs->all();
+                $game->state = $state;
             }
 
             $game->seats()->whereNull('rejoin_token_hash')->delete();
@@ -148,7 +174,16 @@ class GameSetupService
         }
 
         $settings = $game->state['settings'] ?? [];
-        $lordSlugs = Lord::pluck('slug')->shuffle()->values();
+        $testLordSlugs = $settings['test_lord_slugs'] ?? null;
+        if (is_array($testLordSlugs)) {
+            $lordSlugs = Lord::query()->whereIn('slug', $testLordSlugs)->pluck('slug');
+            if ($lordSlugs->count() !== count($testLordSlugs) || $lordSlugs->count() < self::MIN_TEST_LORDS) {
+                throw new RuntimeException('The saved test lord selection is no longer valid.');
+            }
+        } else {
+            $lordSlugs = Lord::pluck('slug');
+        }
+        $lordSlugs = $lordSlugs->shuffle()->values();
         $locationSlugs = LocationTile::pluck('slug')->shuffle()->values();
 
         if ($lordSlugs->count() < 6 || $locationSlugs->isEmpty()) {
