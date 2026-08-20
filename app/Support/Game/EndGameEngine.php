@@ -9,9 +9,11 @@ class EndGameEngine
         int $triggeringSeat,
         int $playerCount,
         bool $courtRefillIncomplete = false,
-    ): void
-    {
-        if (isset($state['end_game'])) return; // already triggered, don't re-trigger
+    ): void {
+        // The first end-game trigger owns the final-turn order.
+        if (isset($state['end_game'])) {
+            return;
+        }
 
         $sp = collect($state['seats_public'])->firstWhere('seat_index', $triggeringSeat);
         $sevenLordsEnabled = ! ($state['settings']['disable_seven_lords_trigger'] ?? false);
@@ -21,7 +23,9 @@ class EndGameEngine
         // game early; play continues until the next refill is actually required.
         $courtStarved = $courtRefillIncomplete;
 
-        if (! $sevenLords && ! $courtStarved) return;
+        if (! $sevenLords && ! $courtStarved) {
+            return;
+        }
 
         $remaining = [];
         for ($i = 1; $i < $playerCount; $i++) {
@@ -35,18 +39,25 @@ class EndGameEngine
         ];
     }
 
-    /** Returns true once every other seat has had exactly one more turn. */
+    /** Returns true once every other seat has finished its final turn, in turn order. */
     public static function consumeFinalTurnIfNeeded(array &$state, int $endingSeat): bool
     {
-        if (! isset($state['end_game'])) return false;
-
-        $remaining = $state['end_game']['remaining_final_turns'];
-        $key = array_search($endingSeat, $remaining, true);
-        if ($key !== false) {
-            array_splice($remaining, $key, 1);
-            $state['end_game']['remaining_final_turns'] = $remaining;
+        if (! isset($state['end_game'])) {
+            return false;
         }
 
-        return empty($remaining);
+        $remaining = array_values($state['end_game']['remaining_final_turns'] ?? []);
+
+        // Final turns form a strict queue. An off-turn interaction (for example,
+        // buying an Ally during another player's exploration) must never count as
+        // that buyer having completed their final turn.
+        if ($remaining === [] || $remaining[0] !== $endingSeat) {
+            return false;
+        }
+
+        array_shift($remaining);
+        $state['end_game']['remaining_final_turns'] = $remaining;
+
+        return $remaining === [];
     }
 }

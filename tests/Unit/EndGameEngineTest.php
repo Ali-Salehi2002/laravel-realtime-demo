@@ -54,24 +54,55 @@ class EndGameEngineTest extends TestCase
         $this->assertArrayNotHasKey('end_game', $state);
     }
 
-    private function state(bool $disableSevenLordsTrigger): array
+    #[Test]
+    public function final_turns_can_only_be_consumed_in_turn_order(): void
     {
+        $state = $this->state(disableSevenLordsTrigger: false, playerCount: 3);
+
+        EndGameEngine::checkAndMaybeStart($state, 0, 3);
+
+        $this->assertFalse(EndGameEngine::consumeFinalTurnIfNeeded($state, 2));
+        $this->assertSame([1, 2], $state['end_game']['remaining_final_turns']);
+
+        $this->assertFalse(EndGameEngine::consumeFinalTurnIfNeeded($state, 1));
+        $this->assertSame([2], $state['end_game']['remaining_final_turns']);
+
+        $this->assertTrue(EndGameEngine::consumeFinalTurnIfNeeded($state, 2));
+        $this->assertSame([], $state['end_game']['remaining_final_turns']);
+    }
+
+    #[Test]
+    public function an_empty_final_turn_queue_cannot_be_finished_again_by_an_unrelated_action(): void
+    {
+        $state = $this->state(disableSevenLordsTrigger: false);
+        $state['end_game'] = [
+            'triggered_by_seat' => 0,
+            'reason' => 'seven_lords',
+            'remaining_final_turns' => [],
+        ];
+
+        $this->assertFalse(EndGameEngine::consumeFinalTurnIfNeeded($state, 0));
+    }
+
+    private function state(bool $disableSevenLordsTrigger, int $playerCount = 2): array
+    {
+        $seats = [];
+        for ($seatIndex = 0; $seatIndex < $playerCount; $seatIndex++) {
+            $seats[] = [
+                'seat_index' => $seatIndex,
+                'recruited_lords' => $seatIndex === 0
+                    ? array_fill(0, 7, ['lord_slug' => 'test-lord'])
+                    : [],
+            ];
+        }
+
         return [
             'settings' => ['disable_seven_lords_trigger' => $disableSevenLordsTrigger],
             'board' => [
                 'court' => ['lord-1', 'lord-2', 'lord-3'],
                 'lord_deck' => ['lord-4'],
             ],
-            'seats_public' => [
-                [
-                    'seat_index' => 0,
-                    'recruited_lords' => array_fill(0, 7, ['lord_slug' => 'test-lord']),
-                ],
-                [
-                    'seat_index' => 1,
-                    'recruited_lords' => [],
-                ],
-            ],
+            'seats_public' => $seats,
         ];
     }
 }

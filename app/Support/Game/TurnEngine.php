@@ -11,6 +11,13 @@ class TurnEngine
     public static function endAction(Game $game, int $actingSeat): string
     {
         $state = $game->state;
+
+        // Responding to another player's action is not a turn. Keep this invariant
+        // here, at the only gateway that consumes final turns and advances play.
+        if (($state['turn']['active_seat'] ?? null) !== $actingSeat) {
+            throw new \LogicException('Only the active seat can end a turn.');
+        }
+
         $seatPublic = collect($state['seats_public'])->firstWhere('seat_index', $actingSeat);
 
         $total = KeyLedger::totalAvailable($seatPublic);
