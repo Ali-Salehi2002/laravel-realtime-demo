@@ -158,9 +158,8 @@ class RecruitLordAction implements GameAction
                 'pearl_bonus' => 2,
             ];
         } elseif ($courtRefillDue) {
-            if (CourtRefill::refill($state)) {
-                CourtRefill::awardPearls($state, $seat->seat_index);
-            }
+            CourtRefill::refill($state);
+            CourtRefill::awardPearls($state, $seat->seat_index);
             $courtRefillIncomplete = CourtRefill::isIncomplete($state);
         }
 

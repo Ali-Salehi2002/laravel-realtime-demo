@@ -71,6 +71,11 @@ let pearlFeedbackId = 0;
 let monsterFeedbackId = 0;
 let councilFeedbackId = 0;
 let latestStateEventSeq = null;
+let latestStateEventType = null;
+let statePoll = null;
+let statePollInFlight = false;
+
+const STATE_POLL_INTERVAL_MS = 2500;
 
 const RACES = ['octopus', 'crab', 'seahorse', 'jellyfish', 'nautilus'];
 const RACE_ICONS = {
@@ -119,6 +124,24 @@ async function loadState() {
   gameStatus.value = data.status;
   const eventSeq = Number(data.event_seq);
   latestStateEventSeq = Number.isFinite(eventSeq) ? eventSeq : null;
+  latestStateEventType = data.last_event?.type ?? null;
+}
+
+async function syncLatestState() {
+  if (statePollInFlight) return;
+  statePollInFlight = true;
+  try {
+    const data = await fetchJson(`/rooms/${props.roomCode}/state`);
+    applyStateDelivery(data);
+  } catch {
+    // Realtime remains active; the next poll or tab focus retries automatically.
+  } finally {
+    statePollInFlight = false;
+  }
+}
+
+function handleBoardVisibilityChange() {
+  if (document.visibilityState === 'visible') syncLatestState();
 }
 async function loadHand() {
   if (!mySeat.value) return;
@@ -337,17 +360,27 @@ function applyStateDelivery({ state: nextState, last_event: lastEvent, event_seq
 
   const normalizedSeq = Number(eventSeq);
   if (Number.isFinite(normalizedSeq)) {
-    if (normalizedSeq === latestStateEventSeq) return false;
+    if (normalizedSeq === latestStateEventSeq) {
+      const isNewUndoAtReusedSequence = lastEvent?.type === 'undo_performed'
+        && latestStateEventType !== 'undo_performed';
+      if (!isNewUndoAtReusedSequence) return false;
+    }
     if (
       latestStateEventSeq !== null
       && normalizedSeq < latestStateEventSeq
       && lastEvent?.type !== 'undo_performed'
     ) return false;
     latestStateEventSeq = normalizedSeq;
+    latestStateEventType = lastEvent?.type ?? null;
   }
 
   applyRealtimeState(nextState, lastEvent);
   if (status) gameStatus.value = status;
+  if (lastEvent?.type === 'game_restarted') historyEvents.value = [];
+  else appendHistoryEvent(lastEvent);
+  if (lastEvent?.type === 'lord_recruited' && lastEvent.details?.ability_skipped && mySeat.value?.seatIndex === lastEvent.actor_seat) {
+    showToast('قدرت این لرد در حال حاضر هدفی برای اعمال نداشت.');
+  }
   return true;
 }
 
@@ -375,6 +408,9 @@ onMounted(async () => {
     loadError.value = error instanceof Error ? error.message : 'Unable to load the game.';
     return;
   }
+  statePoll = window.setInterval(syncLatestState, STATE_POLL_INTERVAL_MS);
+  document.addEventListener('visibilitychange', handleBoardVisibilityChange);
+  window.addEventListener('focus', syncLatestState);
   await loadHistory();
   echo = makeEcho(
     mySeat.value?.token ?? null,
@@ -384,11 +420,6 @@ onMounted(async () => {
   realtime.value = echo;
   echo.channel(`games.${props.roomCode}`).listen('.state.updated', (event) => {
     applyStateDelivery(event);
-    if (event.last_event?.type === 'game_restarted') historyEvents.value = [];
-    else appendHistoryEvent(event.last_event);
-    if (event.last_event?.type === 'lord_recruited' && event.last_event.details?.ability_skipped && mySeat.value?.seatIndex === event.last_event.actor_seat) {
-      showToast('قدرت این لرد در حال حاضر هدفی برای اعمال نداشت.');
-    }
   });
   if (mySeat.value) {
     echo.private(`games.${props.roomCode}.seat.${mySeat.value.seatIndex}`)
@@ -399,6 +430,9 @@ onUnmounted(() => {
   window.removeEventListener('keydown', handleBoardKeydown);
   window.removeEventListener('pointerdown', unlockEffectsSound);
   window.removeEventListener('keydown', unlockEffectsSound);
+  window.removeEventListener('focus', syncLatestState);
+  document.removeEventListener('visibilitychange', handleBoardVisibilityChange);
+  if (statePoll) window.clearInterval(statePoll);
   for (const timer of pearlFeedbackTimers.values()) clearTimeout(timer);
   pearlFeedbackTimers.clear();
   for (const timer of monsterTokenFeedbackTimers.values()) clearTimeout(timer);

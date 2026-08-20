@@ -172,10 +172,18 @@ class GameRoomController extends Controller
     public function state(string $roomCode)
     {
         $game = Game::where('room_code', $roomCode)->firstOrFail();
+        $latestEvent = $game->events()->orderByDesc('seq')->first();
+        $publicLastEvent = $latestEvent
+            ? PublicGameEventSerializer::serialize([
+                'type' => $latestEvent->type,
+                'payload' => $latestEvent->payload,
+            ], $latestEvent->seq)
+            : null;
 
         return response()->json([
             'status' => $game->status,
             'event_seq' => $game->event_seq,
+            'last_event' => $publicLastEvent,
             'state' => PublicStateSerializer::forBroadcast(PublicHandState::forGame($game)),
         ]);
     }

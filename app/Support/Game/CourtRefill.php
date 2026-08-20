@@ -40,8 +40,8 @@ class CourtRefill
             return;
         }
 
-        $refilled = self::refill($state);
-        if ($refilled && $deferred !== null) {
+        self::refill($state);
+        if ($deferred !== null) {
             self::awardPearls(
                 $state,
                 $deferred['reward_seat'],

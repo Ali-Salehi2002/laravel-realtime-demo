@@ -44,5 +44,12 @@ class ActionResponseStateTest extends TestCase
             ->assertJsonPath('status', 'active');
 
         $this->assertArrayNotHasKey('lord_deck', $response->json('state.board'));
+
+        $this->getJson(route('rooms.state', ['roomCode' => $game->room_code]))
+            ->assertOk()
+            ->assertJsonPath('event_seq', 1)
+            ->assertJsonPath('last_event.type', 'support_requested')
+            ->assertJsonPath('last_event.actor_seat', $alice['seat_index'])
+            ->assertJsonPath('state.board.council.crab', 0);
     }
 }
