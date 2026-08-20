@@ -27,10 +27,7 @@ class EndGameEngine
             return;
         }
 
-        $remaining = [];
-        for ($i = 1; $i < $playerCount; $i++) {
-            $remaining[] = ($triggeringSeat + $i) % $playerCount;
-        }
+        $remaining = TurnOrder::after($state, $triggeringSeat, $playerCount);
 
         $state['end_game'] = [
             'triggered_by_seat' => $triggeringSeat,

@@ -84,7 +84,11 @@ class RoomLifecycleTest extends TestCase
         $this->assertSame(2, $game->player_count);
         $this->assertSame(2, $game->seats()->count());
         $this->assertCount(2, $game->state['seats_public']);
-        $this->assertContains($game->state['turn']['active_seat'], [0, 1]);
+        $turnOrder = $game->state['turn_order'];
+        $sortedTurnOrder = $turnOrder;
+        sort($sortedTurnOrder);
+        $this->assertSame([0, 1], $sortedTurnOrder);
+        $this->assertSame($turnOrder[0], $game->state['turn']['active_seat']);
         $this->assertTrue($game->state['settings']['disable_seven_lords_trigger']);
         Event::assertDispatched(GameStateUpdated::class);
     }

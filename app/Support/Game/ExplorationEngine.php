@@ -42,7 +42,7 @@ class ExplorationEngine
 
         if ($card['type'] === 'ally') {
             $queue = self::buyerQueue(
-                $activeSeat, $playerCount, $state['turn']['purchases_this_turn'],
+                $state, $activeSeat, $playerCount, $state['turn']['purchases_this_turn'],
                 $state['seats_public'], $state['turn']['current_price']
             );
 
@@ -100,11 +100,10 @@ class ExplorationEngine
         TurnEngine::endAction($game, $actingSeat);
     }
 
-    private static function buyerQueue(int $activeSeat, int $playerCount, array $alreadyPurchased, array $seatsPublic, int $price): array
+    private static function buyerQueue(array $state, int $activeSeat, int $playerCount, array $alreadyPurchased, array $seatsPublic, int $price): array
     {
         $queue = [];
-        for ($i = 1; $i < $playerCount; $i++) {
-            $seat = ($activeSeat + $i) % $playerCount;
+        foreach (TurnOrder::after($state, $activeSeat, $playerCount) as $seat) {
             if (in_array($seat, $alreadyPurchased, true)) continue;
 
             $sp = collect($seatsPublic)->firstWhere('seat_index', $seat);

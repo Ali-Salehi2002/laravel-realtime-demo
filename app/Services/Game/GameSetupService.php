@@ -203,6 +203,7 @@ class GameSetupService
             'controlled_locations' => [],
             'monster_tokens_held' => 0,
         ])->all();
+        $turnOrder = $claimedSeats->pluck('seat_index')->shuffle()->values()->all();
 
         $game->update([
             'player_count' => $playerCount,
@@ -211,6 +212,7 @@ class GameSetupService
             'undo_snapshot' => null,
             'state' => [
                 'settings' => $settings,
+                'turn_order' => $turnOrder,
                 'board' => [
                     'lord_deck' => $lordSlugs->values()->all(),
                     'court' => $court,
@@ -227,7 +229,7 @@ class GameSetupService
                     'undo_request' => null,
                 ],
                 'turn' => [
-                    'active_seat' => random_int(0, $playerCount - 1),
+                    'active_seat' => $turnOrder[0],
                     'phase' => 'plot_at_court',
                     'purchases_this_turn' => [],
                     'current_price' => 1,

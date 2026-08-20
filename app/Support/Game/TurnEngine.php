@@ -61,7 +61,8 @@ class TurnEngine
 
     public static function advanceTurn(array &$state, int $playerCount): void
     {
-        $nextSeat = $state['turn']['extra_turn_for_seat'] ?? (($state['turn']['active_seat'] + 1) % $playerCount);
+        $nextSeat = $state['turn']['extra_turn_for_seat']
+            ?? TurnOrder::nextSeat($state, $state['turn']['active_seat'], $playerCount);
 
         $state['turn'] = [
             'active_seat' => $nextSeat,

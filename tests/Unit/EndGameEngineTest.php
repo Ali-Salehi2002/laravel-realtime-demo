@@ -71,6 +71,16 @@ class EndGameEngineTest extends TestCase
         $this->assertSame([], $state['end_game']['remaining_final_turns']);
     }
 
+    public function test_final_turns_follow_the_randomized_turn_order(): void
+    {
+        $state = $this->state(disableSevenLordsTrigger: false, playerCount: 3);
+        $state['turn_order'] = [0, 2, 1];
+
+        EndGameEngine::checkAndMaybeStart($state, 0, 3);
+
+        $this->assertSame([2, 1], $state['end_game']['remaining_final_turns']);
+    }
+
     #[Test]
     public function an_empty_final_turn_queue_cannot_be_finished_again_by_an_unrelated_action(): void
     {

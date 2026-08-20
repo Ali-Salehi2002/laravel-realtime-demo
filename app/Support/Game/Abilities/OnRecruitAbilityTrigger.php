@@ -3,6 +3,7 @@
 namespace App\Support\Game\Abilities;
 
 use App\Models\Game;
+use App\Support\Game\TurnOrder;
 use Illuminate\Support\Str;
 
 class OnRecruitAbilityTrigger
@@ -29,11 +30,11 @@ class OnRecruitAbilityTrigger
             } elseif (($ability['resolution'] ?? null) === 'immediate') {
                 if (($ability['ability_code'] ?? null) === 'opponents_discard_ally') {
                     $queue = [];
-                    for ($i = 0; $i < $game->player_count; $i++) {
-                        if ($i === $actorSeat || AbilityRegistry::isImmuneToMilitary($state, $i)) {
+                    foreach (TurnOrder::after($state, $actorSeat, $game->player_count) as $seatIndex) {
+                        if (AbilityRegistry::isImmuneToMilitary($state, $seatIndex)) {
                             continue;
                         }
-                        $queue[] = ['seat_index' => $i, 'discard_count' => $ability['params']['count']];
+                        $queue[] = ['seat_index' => $seatIndex, 'discard_count' => $ability['params']['count']];
                     }
 
                     if ($queue !== []) {

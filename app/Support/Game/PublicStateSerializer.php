@@ -36,6 +36,7 @@ class PublicStateSerializer
 
         return [
             'board' => $board,
+            'turn_order' => $state['turn_order'] ?? null,
             'turn' => $state['turn'],
             'armed_abilities' => $state['armed_abilities'],
             'pending' => $state['pending'],
