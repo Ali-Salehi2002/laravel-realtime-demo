@@ -35,7 +35,7 @@ body {
   min-width: 0;
   background:
     linear-gradient(rgba(1, 7, 11, .72), rgba(1, 6, 10, .88)),
-    url('/images/abyss-page-background.png') center / cover fixed no-repeat,
+    url('/images/abyss-page-background.webp') center / cover fixed no-repeat,
     var(--color-abyss);
   color: var(--color-pearl);
   font-family: var(--font-ui);

@@ -24,7 +24,7 @@ class LocationCatalogImagesTest extends TestCase
         foreach ($definitions as $definition) {
             $this->assertStringStartsWith('/tiles/', $definition['image_path']);
             $this->assertSame(
-                "/tiles/{$definition['name_fa']}.png",
+                "/tiles/{$definition['name_fa']}.webp",
                 $definition['image_path'],
                 "Location image name must match the seeded Persian name for {$definition['id']}",
             );

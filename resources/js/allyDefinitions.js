@@ -4,27 +4,27 @@ const fallbackDefinitions = {
   octopus: {
     slug: 'octopus',
     name_fa: 'اختاپوس',
-    image_path: '/allys/ChatGPT Image Aug 11, 2026, 05_03_22 PM.png',
+    image_path: '/allys/ChatGPT Image Aug 11, 2026, 05_03_22 PM.webp',
   },
   crab: {
     slug: 'crab',
     name_fa: 'خرچنگ',
-    image_path: '/allys/ChatGPT Image Aug 11, 2026, 05_00_47 PM.png',
+    image_path: '/allys/ChatGPT Image Aug 11, 2026, 05_00_47 PM.webp',
   },
   seahorse: {
     slug: 'seahorse',
     name_fa: 'اسب دریایی',
-    image_path: '/allys/ChatGPT Image Aug 11, 2026, 05_17_26 PM.png',
+    image_path: '/allys/ChatGPT Image Aug 11, 2026, 05_17_26 PM.webp',
   },
   jellyfish: {
     slug: 'jellyfish',
     name_fa: 'عروس دریایی',
-    image_path: '/allys/ChatGPT Image Aug 11, 2026, 05_14_09 PM.png',
+    image_path: '/allys/ChatGPT Image Aug 11, 2026, 05_14_09 PM.webp',
   },
   nautilus: {
     slug: 'nautilus',
     name_fa: 'صدف‌پوش',
-    image_path: '/allys/nautilus-guardian.png',
+    image_path: '/allys/nautilus-guardian.webp',
   },
 };
 

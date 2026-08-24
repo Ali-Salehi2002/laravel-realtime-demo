@@ -26,7 +26,7 @@
     radial-gradient(circle at 50% -12%, rgba(77, 229, 208, .07), transparent 34%),
     radial-gradient(circle at 3% 48%, rgba(63, 103, 157, .04), transparent 27%),
     linear-gradient(180deg, rgba(3, 16, 23, .12), rgba(2, 10, 15, .2) 58%, rgba(1, 6, 9, .3)),
-    url('/images/abyss-page-background.png') center / cover fixed no-repeat,
+    url('/images/abyss-page-background.webp') center / cover fixed no-repeat,
     #01070a;
 }
 
@@ -424,7 +424,7 @@
 .hand-card:hover :deep(.card-art) { filter: brightness(1.1); }
 
 .game-toast { position: fixed; z-index: 200; left: 50%; top: 58px; transform: translate(-50%,0); padding: 8px 16px; border: 1px solid rgba(217,168,78,.48); border-radius: 999px; background: rgba(5,20,27,.97); color: var(--color-amber-bright); font-size: 9px; }
-.game-loading, .game-load-error { width: 100vw; height: 100dvh; overflow: hidden; background:linear-gradient(rgba(2,10,15,.5),rgba(1,6,9,.72)),url('/images/abyss-page-background.png') center / cover fixed no-repeat,var(--color-abyss); color: var(--color-pearl-dim); }
+.game-loading, .game-load-error { width: 100vw; height: 100dvh; overflow: hidden; background:linear-gradient(rgba(2,10,15,.5),rgba(1,6,9,.72)),url('/images/abyss-page-background.webp') center / cover fixed no-repeat,var(--color-abyss); color: var(--color-pearl-dim); }
 .game-loading { display: grid; place-items: center; }
 .game-load-error { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center; }
 .game-load-error b { color: var(--color-pearl); font-size: 16px; }

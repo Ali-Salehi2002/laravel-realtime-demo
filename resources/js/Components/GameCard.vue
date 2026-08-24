@@ -12,7 +12,7 @@ const props = defineProps({
 });
 
 const { allyDefinitions } = useAllyDefinitions();
-const MONSTER_IMAGE_PATH = '/allys/abyssal-monster-ally.png';
+const MONSTER_IMAGE_PATH = '/allys/abyssal-monster-ally.webp';
 
 const raceColor = computed(() => (props.race ? `var(--race-${props.race})` : 'var(--color-current)'));
 const allyDefinition = computed(() => (props.race ? allyDefinitions.value[props.race] : null));

@@ -32,6 +32,7 @@ class AllyDefinitionsTest extends TestCase
         foreach ($definitions as $slug => $definition) {
             $this->assertNotEmpty($definition['name_fa']);
             $this->assertStringStartsWith('/allys/', $definition['image_path']);
+            $this->assertStringEndsWith('.webp', $definition['image_path']);
             $this->assertFileExists(
                 public_path(ltrim($definition['image_path'], '/')),
                 "Missing ally image for {$slug}",

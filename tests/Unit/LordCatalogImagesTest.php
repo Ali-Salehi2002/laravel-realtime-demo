@@ -23,6 +23,7 @@ class LordCatalogImagesTest extends TestCase
 
         foreach ($definitions as $definition) {
             $this->assertStringStartsWith('/lords/', $definition['image_path']);
+            $this->assertStringEndsWith('.webp', $definition['image_path']);
             $this->assertFileExists(
                 public_path(ltrim($definition['image_path'], '/')),
                 "Missing lord image for {$definition['id']}",

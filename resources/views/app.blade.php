@@ -7,7 +7,7 @@
         // Social crawlers are more reliable with an explicit HTTPS image URL.
         // The versioned filename also prevents a previously failed preview from
         // keeping Telegram's cached image response indefinitely.
-        $shareImage = secure_asset('images/social-preview-1200x630.jpg');
+        $shareImage = secure_asset('images/social-preview-1200x630.webp');
         $shareUrl = secure_url(request()->getRequestUri());
     @endphp
     <meta charset="utf-8">
@@ -25,7 +25,7 @@
     <meta property="og:image" content="{{ $shareImage }}">
     <meta property="og:image:url" content="{{ $shareImage }}">
     <meta property="og:image:secure_url" content="{{ $shareImage }}">
-    <meta property="og:image:type" content="image/jpeg">
+    <meta property="og:image:type" content="image/webp">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
     <meta property="og:image:alt" content="نشان بازی اعماق در ژرفای اقیانوس">
@@ -37,7 +37,7 @@
     <meta name="twitter:image:alt" content="نشان بازی اعماق در ژرفای اقیانوس">
 
     <link rel="canonical" href="{{ $shareUrl }}">
-    <link rel="icon" type="image/png" sizes="any" href="{{ asset('images/logo.png') }}?v=1">
+    <link rel="icon" type="image/webp" sizes="any" href="{{ asset('images/logo.webp') }}?v=2">
     <title>{{ $shareTitle }}</title>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     @inertiaHead
