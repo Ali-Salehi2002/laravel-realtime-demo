@@ -27,8 +27,12 @@ import {
   allyCardsGainedBetween,
   councilRacesReducedBetween,
   createGameSoundPlayer,
+  keyChangesBetween,
+  locationChangesBetween,
+  lordChangesBetween,
   monsterTokenChangesBetween,
   pearlChangesBetween,
+  totalAvailableKeys,
 } from '../pearlFeedback';
 
 const props = defineProps({ roomCode: String, seatNames: Object, seatIdentity: Object });
@@ -55,19 +59,28 @@ const historyOpen = ref(false);
 const chatOpen = ref(false);
 const unreadChatCount = ref(0);
 const pearlFeedback = ref({});
+const keyFeedback = ref({});
 const monsterTokenFeedback = ref({});
+const lordFeedback = ref({});
+const locationFeedback = ref({});
 const monsterEvent = ref(null);
+const cardRevealEvent = ref(null);
 const councilEvent = ref(null);
 const effectsSoundEnabled = ref(true);
 const sortedHand = computed(() => sortHand(hand.value));
 const gameSound = createGameSoundPlayer();
 const pearlFeedbackTimers = new Map();
+const keyFeedbackTimers = new Map();
 const monsterTokenFeedbackTimers = new Map();
+const lordFeedbackTimers = new Map();
+const locationFeedbackTimers = new Map();
 let echo;
 let toastTimer = null;
 let monsterEventTimer = null;
+let cardRevealEventTimer = null;
 let councilEventTimer = null;
 let pearlFeedbackId = 0;
+let seatFeedbackId = 0;
 let monsterFeedbackId = 0;
 let councilFeedbackId = 0;
 let latestStateEventSeq = null;
@@ -96,10 +109,7 @@ function padSlots(items, size) {
 }
 
 function totalKeys(seatPublic) {
-  const lordKeys = seatPublic.recruited_lords
-    .filter((lord) => lord.status === 'free')
-    .reduce((sum, lord) => sum + (lordDefs.value[lord.lord_slug]?.key_count ?? 0), 0);
-  return seatPublic.free_keys + lordKeys;
+  return totalAvailableKeys(seatPublic, lordDefs.value);
 }
 
 registerHandUpdater((newHand) => { hand.value = newHand; });
@@ -212,6 +222,18 @@ function monsterTokenFeedbackFor(seatIndex) {
   return monsterTokenFeedback.value[String(seatIndex)] ?? null;
 }
 
+function keyFeedbackFor(seatIndex) {
+  return keyFeedback.value[String(seatIndex)] ?? null;
+}
+
+function lordFeedbackFor(seatIndex) {
+  return lordFeedback.value[String(seatIndex)] ?? null;
+}
+
+function locationFeedbackFor(seatIndex) {
+  return locationFeedback.value[String(seatIndex)] ?? null;
+}
+
 function signedResourceDelta(change) {
   return change.delta > 0 ? `+${change.delta}` : `${change.delta}`;
 }
@@ -224,6 +246,29 @@ function pearlChangeLabel(change) {
 function monsterTokenChangeLabel(change) {
   const action = change.delta > 0 ? 'گرفت' : 'از دست داد';
   return `${seatLabel(change.seatIndex)} ${Math.abs(change.delta)} نشان هیولا ${action}`;
+}
+
+function keyChangeLabel(change) {
+  const action = change.delta > 0 ? 'گرفت' : 'از دست داد';
+  return `${seatLabel(change.seatIndex)} ${Math.abs(change.delta)} کلید ${action}`;
+}
+
+function collectionChangeKind(change) {
+  if (change.gained?.length && change.lost?.length) return 'swap';
+  return change.gained?.length ? 'gain' : 'loss';
+}
+
+function collectionChangeSymbol(change) {
+  if (change.gained?.length && change.lost?.length) return '↔';
+  if (change.gained?.length) return `+${change.gained.length}`;
+  return `-${change.lost?.length ?? 0}`;
+}
+
+function collectionChangeLabel(change, itemName) {
+  const gained = change.gained?.length ?? 0;
+  const lost = change.lost?.length ?? 0;
+  if (gained && lost) return `${seatLabel(change.seatIndex)} ${itemName} را جایگزین کرد`;
+  return `${seatLabel(change.seatIndex)} ${gained || lost} ${itemName} ${gained ? 'گرفت' : 'از دست داد'}`;
 }
 
 function clearPearlFeedback(seatKey, id) {
@@ -288,13 +333,54 @@ function showMonsterTokenFeedback(changes) {
   }
 }
 
+function clearSeatFeedback(feedbackRef, timers, seatKey, id) {
+  if (feedbackRef.value[seatKey]?.id !== id) return;
+
+  const nextFeedback = { ...feedbackRef.value };
+  delete nextFeedback[seatKey];
+  feedbackRef.value = nextFeedback;
+  timers.delete(seatKey);
+}
+
+function showSeatFeedback(feedbackRef, timers, changes, playSound) {
+  if (!changes.length) return;
+
+  const nextFeedback = { ...feedbackRef.value };
+  for (const change of changes) {
+    const seatKey = String(change.seatIndex);
+    const id = ++seatFeedbackId;
+    nextFeedback[seatKey] = { ...change, id };
+
+    clearTimeout(timers.get(seatKey));
+    timers.set(
+      seatKey,
+      setTimeout(() => clearSeatFeedback(feedbackRef, timers, seatKey, id), 1550),
+    );
+  }
+  feedbackRef.value = nextFeedback;
+
+  if (effectsSoundEnabled.value && document.visibilityState !== 'hidden') playSound(changes);
+}
+
+function showKeyFeedback(changes) {
+  showSeatFeedback(keyFeedback, keyFeedbackTimers, changes, (items) => gameSound.playKeys(items));
+}
+
+function showLordFeedback(changes) {
+  showSeatFeedback(lordFeedback, lordFeedbackTimers, changes, (items) => gameSound.playLords(items));
+}
+
+function showLocationFeedback(changes) {
+  showSeatFeedback(locationFeedback, locationFeedbackTimers, changes, (items) => gameSound.playLocations(items));
+}
+
 function showMonsterEvent(kind, trackIndex = null) {
   const id = ++monsterFeedbackId;
   monsterEvent.value = { id, kind, trackIndex };
   clearTimeout(monsterEventTimer);
   monsterEventTimer = setTimeout(() => {
     if (monsterEvent.value?.id === id) monsterEvent.value = null;
-  }, kind === 'encounter' ? 460 : 340);
+  }, kind === 'encounter' ? 900 : 820);
 
   if (!effectsSoundEnabled.value || document.visibilityState === 'hidden') return;
   if (kind === 'encounter') gameSound.playMonsterEncounter();
@@ -311,6 +397,33 @@ function handleMonsterEvent(nextState, lastEvent) {
   const track = nextState?.board?.exploration_track;
   const newestCard = Array.isArray(track) ? track[track.length - 1]?.card : null;
   if (newestCard?.type === 'monster') showMonsterEvent('encounter', track.length - 1);
+}
+
+function showCardRevealEvent(kind, details = {}) {
+  const id = ++seatFeedbackId;
+  cardRevealEvent.value = { id, kind, ...details };
+  clearTimeout(cardRevealEventTimer);
+  cardRevealEventTimer = setTimeout(() => {
+    if (cardRevealEvent.value?.id === id) cardRevealEvent.value = null;
+  }, 720);
+
+  if (effectsSoundEnabled.value && document.visibilityState !== 'hidden') {
+    gameSound.playCardReveal(kind);
+  }
+}
+
+function handleCardRevealEvent(nextState, lastEvent) {
+  if (lastEvent?.type === 'plot_at_court' && lastEvent.details?.lord_revealed) {
+    showCardRevealEvent('lord', { slug: lastEvent.details.lord_revealed });
+    return;
+  }
+
+  if (!['explore_started', 'explore_continued'].includes(lastEvent?.type)) return;
+  const track = nextState?.board?.exploration_track;
+  const newestCard = Array.isArray(track) ? track[track.length - 1]?.card : null;
+  if (newestCard?.type === 'ally') {
+    showCardRevealEvent('ally', { trackIndex: track.length - 1 });
+  }
 }
 
 function handleCouncilEvent(previousState, nextState, lastEvent) {
@@ -346,12 +459,21 @@ function handleCouncilEvent(previousState, nextState, lastEvent) {
 
 function applyRealtimeState(nextState, lastEvent) {
   const previousState = state.value;
-  const pearlChanges = pearlChangesBetween(state.value?.seats_public, nextState?.seats_public);
-  const monsterChanges = monsterTokenChangesBetween(state.value?.seats_public, nextState?.seats_public);
+  const previousSeats = previousState?.seats_public;
+  const nextSeats = nextState?.seats_public;
+  const pearlChanges = pearlChangesBetween(previousSeats, nextSeats);
+  const keyChanges = keyChangesBetween(previousSeats, nextSeats, lordDefs.value);
+  const monsterChanges = monsterTokenChangesBetween(previousSeats, nextSeats);
+  const lordChanges = lordChangesBetween(previousSeats, nextSeats);
+  const locationChanges = locationChangesBetween(previousSeats, nextSeats);
   state.value = nextState;
   showPearlFeedback(pearlChanges);
+  showKeyFeedback(keyChanges);
   showMonsterTokenFeedback(monsterChanges);
+  showLordFeedback(lordChanges);
+  showLocationFeedback(locationChanges);
   handleMonsterEvent(nextState, lastEvent);
+  handleCardRevealEvent(nextState, lastEvent);
   handleCouncilEvent(previousState, nextState, lastEvent);
 }
 
@@ -435,9 +557,16 @@ onUnmounted(() => {
   if (statePoll) window.clearInterval(statePoll);
   for (const timer of pearlFeedbackTimers.values()) clearTimeout(timer);
   pearlFeedbackTimers.clear();
+  for (const timer of keyFeedbackTimers.values()) clearTimeout(timer);
+  keyFeedbackTimers.clear();
   for (const timer of monsterTokenFeedbackTimers.values()) clearTimeout(timer);
   monsterTokenFeedbackTimers.clear();
+  for (const timer of lordFeedbackTimers.values()) clearTimeout(timer);
+  lordFeedbackTimers.clear();
+  for (const timer of locationFeedbackTimers.values()) clearTimeout(timer);
+  locationFeedbackTimers.clear();
   clearTimeout(monsterEventTimer);
+  clearTimeout(cardRevealEventTimer);
   clearTimeout(councilEventTimer);
   gameSound.dispose();
   realtime.value = null;
@@ -618,7 +747,12 @@ async function doRequestSupport(race) {
           <div class="court-grid">
             <button
               v-for="(slug, index) in courtSlots" :key="`court-${index}`"
-              class="lord-board-slot" :class="{ filled: slug, empty: !slug }"
+              class="lord-board-slot" :class="{
+                filled: slug,
+                empty: !slug,
+                'court-card-dealt': slug && cardRevealEvent?.kind === 'lord'
+                  && cardRevealEvent.slug === slug,
+              }"
               @click="openLordZoom(slug)"
             >
               <LordCard v-if="slug" v-bind="lordDefs[slug] || { name_fa: slug }" />
@@ -627,7 +761,13 @@ async function doRequestSupport(race) {
           </div>
         </section>
 
-        <section class="play-panel board-zone exploration-zone">
+        <section
+          class="play-panel board-zone exploration-zone"
+          :class="{
+            'monster-encounter-active': monsterEvent?.kind === 'encounter',
+            'monster-defeated-active': monsterEvent?.kind === 'defeated',
+          }"
+        >
           <header class="zone-heading compact">
             <div><span class="zone-mark">⌁</span><span><b>مسیر اکتشاف</b></span></div>
             <p>پشته <b>{{ state.board.exploration_deck_count }}</b><i /> دورریز <b>{{ state.board.exploration_discard_count }}</b></p>
@@ -647,6 +787,9 @@ async function doRequestSupport(race) {
                   'monster-card-shake': monsterEvent?.kind === 'encounter'
                     && monsterEvent.trackIndex === index
                     && entry?.card?.type === 'monster',
+                  'ally-card-dealt': cardRevealEvent?.kind === 'ally'
+                    && cardRevealEvent.trackIndex === index
+                    && entry?.card?.type === 'ally',
                 }"
                 :title="index === trackSlots.length - 1 ? 'خانه آخر: 1 مروارید اضافه' : undefined"
               >
@@ -692,6 +835,16 @@ async function doRequestSupport(race) {
               </button>
             </div>
           </div>
+          <span
+            v-if="monsterEvent"
+            :key="monsterEvent.id"
+            class="monster-action-flash"
+            :class="monsterEvent.kind"
+            role="status"
+            :aria-label="monsterEvent.kind === 'encounter' ? 'هیولا ظاهر شد' : 'هیولا شکست خورد'"
+          >
+            <Icon :icon="monsterEvent.kind === 'encounter' ? 'game-icons:sea-dragon' : 'game-icons:crossed-swords'" aria-hidden="true" />
+          </span>
         </section>
       </section>
 
@@ -753,7 +906,14 @@ async function doRequestSupport(race) {
                   class="player-pearl-stat"
                   :key="pearlFeedbackFor(seatPublic.seat_index)?.id ?? `pearl-${seatPublic.seat_index}`"
                 ><i class="pearl-dot" aria-hidden="true" />{{ seatPublic.pearls }}</span>
-                <Icon icon="mdi:key" aria-hidden="true" />{{ totalKeys(seatPublic) }}
+                <span
+                  class="player-key-stat"
+                  :class="{
+                    gained: keyFeedbackFor(seatPublic.seat_index)?.delta > 0,
+                    lost: keyFeedbackFor(seatPublic.seat_index)?.delta < 0,
+                  }"
+                  :key="keyFeedbackFor(seatPublic.seat_index)?.id ?? `key-${seatPublic.seat_index}`"
+                ><Icon icon="mdi:key" aria-hidden="true" />{{ totalKeys(seatPublic) }}</span>
                 <span
                   class="player-token-stat"
                   :key="monsterTokenFeedbackFor(seatPublic.seat_index)?.id ?? `monster-token-${seatPublic.seat_index}`"
@@ -783,6 +943,39 @@ async function doRequestSupport(race) {
               <b>{{ signedResourceDelta(monsterTokenFeedbackFor(seatPublic.seat_index)) }}</b>
             </span>
             <span
+              v-if="keyFeedbackFor(seatPublic.seat_index)"
+              :key="keyFeedbackFor(seatPublic.seat_index).id"
+              class="key-change-burst"
+              :class="keyFeedbackFor(seatPublic.seat_index).delta > 0 ? 'gain' : 'loss'"
+              role="status"
+              :aria-label="keyChangeLabel(keyFeedbackFor(seatPublic.seat_index))"
+            >
+              <Icon icon="mdi:key" aria-hidden="true" />
+              <b>{{ signedResourceDelta(keyFeedbackFor(seatPublic.seat_index)) }}</b>
+            </span>
+            <span
+              v-if="lordFeedbackFor(seatPublic.seat_index)"
+              :key="lordFeedbackFor(seatPublic.seat_index).id"
+              class="collection-change-burst lord-change-burst"
+              :class="collectionChangeKind(lordFeedbackFor(seatPublic.seat_index))"
+              role="status"
+              :aria-label="collectionChangeLabel(lordFeedbackFor(seatPublic.seat_index), 'لرد')"
+            >
+              <Icon icon="mdi:crown" aria-hidden="true" />
+              <b>{{ collectionChangeSymbol(lordFeedbackFor(seatPublic.seat_index)) }}</b>
+            </span>
+            <span
+              v-if="locationFeedbackFor(seatPublic.seat_index)"
+              :key="locationFeedbackFor(seatPublic.seat_index).id"
+              class="collection-change-burst location-change-burst"
+              :class="collectionChangeKind(locationFeedbackFor(seatPublic.seat_index))"
+              role="status"
+              :aria-label="collectionChangeLabel(locationFeedbackFor(seatPublic.seat_index), 'منطقه')"
+            >
+              <Icon icon="mdi:map-marker-radius" aria-hidden="true" />
+              <b>{{ collectionChangeSymbol(locationFeedbackFor(seatPublic.seat_index)) }}</b>
+            </span>
+            <span
               v-if="councilEvent?.actorSeat === seatPublic.seat_index"
               :key="councilEvent.id"
               class="council-ally-burst"
@@ -796,6 +989,8 @@ async function doRequestSupport(race) {
             <PlayerTableau
               :seatPublic="seatPublic" :lordDefs="lordDefs" :locationDefs="locationDefs"
               :councilGain="councilEvent?.actorSeat === seatPublic.seat_index ? councilEvent : null"
+              :lordChange="lordFeedbackFor(seatPublic.seat_index)"
+              :locationChange="locationFeedbackFor(seatPublic.seat_index)"
               @zoom-lord="openLordZoom" @zoom-location="zoomLocationSlug = $event"
             />
           </button>
@@ -850,7 +1045,26 @@ async function doRequestSupport(race) {
                   aria-hidden="true"
                 >{{ signedResourceDelta(pearlFeedbackFor(mySeat.seatIndex)) }}</span>
               </span>
-              <span class="key-resource" data-tooltip="کلیدها" :aria-label="`کلیدها: ${myTotalKeys}`" tabindex="0"><span class="resource-icon"><Icon icon="mdi:key" /></span><b>{{ myTotalKeys }}</b></span>
+              <span
+                class="key-resource"
+                :class="{
+                  'key-gained': keyFeedbackFor(mySeat.seatIndex)?.delta > 0,
+                  'key-lost': keyFeedbackFor(mySeat.seatIndex)?.delta < 0,
+                }"
+                data-tooltip="کلیدها"
+                :aria-label="`کلیدها: ${myTotalKeys}`"
+                tabindex="0"
+              >
+                <span class="resource-icon"><Icon icon="mdi:key" /></span>
+                <b :key="keyFeedbackFor(mySeat.seatIndex)?.id ?? 'my-keys'">{{ myTotalKeys }}</b>
+                <span
+                  v-if="keyFeedbackFor(mySeat.seatIndex)"
+                  :key="keyFeedbackFor(mySeat.seatIndex).id"
+                  class="key-resource-delta"
+                  :class="keyFeedbackFor(mySeat.seatIndex).delta > 0 ? 'gain' : 'loss'"
+                  aria-hidden="true"
+                >{{ signedResourceDelta(keyFeedbackFor(mySeat.seatIndex)) }}</span>
+              </span>
               <span
                 class="token-resource"
                 :class="{
@@ -871,7 +1085,25 @@ async function doRequestSupport(race) {
                   aria-hidden="true"
                 >{{ signedResourceDelta(monsterTokenFeedbackFor(mySeat.seatIndex)) }}</span>
               </span>
-              <span class="lord-resource" data-tooltip="لردها" :aria-label="`لردها: ${myPublicSeat?.recruited_lords.length ?? 0}`" tabindex="0"><span class="resource-icon"><Icon icon="mdi:crown" /></span><b>{{ myPublicSeat?.recruited_lords.length ?? 0 }}</b></span>
+              <span
+                class="lord-resource"
+                :class="lordFeedbackFor(mySeat.seatIndex)
+                  ? `lord-${collectionChangeKind(lordFeedbackFor(mySeat.seatIndex))}`
+                  : null"
+                data-tooltip="لردها"
+                :aria-label="`لردها: ${myPublicSeat?.recruited_lords.length ?? 0}`"
+                tabindex="0"
+              >
+                <span class="resource-icon"><Icon icon="mdi:crown" /></span>
+                <b :key="lordFeedbackFor(mySeat.seatIndex)?.id ?? 'my-lords'">{{ myPublicSeat?.recruited_lords.length ?? 0 }}</b>
+                <span
+                  v-if="lordFeedbackFor(mySeat.seatIndex)"
+                  :key="lordFeedbackFor(mySeat.seatIndex).id"
+                  class="lord-resource-delta"
+                  :class="collectionChangeKind(lordFeedbackFor(mySeat.seatIndex))"
+                  aria-hidden="true"
+                >{{ collectionChangeSymbol(lordFeedbackFor(mySeat.seatIndex)) }}</span>
+              </span>
             </div>
           </section>
         </div>

@@ -4,8 +4,12 @@ import assert from 'node:assert/strict';
 import {
   allyCardsGainedBetween,
   councilRacesReducedBetween,
+  keyChangesBetween,
+  locationChangesBetween,
+  lordChangesBetween,
   monsterTokenChangesBetween,
   pearlChangesBetween,
+  totalAvailableKeys,
 } from '../resources/js/pearlFeedback.js';
 
 test('pearlChangesBetween reports gains and losses by seat', () => {
@@ -65,6 +69,89 @@ test('monsterTokenChangesBetween reports token awards and steals', () => {
     { seatIndex: 0, before: 1, after: 2, delta: 1 },
     { seatIndex: 1, before: 3, after: 2, delta: -1 },
   ]);
+});
+
+test('keyChangesBetween includes free keys and keys on free lords', () => {
+  const lordDefs = {
+    keeper: { key_count: 1 },
+    elder: { key_count: 3 },
+  };
+  const previous = [
+    {
+      seat_index: 0,
+      free_keys: 1,
+      recruited_lords: [{ instance_id: 'keeper-1', lord_slug: 'keeper', status: 'free' }],
+    },
+    {
+      seat_index: 1,
+      free_keys: 0,
+      recruited_lords: [{ instance_id: 'elder-2', lord_slug: 'elder', status: 'free' }],
+    },
+  ];
+  const next = [
+    {
+      seat_index: 0,
+      free_keys: 0,
+      recruited_lords: [
+        { instance_id: 'keeper-1', lord_slug: 'keeper', status: 'covered' },
+        { instance_id: 'elder-1', lord_slug: 'elder', status: 'free' },
+      ],
+    },
+    {
+      seat_index: 1,
+      free_keys: 0,
+      recruited_lords: [{ instance_id: 'elder-2', lord_slug: 'elder', status: 'covered' }],
+    },
+  ];
+
+  assert.equal(totalAvailableKeys(previous[0], lordDefs), 2);
+  assert.deepEqual(keyChangesBetween(previous, next, lordDefs), [
+    { seatIndex: 0, before: 2, after: 3, delta: 1 },
+    { seatIndex: 1, before: 3, after: 0, delta: -3 },
+  ]);
+});
+
+test('lordChangesBetween reports recruited and removed lord instances', () => {
+  const previous = [{
+    seat_index: 1,
+    recruited_lords: [
+      { instance_id: 'old-1', lord_slug: 'old-lord', status: 'free' },
+      { instance_id: 'steady-1', lord_slug: 'steady-lord', status: 'free' },
+    ],
+  }];
+  const next = [{
+    seat_index: 1,
+    recruited_lords: [
+      { instance_id: 'steady-1', lord_slug: 'steady-lord', status: 'covered' },
+      { instance_id: 'new-1', lord_slug: 'new-lord', status: 'free' },
+    ],
+  }];
+
+  assert.deepEqual(lordChangesBetween(previous, next), [{
+    seatIndex: 1,
+    before: 2,
+    after: 2,
+    delta: 0,
+    gained: [{ instance_id: 'new-1', lord_slug: 'new-lord', status: 'free' }],
+    lost: [{ instance_id: 'old-1', lord_slug: 'old-lord', status: 'free' }],
+  }]);
+});
+
+test('locationChangesBetween handles tile gains and losses', () => {
+  assert.deepEqual(
+    locationChangesBetween(
+      [{ seat_index: 0, controlled_locations: ['reef', 'vault'] }],
+      [{ seat_index: 0, controlled_locations: ['vault', 'garden'] }],
+    ),
+    [{
+      seatIndex: 0,
+      before: 2,
+      after: 2,
+      delta: 0,
+      gained: ['garden'],
+      lost: ['reef'],
+    }],
+  );
 });
 
 test('allyCardsGainedBetween reports only cards newly added to one player hand', () => {

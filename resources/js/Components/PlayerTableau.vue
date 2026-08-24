@@ -9,10 +9,24 @@ const props = defineProps({
   lordDefs: { type: Object, required: true },
   locationDefs: { type: Object, required: true },
   councilGain: { type: Object, default: null },
+  lordChange: { type: Object, default: null },
+  locationChange: { type: Object, default: null },
 });
 defineEmits(['zoom-lord', 'zoom-location']);
 
 const sortedPublicHand = computed(() => sortHand(props.seatPublic.hand ?? []));
+const gainedLordIds = computed(() => new Set(
+  (props.lordChange?.gained ?? []).map((lord) => lord.instance_id),
+));
+const gainedLocationSlugs = computed(() => new Set(props.locationChange?.gained ?? []));
+
+function lordWasJustGained(lord) {
+  return gainedLordIds.value.has(lord.instance_id);
+}
+
+function locationWasJustGained(slug) {
+  return gainedLocationSlugs.value.has(slug);
+}
 
 function cardSignature(card = {}) {
   return `${card.type ?? 'ally'}:${card.race ?? ''}:${card.value ?? ''}`;
@@ -44,8 +58,10 @@ function receivedFromCouncil(card, index) {
   <div class="tableau">
     <div v-if="seatPublic.recruited_lords.length" class="tableau-row lords-row">
       <div
-        v-for="rl in seatPublic.recruited_lords" :key="rl.instance_id"
-        class="lord-wrap" :class="rl.status"
+        v-for="rl in seatPublic.recruited_lords"
+        :key="`${rl.instance_id}-${lordWasJustGained(rl) ? lordChange.id : 'steady'}`"
+        class="lord-wrap"
+        :class="[rl.status, { 'just-recruited': lordWasJustGained(rl) }]"
         @click.stop="$emit('zoom-lord', rl.lord_slug)"
       >
         <LordCard v-bind="lordDefs[rl.lord_slug] || { name_fa: rl.lord_slug }" />
@@ -54,8 +70,11 @@ function receivedFromCouncil(card, index) {
     </div>
     <div v-if="seatPublic.controlled_locations.length" class="tableau-row">
       <span
-        v-for="slug in seatPublic.controlled_locations" :key="slug"
-        class="loc-chip" @click.stop="$emit('zoom-location', slug)"
+        v-for="slug in seatPublic.controlled_locations"
+        :key="`${slug}-${locationWasJustGained(slug) ? locationChange.id : 'steady'}`"
+        class="loc-chip"
+        :class="{ 'just-controlled': locationWasJustGained(slug) }"
+        @click.stop="$emit('zoom-location', slug)"
       >
         <img
           v-if="locationDefs[slug]?.image_path"
@@ -192,6 +211,21 @@ function receivedFromCouncil(card, index) {
     );
 }
 
+.lord-wrap.just-recruited {
+  animation: lord-card-recruited .9s cubic-bezier(.16,.78,.22,1);
+}
+
+.lord-wrap.just-recruited::after {
+  content:"";
+  position:absolute;
+  z-index:4;
+  inset:-4px;
+  border:1px solid rgba(225,190,112,.82);
+  border-radius:10px;
+  pointer-events:none;
+  animation:lord-recruit-ring 1.05s ease-out forwards;
+}
+
 .lord-wrap.covered,
 .lord-wrap.disabled {
   opacity: 0.48;
@@ -286,6 +320,26 @@ function receivedFromCouncil(card, index) {
 }
 
 .loc-chip:hover img { filter:saturate(1) brightness(1); }
+.loc-chip.just-controlled { animation:location-tile-controlled 1s cubic-bezier(.16,.76,.22,1); }
+
+@keyframes lord-card-recruited {
+  0% { opacity:0; transform:translateY(-24px) rotate(-5deg) scale(.72); filter:brightness(1.5) drop-shadow(0 0 0 rgba(225,190,112,0)); }
+  42% { opacity:1; transform:translateY(3px) rotate(2deg) scale(1.09); filter:brightness(1.22) drop-shadow(0 0 12px rgba(225,190,112,.78)); }
+  72% { transform:translateY(-1px) rotate(-1deg) scale(1.02); }
+  100% { opacity:1; transform:none; filter:none; }
+}
+
+@keyframes lord-recruit-ring {
+  0% { opacity:.95; transform:scale(.78); box-shadow:0 0 12px rgba(225,190,112,.7); }
+  100% { opacity:0; transform:scale(1.22); box-shadow:0 0 28px rgba(225,190,112,0); }
+}
+
+@keyframes location-tile-controlled {
+  0% { opacity:0; transform:perspective(180px) rotateX(-72deg) scale(.72); filter:brightness(1.6); }
+  44% { opacity:1; transform:perspective(180px) rotateX(8deg) scale(1.1); border-color:#d9f8ef; box-shadow:0 0 14px rgba(77,229,208,.75); }
+  72% { transform:perspective(180px) rotateX(-3deg) scale(1.02); }
+  100% { opacity:1; transform:none; filter:none; }
+}
 
 /* =========================================================
    PUBLIC HAND
@@ -437,6 +491,9 @@ function receivedFromCouncil(card, index) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .public-hand-card.received-from-council { animation:none !important; }
+  .public-hand-card.received-from-council,
+  .lord-wrap.just-recruited,
+  .lord-wrap.just-recruited::after,
+  .loc-chip.just-controlled { animation:none !important; }
 }
 </style>

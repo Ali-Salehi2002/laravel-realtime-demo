@@ -27,6 +27,87 @@ export function monsterTokenChangesBetween(previousSeats = [], nextSeats = []) {
   return seatResourceChangesBetween(previousSeats, nextSeats, 'monster_tokens_held');
 }
 
+export function totalAvailableKeys(seat = {}, lordDefs = {}) {
+  const lordKeys = (seat.recruited_lords ?? [])
+    .filter((lord) => lord.status === 'free')
+    .reduce((sum, lord) => sum + Number(lordDefs[lord.lord_slug]?.key_count ?? 0), 0);
+
+  return Number(seat.free_keys ?? 0) + lordKeys;
+}
+
+export function keyChangesBetween(previousSeats = [], nextSeats = [], lordDefs = {}) {
+  const previousWithTotals = (previousSeats ?? []).map((seat) => ({
+    ...seat,
+    available_keys: totalAvailableKeys(seat, lordDefs),
+  }));
+  const nextWithTotals = (nextSeats ?? []).map((seat) => ({
+    ...seat,
+    available_keys: totalAvailableKeys(seat, lordDefs),
+  }));
+
+  return seatResourceChangesBetween(previousWithTotals, nextWithTotals, 'available_keys');
+}
+
+function collectionDifference(source = [], removed = [], signature) {
+  const remaining = new Map();
+  for (const item of removed ?? []) {
+    const key = signature(item);
+    remaining.set(key, (remaining.get(key) ?? 0) + 1);
+  }
+
+  return (source ?? []).filter((item) => {
+    const key = signature(item);
+    const count = remaining.get(key) ?? 0;
+    if (count === 0) return true;
+    remaining.set(key, count - 1);
+    return false;
+  });
+}
+
+function seatCollectionChangesBetween(previousSeats = [], nextSeats = [], field, signature) {
+  const previousBySeat = new Map(
+    (previousSeats ?? []).map((seat) => [String(seat.seat_index), seat]),
+  );
+
+  return (nextSeats ?? []).flatMap((nextSeat) => {
+    const previousSeat = previousBySeat.get(String(nextSeat.seat_index));
+    if (!previousSeat) return [];
+
+    const before = previousSeat[field] ?? [];
+    const after = nextSeat[field] ?? [];
+    const gained = collectionDifference(after, before, signature);
+    const lost = collectionDifference(before, after, signature);
+    if (!gained.length && !lost.length) return [];
+
+    return [{
+      seatIndex: nextSeat.seat_index,
+      before: before.length,
+      after: after.length,
+      delta: after.length - before.length,
+      gained,
+      lost,
+    }];
+  });
+}
+
+export function lordChangesBetween(previousSeats = [], nextSeats = []) {
+  return seatCollectionChangesBetween(
+    previousSeats,
+    nextSeats,
+    'recruited_lords',
+    (lord) => String(lord.instance_id),
+  );
+}
+
+export function locationChangesBetween(previousSeats = [], nextSeats = []) {
+  return seatCollectionChangesBetween(
+    previousSeats,
+    nextSeats,
+    'controlled_locations',
+    (slug) => String(slug),
+  );
+}
+
 function allyCardSignature(card = {}) {
   return `${card.type ?? 'ally'}:${card.race ?? ''}:${card.value ?? ''}`;
 }
@@ -104,7 +185,7 @@ export function createGameSoundPlayer() {
     oscillator.stop(at + duration + 0.02);
   }
 
-  function noise({ at, duration, volume, cutoff }) {
+  function noise({ at, duration, volume, cutoff, toCutoff = null, filterType = 'lowpass' }) {
     const frameCount = Math.ceil(context.sampleRate * duration);
     const buffer = context.createBuffer(1, frameCount, context.sampleRate);
     const samples = buffer.getChannelData(0);
@@ -120,9 +201,12 @@ export function createGameSoundPlayer() {
     const filter = context.createBiquadFilter();
     const envelope = context.createGain();
     source.buffer = buffer;
-    filter.type = 'lowpass';
+    filter.type = filterType;
     filter.frequency.setValueAtTime(cutoff, at);
-    filter.frequency.exponentialRampToValueAtTime(Math.max(80, cutoff * 0.52), at + duration);
+    filter.frequency.exponentialRampToValueAtTime(
+      Math.max(80, toCutoff ?? cutoff * 0.52),
+      at + duration,
+    );
     envelope.gain.setValueAtTime(0.0001, at);
     envelope.gain.exponentialRampToValueAtTime(volume, at + 0.018);
     envelope.gain.exponentialRampToValueAtTime(0.0001, at + duration);
@@ -199,10 +283,137 @@ export function createGameSoundPlayer() {
     });
   }
 
+  function playKeys(changes) {
+    if (!changes.length) return;
+
+    safelyPlay((now) => {
+      now += 0.06;
+      const hasGain = changes.some(({ delta }) => delta > 0);
+      const hasLoss = changes.some(({ delta }) => delta < 0);
+
+      if (hasLoss) {
+        tone({ from: 840, to: 310, at: now, duration: 0.2, volume: 0.024, type: 'square' });
+        tone({ from: 510, to: 190, at: now + 0.045, duration: 0.28, volume: 0.019, type: 'triangle' });
+      }
+
+      if (hasGain) {
+        const start = now + (hasLoss ? 0.13 : 0);
+        tone({ from: 620, to: 940, at: start, duration: 0.18, volume: 0.024, type: 'triangle' });
+        tone({ from: 930, to: 1320, at: start + 0.075, duration: 0.28, volume: 0.017, type: 'sine' });
+        tone({ from: 1240, to: 1480, at: start + 0.15, duration: 0.24, volume: 0.01, type: 'triangle' });
+      }
+    });
+  }
+
+  function playLords(changes) {
+    if (!changes.length) return;
+
+    safelyPlay((now) => {
+      now += 0.14;
+      const hasGain = changes.some(({ gained }) => gained?.length);
+      const hasLoss = changes.some(({ lost }) => lost?.length);
+
+      if (hasLoss) {
+        noise({
+          at: now,
+          duration: 0.16,
+          volume: 0.018,
+          cutoff: 1100,
+          toCutoff: 2600,
+          filterType: 'highpass',
+        });
+        noise({
+          at: now + 0.075,
+          duration: 0.13,
+          volume: 0.012,
+          cutoff: 1450,
+          toCutoff: 3200,
+          filterType: 'highpass',
+        });
+        tone({ from: 260, to: 105, at: now + 0.02, duration: 0.32, volume: 0.024, type: 'triangle' });
+      }
+
+      if (hasGain) {
+        const start = now + (hasLoss ? 0.18 : 0);
+        noise({
+          at: start,
+          duration: 0.12,
+          volume: 0.013,
+          cutoff: 1250,
+          toCutoff: 3000,
+          filterType: 'highpass',
+        });
+        tone({ from: 294, to: 330, at: start + 0.025, duration: 0.27, volume: 0.025, type: 'triangle' });
+        tone({ from: 440, to: 494, at: start + 0.1, duration: 0.3, volume: 0.02, type: 'sawtooth' });
+        tone({ from: 587, to: 659, at: start + 0.2, duration: 0.34, volume: 0.017, type: 'triangle' });
+      }
+    });
+  }
+
+  function playLocations(changes) {
+    if (!changes.length) return;
+
+    safelyPlay((now) => {
+      now += 0.24;
+      const hasGain = changes.some(({ gained }) => gained?.length);
+      const hasLoss = changes.some(({ lost }) => lost?.length);
+
+      if (hasLoss) {
+        noise({
+          at: now,
+          duration: 0.24,
+          volume: 0.013,
+          cutoff: 950,
+          toCutoff: 2300,
+          filterType: 'highpass',
+        });
+        tone({ from: 310, to: 155, at: now + 0.04, duration: 0.3, volume: 0.019, type: 'triangle' });
+      }
+
+      if (hasGain) {
+        const start = now + (hasLoss ? 0.15 : 0);
+        noise({
+          at: start,
+          duration: 0.28,
+          volume: 0.015,
+          cutoff: 720,
+          toCutoff: 2700,
+          filterType: 'highpass',
+        });
+        tone({ from: 175, to: 170, at: start + 0.12, duration: 0.16, volume: 0.034, type: 'square' });
+        tone({ from: 392, to: 587, at: start + 0.16, duration: 0.36, volume: 0.019, type: 'triangle' });
+      }
+    });
+  }
+
+  function playCardReveal(kind = 'ally') {
+    safelyPlay((now) => {
+      noise({
+        at: now,
+        duration: 0.1,
+        volume: 0.014,
+        cutoff: 1250,
+        toCutoff: 3500,
+        filterType: 'highpass',
+      });
+      noise({
+        at: now + 0.07,
+        duration: 0.13,
+        volume: 0.01,
+        cutoff: 1600,
+        toCutoff: 4200,
+        filterType: 'highpass',
+      });
+      if (kind === 'lord') {
+        tone({ from: 330, to: 440, at: now + 0.08, duration: 0.25, volume: 0.017, type: 'triangle' });
+      }
+    });
+  }
+
   function playCouncilSupport(cardCount = 1) {
     safelyPlay((now) => {
-      noise({ at: now, duration: 0.16, volume: 0.011, cutoff: 2400 });
-      noise({ at: now + 0.055, duration: 0.13, volume: 0.008, cutoff: 1800 });
+      noise({ at: now, duration: 0.16, volume: 0.011, cutoff: 1200, toCutoff: 3600, filterType: 'highpass' });
+      noise({ at: now + 0.055, duration: 0.13, volume: 0.008, cutoff: 1650, toCutoff: 4200, filterType: 'highpass' });
       tone({ from: 330, to: 440, at: now + 0.035, duration: 0.2, volume: 0.022, type: 'triangle' });
       tone({ from: 494, to: 659, at: now + 0.105, duration: 0.25, volume: 0.018 });
       if (cardCount > 1) {
@@ -223,6 +434,10 @@ export function createGameSoundPlayer() {
     playMonsterEncounter,
     playMonsterDefeat,
     playMonsterTokens,
+    playKeys,
+    playLords,
+    playLocations,
+    playCardReveal,
     playCouncilSupport,
     dispose,
   };
