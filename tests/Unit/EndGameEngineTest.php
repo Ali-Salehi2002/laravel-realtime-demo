@@ -61,14 +61,18 @@ class EndGameEngineTest extends TestCase
 
         EndGameEngine::checkAndMaybeStart($state, 0, 3);
 
+        $this->assertSame([0, 1, 2], $state['end_game']['final_turn_order']);
+        $this->assertSame([0], $state['end_game']['completed_final_turns']);
         $this->assertFalse(EndGameEngine::consumeFinalTurnIfNeeded($state, 2));
         $this->assertSame([1, 2], $state['end_game']['remaining_final_turns']);
 
         $this->assertFalse(EndGameEngine::consumeFinalTurnIfNeeded($state, 1));
         $this->assertSame([2], $state['end_game']['remaining_final_turns']);
+        $this->assertSame([0, 1], $state['end_game']['completed_final_turns']);
 
         $this->assertTrue(EndGameEngine::consumeFinalTurnIfNeeded($state, 2));
         $this->assertSame([], $state['end_game']['remaining_final_turns']);
+        $this->assertSame([0, 1, 2], $state['end_game']['completed_final_turns']);
     }
 
     public function test_final_turns_follow_the_randomized_turn_order(): void
@@ -78,6 +82,7 @@ class EndGameEngineTest extends TestCase
 
         EndGameEngine::checkAndMaybeStart($state, 0, 3);
 
+        $this->assertSame([0, 2, 1], $state['end_game']['final_turn_order']);
         $this->assertSame([2, 1], $state['end_game']['remaining_final_turns']);
     }
 

@@ -94,18 +94,26 @@ class FinalScoreBreakdownTest extends TestCase
         $this->assertSame([
             'slug' => 'test-lord',
             'name_fa' => 'لرد آزمایشی',
+            'guild' => 'merchant',
             'points' => 6,
             'status' => 'free',
         ], $score['breakdown']['lords'][0]);
         $this->assertSame(
-            ['race' => 'octopus', 'values' => [4, 3, 2], 'points' => 4],
+            ['race' => 'octopus', 'values' => [4, 3, 2], 'card_count' => 3, 'points' => 4],
             $score['breakdown']['allies'][0],
         );
         $this->assertSame([2, 4], $score['breakdown']['monster_tokens']);
         $this->assertSame([
             'slug' => 'test-location',
             'name_fa' => 'منطقه آزمایشی',
+            'description_fa' => 'امتیاز بر اساس هم‌پیمانان اختاپوس.',
+            'scoring_code' => 'per_affiliated_race',
+            'params' => ['race' => 'octopus', 'base' => 3, 'per_unit' => 2],
             'points' => 9,
         ], $score['breakdown']['locations'][0]);
+        $this->assertSame([
+            'pearls' => 7,
+            'highest_single_lord' => 6,
+        ], $score['tie_breakers']);
     }
 }

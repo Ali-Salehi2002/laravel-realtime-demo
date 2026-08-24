@@ -2,8 +2,9 @@
 
 namespace App\Support\Game;
 
-use App\Models\Lord;
+use App\Models\Game;
 use App\Models\LocationTile;
+use App\Models\Lord;
 
 class ScoringEngine
 {
@@ -16,7 +17,7 @@ class ScoringEngine
     }
 
     /** Real entry point — call this one, not computeFinalScores directly. */
-    public static function finalize(\App\Models\Game $game): void
+    public static function finalize(Game $game): void
     {
         $state = $game->state;
         $seats = $game->seats()->orderBy('seat_index')->get();
@@ -60,6 +61,7 @@ class ScoringEngine
                 return [
                     'slug' => $slug,
                     'name_fa' => $lord?->name_fa ?? $slug,
+                    'guild' => $lord?->guild,
                     'points' => $pointsBySlug[$slug] ?? 0,
                     'status' => $recruitedLord['status'] ?? 'free',
                 ];
@@ -77,6 +79,7 @@ class ScoringEngine
                 return [
                     'race' => $race,
                     'values' => $values->all(),
+                    'card_count' => $values->count(),
                     'points' => $values->max() ?? 0,
                 ];
             })->filter(fn ($detail) => count($detail['values']) > 0)->values();
@@ -96,6 +99,9 @@ class ScoringEngine
                 return [
                     'slug' => $slug,
                     'name_fa' => $location?->name_fa ?? $slug,
+                    'description_fa' => $location?->description_fa,
+                    'scoring_code' => $location?->scoring_code,
+                    'params' => $location?->params ?? [],
                     'points' => $points,
                 ];
             })->values();
@@ -110,6 +116,10 @@ class ScoringEngine
                 'total' => $lordsIp + $alliesIp + $monsterIp + $locationsIp,
                 'pearls' => $sp['pearls'],
                 'highest_single_lord' => $highestSingleLord,
+                'tie_breakers' => [
+                    'pearls' => $sp['pearls'],
+                    'highest_single_lord' => $highestSingleLord,
+                ],
                 'breakdown' => [
                     'lords' => $lordDetails->all(),
                     'allies' => $allyDetails->all(),
@@ -120,8 +130,7 @@ class ScoringEngine
         }
 
         // Step 5: winner, tie-broken by Pearls then highest single Lord
-        $winnerSeat = collect($scores)->keys()->sort(fn ($a, $b) =>
-            [$scores[$b]['total'], $scores[$b]['pearls'], $scores[$b]['highest_single_lord']]
+        $winnerSeat = collect($scores)->keys()->sort(fn ($a, $b) => [$scores[$b]['total'], $scores[$b]['pearls'], $scores[$b]['highest_single_lord']]
             <=> [$scores[$a]['total'], $scores[$a]['pearls'], $scores[$a]['highest_single_lord']]
         )->first();
 

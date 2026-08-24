@@ -2,9 +2,9 @@
 
 namespace Tests\Unit;
 
-use App\Support\Game\TurnOrder;
 use App\Support\Game\ExplorationEngine;
 use App\Support\Game\TurnEngine;
+use App\Support\Game\TurnOrder;
 use PHPUnit\Framework\TestCase;
 
 class TurnOrderTest extends TestCase
@@ -87,5 +87,31 @@ class TurnOrderTest extends TestCase
         $this->assertSame(1, $state['turn']['active_seat']);
         TurnEngine::advanceTurn($state, 3);
         $this->assertSame(0, $state['turn']['active_seat']);
+    }
+
+    public function test_final_round_advancement_follows_the_saved_remaining_player_queue(): void
+    {
+        $state = [
+            'turn_order' => [0, 1, 2],
+            'turn' => [
+                'active_seat' => 0,
+                'phase' => 'plot_at_court',
+            ],
+            'end_game' => [
+                'triggered_by_seat' => 0,
+                'final_turn_order' => [0, 2, 1],
+                'completed_final_turns' => [0],
+                'remaining_final_turns' => [2, 1],
+            ],
+            'seats_public' => [
+                ['seat_index' => 0, 'recruited_lords' => []],
+                ['seat_index' => 1, 'recruited_lords' => []],
+                ['seat_index' => 2, 'recruited_lords' => []],
+            ],
+        ];
+
+        TurnEngine::advanceTurn($state, 3);
+
+        $this->assertSame(2, $state['turn']['active_seat']);
     }
 }

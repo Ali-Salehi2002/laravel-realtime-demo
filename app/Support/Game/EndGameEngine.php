@@ -32,6 +32,10 @@ class EndGameEngine
         $state['end_game'] = [
             'triggered_by_seat' => $triggeringSeat,
             'reason' => $sevenLords ? 'seven_lords' : 'court_starved',
+            // The triggering action is that player's final turn. Every seat after
+            // them is then guaranteed one turn in the saved table order.
+            'final_turn_order' => array_merge([$triggeringSeat], $remaining),
+            'completed_final_turns' => [$triggeringSeat],
             'remaining_final_turns' => $remaining,
         ];
     }
@@ -43,7 +47,10 @@ class EndGameEngine
             return false;
         }
 
-        $remaining = array_values($state['end_game']['remaining_final_turns'] ?? []);
+        $remaining = array_values(array_map(
+            'intval',
+            $state['end_game']['remaining_final_turns'] ?? [],
+        ));
 
         // Final turns form a strict queue. An off-turn interaction (for example,
         // buying an Ally during another player's exploration) must never count as
@@ -54,6 +61,20 @@ class EndGameEngine
 
         array_shift($remaining);
         $state['end_game']['remaining_final_turns'] = $remaining;
+
+        $completed = array_values(array_map(
+            'intval',
+            $state['end_game']['completed_final_turns'] ?? [],
+        ));
+        $triggeringSeat = $state['end_game']['triggered_by_seat'] ?? null;
+        if ($completed === [] && is_numeric($triggeringSeat)) {
+            $completed[] = (int) $triggeringSeat;
+        }
+        if (! in_array($endingSeat, $completed, true)) {
+            $completed[] = $endingSeat;
+        }
+        $state['end_game']['completed_final_turns'] = $completed;
+        $state['end_game']['final_turn_order'] ??= array_values(array_merge($completed, $remaining));
 
         return $remaining === [];
     }

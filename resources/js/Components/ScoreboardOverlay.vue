@@ -22,8 +22,23 @@ const restartError = ref('');
 const rows = computed(() =>
   Object.entries(props.finalScores)
     .map(([seatIndex, score]) => ({ seatIndex: Number(seatIndex), ...score }))
-    .sort((a, b) => b.total - a.total)
+    .sort((a, b) => (
+      Number(b.total ?? 0) - Number(a.total ?? 0)
+      || Number(b.pearls ?? 0) - Number(a.pearls ?? 0)
+      || Number(b.highest_single_lord ?? 0) - Number(a.highest_single_lord ?? 0)
+    ))
 );
+
+const winnerRow = computed(() => rows.value.find(
+  (row) => row.seatIndex === Number(props.winnerSeat),
+) ?? rows.value[0]);
+
+const scoreCategories = [
+  { key: 'lords', label: 'لردها', icon: 'mdi:crown-outline', tone: 'lords' },
+  { key: 'allies', label: 'هم‌پیمانان', icon: 'mdi:cards-playing-outline', tone: 'allies' },
+  { key: 'monster_tokens', label: 'هیولاها', icon: 'game-icons:sea-creature', tone: 'monsters' },
+  { key: 'locations', label: 'مناطق', icon: 'mdi:map-marker-radius-outline', tone: 'locations' },
+];
 
 const raceLabels = {
   octopus: 'اختاپوس',
@@ -39,12 +54,31 @@ const statusLabels = {
   disabled: 'از کار افتاده',
 };
 
+const guildLabels = {
+  ambassador: 'سفیران',
+  politician: 'سیاستمداران',
+  military: 'نظامیان',
+  farmer: 'کشاورزان',
+  mage: 'ساحران',
+  merchant: 'بازرگانان',
+};
+
 function seatLabel(seatIndex) {
   return props.seatNames?.[seatIndex] || `بازیکن ${seatIndex + 1}`;
 }
 
 function toggleRow(seatIndex) {
   expandedSeat.value = expandedSeat.value === seatIndex ? null : seatIndex;
+}
+
+function scoreShare(row, key) {
+  const total = Number(row.total ?? 0);
+  const score = Math.max(0, Number(row[key] ?? 0));
+  return total > 0 ? `${(score / total) * 100}%` : '0%';
+}
+
+function scoreValue(value) {
+  return Number(value ?? 0).toLocaleString('fa-IR');
 }
 
 function restartGame() {
@@ -65,21 +99,51 @@ function restartGame() {
 <template>
   <div class="overlay-backdrop" dir="rtl">
     <div class="overlay-panel">
-      <p class="overlay-title"><Icon icon="mdi:trophy-variant-outline" /> پایان بازی</p>
-      <p class="overlay-sub">برای دیدن جزئیات امتیاز، ردیف هر بازیکن را انتخاب کنید.</p>
+      <header class="score-hero">
+        <div class="title-block">
+          <span class="trophy-mark" aria-hidden="true">
+            <Icon icon="mdi:trophy-variant-outline" />
+          </span>
+          <div>
+            <p class="score-eyebrow">پایان بازی</p>
+            <h1>جدول امتیازات</h1>
+            <p>برای دیدن جزئیات محاسبهٔ امتیاز، ردیف هر بازیکن را انتخاب کنید.</p>
+          </div>
+        </div>
+
+        <div v-if="winnerRow" class="winner-summary">
+          <span class="winner-crown"><Icon icon="mdi:crown" /></span>
+          <span class="winner-copy">
+            <small>برندهٔ بازی</small>
+            <strong>{{ seatLabel(winnerRow.seatIndex) }}</strong>
+          </span>
+          <span class="winner-score">
+            <b>{{ scoreValue(winnerRow.total) }}</b>
+            <small>امتیاز</small>
+          </span>
+        </div>
+      </header>
 
       <div class="table-scroll">
         <table class="ledger">
           <thead>
             <tr>
-              <th aria-label="رتبه"></th>
+              <th>رتبه</th>
               <th>بازیکن</th>
-              <th>لردها</th>
-              <th>هم‌پیمانان</th>
-              <th>هیولاها</th>
-              <th>مناطق</th>
-              <th>مروارید</th>
+              <th v-for="category in scoreCategories" :key="category.key">
+                <span class="heading-label">
+                  <Icon :icon="category.icon" />
+                  {{ category.label }}
+                </span>
+              </th>
+              <th>
+                <span class="heading-label tie-heading">
+                  <Icon icon="game-icons:pearl-necklace" />
+                  تساوی‌شکن
+                </span>
+              </th>
               <th>مجموع</th>
+              <th aria-label="نمایش جزئیات"></th>
             </tr>
           </thead>
           <tbody>
@@ -99,19 +163,42 @@ function restartGame() {
                 @keydown.space.prevent="toggleRow(row.seatIndex)"
               >
                 <td class="rank">
-                  <Icon class="row-chevron" icon="mdi:chevron-left" aria-hidden="true" />
-                  <span>{{ index + 1 }}</span>
+                  <span class="rank-medal" :class="`rank-${index + 1}`">{{ scoreValue(index + 1) }}</span>
                 </td>
                 <td class="name">
-                  <Icon v-if="row.seatIndex === Number(winnerSeat)" icon="mdi:crown" aria-label="برنده" />
-                  {{ seatLabel(row.seatIndex) }}
+                  <span class="player-name">
+                    <Icon v-if="row.seatIndex === Number(winnerSeat)" icon="mdi:crown" aria-label="برنده" />
+                    {{ seatLabel(row.seatIndex) }}
+                  </span>
+                  <small v-if="row.seatIndex === Number(winnerSeat)">برنده</small>
                 </td>
-                <td>{{ row.lords }}</td>
-                <td>{{ row.allies }}</td>
-                <td>{{ row.monster_tokens }}</td>
-                <td>{{ row.locations }}</td>
-                <td>{{ row.pearls }}</td>
-                <td class="total">{{ row.total }}</td>
+                <td
+                  v-for="category in scoreCategories"
+                  :key="category.key"
+                  class="category-score"
+                  :class="category.tone"
+                >
+                  <span><Icon :icon="category.icon" /> {{ scoreValue(row[category.key]) }}</span>
+                </td>
+                <td class="tie-value">
+                  <span><Icon icon="game-icons:pearl-necklace" /> {{ scoreValue(row.pearls) }}</span>
+                </td>
+                <td class="total">
+                  <strong>{{ scoreValue(row.total) }}</strong>
+                  <small>امتیاز</small>
+                </td>
+                <td class="details-control">
+                  <button
+                    type="button"
+                    :aria-label="expandedSeat === row.seatIndex ? 'بستن جزئیات امتیاز' : 'نمایش جزئیات امتیاز'"
+                    :aria-expanded="expandedSeat === row.seatIndex"
+                    :aria-controls="`score-details-${row.seatIndex}`"
+                    @click.stop="toggleRow(row.seatIndex)"
+                  >
+                    <span>{{ expandedSeat === row.seatIndex ? 'بستن' : 'جزئیات' }}</span>
+                    <Icon class="row-chevron" icon="mdi:chevron-down" aria-hidden="true" />
+                  </button>
+                </td>
               </tr>
 
               <tr
@@ -119,54 +206,102 @@ function restartGame() {
                 :id="`score-details-${row.seatIndex}`"
                 class="details-row"
               >
-                <td colspan="8">
+                <td colspan="9">
                   <div v-if="row.breakdown" class="score-details">
+                    <section class="score-composition">
+                      <div class="composition-heading">
+                        <span>
+                          <Icon icon="mdi:chart-donut" />
+                          ترکیب امتیاز {{ seatLabel(row.seatIndex) }}
+                        </span>
+                        <strong>{{ scoreValue(row.total) }} امتیاز</strong>
+                      </div>
+                      <div class="score-bar" aria-hidden="true">
+                        <span
+                          v-for="category in scoreCategories"
+                          :key="category.key"
+                          class="score-bar-segment"
+                          :class="category.tone"
+                          :style="{ '--share': scoreShare(row, category.key) }"
+                        ></span>
+                      </div>
+                      <div class="composition-legend">
+                        <span v-for="category in scoreCategories" :key="category.key" :class="category.tone">
+                          <i></i>{{ category.label }} <b>{{ scoreValue(row[category.key]) }}</b>
+                        </span>
+                      </div>
+                    </section>
+
                     <section class="detail-card">
-                      <h3><Icon icon="game-icons:hooded-assassin" /> لردها <b>{{ row.lords }}</b></h3>
+                      <h3><Icon icon="mdi:crown-outline" /> لردها <b>{{ scoreValue(row.lords) }}</b></h3>
                       <ul v-if="row.breakdown.lords?.length">
                         <li v-for="lord in row.breakdown.lords" :key="`${lord.slug}-${lord.status}`">
-                          <span>{{ lord.name_fa }}</span>
-                          <small v-if="lord.status && lord.status !== 'free'">{{ statusLabels[lord.status] || lord.status }}</small>
-                          <strong>{{ lord.points }}+</strong>
+                          <span class="item-copy">
+                            <b>{{ lord.name_fa }}</b>
+                            <small>
+                              {{ guildLabels[lord.guild] || lord.guild || 'بدون صنف' }}
+                              <template v-if="lord.status && lord.status !== 'free'">
+                                · {{ statusLabels[lord.status] || lord.status }}
+                              </template>
+                            </small>
+                          </span>
+                          <strong>+{{ scoreValue(lord.points) }}</strong>
                         </li>
                       </ul>
                       <p v-else class="empty-detail">بدون لرد امتیازآور</p>
                     </section>
 
                     <section class="detail-card">
-                      <h3><Icon icon="mdi:cards-playing-outline" /> هم‌پیمانان <b>{{ row.allies }}</b></h3>
+                      <h3><Icon icon="mdi:cards-playing-outline" /> هم‌پیمانان <b>{{ scoreValue(row.allies) }}</b></h3>
                       <ul v-if="row.breakdown.allies?.length">
                         <li v-for="ally in row.breakdown.allies" :key="ally.race">
-                          <span>{{ raceLabels[ally.race] || ally.race }}</span>
-                          <small>کارت‌ها: {{ ally.values.join('، ') }}</small>
-                          <strong>{{ ally.points }}+</strong>
+                          <span class="item-copy">
+                            <b>{{ raceLabels[ally.race] || ally.race }}</b>
+                            <small>{{ scoreValue(ally.card_count ?? ally.values.length) }} کارت</small>
+                          </span>
+                          <span class="ally-values" aria-label="قدرت کارت‌ها">
+                            <i
+                              v-for="(value, valueIndex) in ally.values"
+                              :key="`${ally.race}-${valueIndex}`"
+                              :class="{ counted: valueIndex === 0 }"
+                            >{{ scoreValue(value) }}</i>
+                          </span>
+                          <strong>+{{ scoreValue(ally.points) }}</strong>
                         </li>
                       </ul>
                       <p v-else class="empty-detail">بدون هم‌پیمان امتیازآور</p>
-                      <p v-if="row.breakdown.allies?.length" class="rule-note">از هر نژاد فقط بالاترین کارت حساب شده است.</p>
+                      <p v-if="row.breakdown.allies?.length" class="rule-note">
+                        عدد برجسته، بالاترین کارت هر نژاد و امتیاز محاسبه‌شده است.
+                      </p>
                     </section>
 
                     <section class="detail-card">
-                      <h3><Icon icon="game-icons:sea-creature" /> غنیمت هیولا <b>{{ row.monster_tokens }}</b></h3>
+                      <h3><Icon icon="game-icons:sea-creature" /> غنیمت هیولا <b>{{ scoreValue(row.monster_tokens) }}</b></h3>
                       <div v-if="row.breakdown.monster_tokens?.length" class="token-list">
-                        <span v-for="(token, tokenIndex) in row.breakdown.monster_tokens" :key="tokenIndex">{{ token }}</span>
+                        <span v-for="(token, tokenIndex) in row.breakdown.monster_tokens" :key="tokenIndex">{{ scoreValue(token) }}</span>
                       </div>
                       <p v-else class="empty-detail">بدون ژتون هیولا</p>
                     </section>
 
                     <section class="detail-card">
-                      <h3><Icon icon="mdi:map-marker-radius-outline" /> مناطق <b>{{ row.locations }}</b></h3>
+                      <h3><Icon icon="mdi:map-marker-radius-outline" /> مناطق <b>{{ scoreValue(row.locations) }}</b></h3>
                       <ul v-if="row.breakdown.locations?.length">
                         <li v-for="location in row.breakdown.locations" :key="location.slug">
-                          <span>{{ location.name_fa }}</span>
-                          <strong>{{ location.points }}+</strong>
+                          <span class="item-copy">
+                            <b>{{ location.name_fa }}</b>
+                            <small v-if="location.description_fa">{{ location.description_fa }}</small>
+                          </span>
+                          <strong>+{{ scoreValue(location.points) }}</strong>
                         </li>
                       </ul>
                       <p v-else class="empty-detail">بدون منطقهٔ کنترل‌شده</p>
                     </section>
 
                     <div class="tie-breakers">
-                      <span><Icon icon="game-icons:pearl-necklace" /> مروارید برای شکستن تساوی: <b>{{ row.pearls }}</b></span>
+                      <span class="tie-title"><Icon icon="mdi:scale-balance" /> ترتیب شکستن تساوی</span>
+                      <span><i>۱</i> مروارید بیشتر <b>{{ scoreValue(row.tie_breakers?.pearls ?? row.pearls) }}</b></span>
+                      <Icon class="tie-arrow" icon="mdi:chevron-left" />
+                      <span><i>۲</i> قوی‌ترین لرد <b>{{ scoreValue(row.tie_breakers?.highest_single_lord ?? row.highest_single_lord) }}</b></span>
                     </div>
                   </div>
 
@@ -180,7 +315,6 @@ function restartGame() {
         </table>
       </div>
 
-      <p class="winner-note"><Icon icon="mdi:crown" /> {{ seatLabel(winnerSeat) }} برنده شد</p>
       <p v-if="restartError" class="restart-error">{{ restartError }}</p>
 
       <div class="score-actions">
@@ -203,50 +337,106 @@ function restartGame() {
 </template>
 
 <style scoped>
-.overlay-backdrop { position:fixed; inset:0; padding:clamp(10px,3vw,36px); background:rgba(0,7,11,.9); backdrop-filter:blur(12px); display:flex; align-items:center; justify-content:center; z-index:100; }
-.overlay-panel { position:relative; overflow:auto; max-height:calc(100dvh - 20px); background:linear-gradient(145deg,rgba(255,255,255,.035),transparent 32%),linear-gradient(155deg,rgba(10,34,43,.99),rgba(2,11,16,.99)); border:1px solid rgba(77,229,208,.5); border-radius:14px; padding:clamp(1rem,3vw,2.5rem); width:min(96vw,960px); font-family:var(--font-fa); text-align:center; box-shadow:0 30px 90px rgba(0,0,0,.68); }
-.overlay-panel::before { content:""; position:absolute; top:-1px; right:24%; left:24%; height:1px; background:linear-gradient(90deg,transparent,var(--color-amber),transparent); }
-.overlay-title { display:flex; align-items:center; justify-content:center; gap:.5rem; margin:0 0 .3rem; font-family:var(--font-display); font-size:1.6rem; color:var(--color-pearl); }
-.overlay-title svg { color:var(--color-amber); }
-.overlay-sub { margin:0 0 1.25rem; color:var(--color-pearl-dim); font-size:.86rem; }
-.table-scroll { overflow-x:auto; border:1px solid rgba(70,128,132,.28); border-radius:9px; background:rgba(1,9,13,.42); }
-.ledger { width:100%; min-width:680px; border-collapse:separate; border-spacing:0; font-family:var(--font-mono); font-size:.85rem; }
-.ledger th { padding:.58rem .5rem; border-bottom:1px solid var(--color-current); color:var(--color-pearl-dim); font-family:var(--font-fa); font-size:.76rem; font-weight:400; white-space:nowrap; }
-.ledger td { padding:.65rem .5rem; border-bottom:1px solid rgba(30,58,82,.4); color:var(--color-pearl); }
-.score-row { cursor:pointer; transition:background .18s ease; }
-.score-row:hover,.score-row:focus-visible { outline:0; background:rgba(77,229,208,.07); }
-.score-row.expanded { background:rgba(77,229,208,.055); }
-.ledger td.name { font-family:var(--font-fa); text-align:right; white-space:nowrap; }
-.name svg { width:15px; vertical-align:-2px; color:var(--color-amber); }
-.ledger td.rank { display:flex; align-items:center; justify-content:center; gap:.15rem; color:var(--color-pearl-dim); }
-.row-chevron { width:16px; transition:transform .18s ease; }
-.score-row.expanded .row-chevron { transform:rotate(-90deg); }
-.ledger td.total { color:var(--color-teal); font-weight:700; }
-.ledger tr.winner > td { color:var(--color-amber); }
-.ledger tr.winner td.total { color:var(--color-amber); text-shadow:0 0 10px rgba(255,155,74,.6); }
-.details-row > td { padding:0; background:rgba(0,7,11,.48); font-family:var(--font-fa); }
-.score-details { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.65rem; padding:.8rem; text-align:right; }
-.detail-card { min-width:0; padding:.72rem .8rem; border:1px solid rgba(70,128,132,.23); border-radius:8px; background:rgba(7,25,32,.58); }
-.detail-card h3 { display:flex; align-items:center; gap:.38rem; margin:0 0 .55rem; color:var(--color-pearl); font-size:.78rem; font-weight:600; }
+.overlay-backdrop { position:fixed; inset:0; z-index:100; display:flex; align-items:center; justify-content:center; padding:clamp(10px,3vw,36px); background:radial-gradient(circle at 50% 0,rgba(28,91,95,.22),transparent 42%),rgba(0,7,11,.92); backdrop-filter:blur(14px); }
+.overlay-panel { position:relative; overflow:auto; width:min(96vw,1080px); max-height:calc(100dvh - 20px); padding:clamp(1rem,3vw,2.25rem); border:1px solid rgba(77,229,208,.42); border-radius:18px; background:linear-gradient(145deg,rgba(255,255,255,.035),transparent 28%),linear-gradient(155deg,rgba(10,34,43,.99),rgba(2,11,16,.99)); box-shadow:0 30px 90px rgba(0,0,0,.72),inset 0 1px rgba(255,255,255,.035); font-family:var(--font-fa); text-align:center; }
+.overlay-panel::before { content:""; position:absolute; top:-1px; right:18%; left:18%; height:1px; background:linear-gradient(90deg,transparent,var(--color-amber),transparent); }
+.score-hero { display:flex; align-items:stretch; justify-content:space-between; gap:1rem; margin-bottom:1.25rem; text-align:right; }
+.title-block { display:flex; align-items:center; gap:.85rem; min-width:0; }
+.trophy-mark { display:grid; flex:0 0 auto; place-items:center; width:54px; height:54px; border:1px solid rgba(218,166,76,.42); border-radius:16px; color:var(--color-amber); background:linear-gradient(145deg,rgba(218,166,76,.18),rgba(218,166,76,.035)); box-shadow:inset 0 1px rgba(255,255,255,.08),0 10px 28px rgba(0,0,0,.24); }
+.trophy-mark svg { width:29px; height:29px; }
+.score-eyebrow { margin:0 0 .1rem; color:var(--color-teal); font-size:.68rem; letter-spacing:.12em; }
+.title-block h1 { margin:0; color:var(--color-pearl); font-family:var(--font-display); font-size:clamp(1.35rem,3vw,1.85rem); font-weight:700; }
+.title-block p:last-child { margin:.28rem 0 0; color:var(--color-pearl-dim); font-size:.76rem; }
+.winner-summary { display:flex; align-items:center; gap:.65rem; min-width:230px; padding:.6rem .75rem; border:1px solid rgba(218,166,76,.38); border-radius:12px; background:linear-gradient(115deg,rgba(218,166,76,.16),rgba(218,166,76,.035)); }
+.winner-crown { display:grid; flex:0 0 auto; place-items:center; width:34px; height:34px; border-radius:50%; color:#171005; background:linear-gradient(145deg,#f5d987,#b77d2f); }
+.winner-crown svg { width:19px; }
+.winner-copy { display:grid; min-width:0; }
+.winner-copy small,.winner-score small { color:#a89470; font-size:.61rem; }
+.winner-copy strong { overflow:hidden; color:#f6e1aa; font-size:.83rem; text-overflow:ellipsis; white-space:nowrap; }
+.winner-score { display:grid; margin-right:auto; padding-right:.7rem; border-right:1px solid rgba(218,166,76,.25); text-align:center; }
+.winner-score b { color:var(--color-amber); font-family:var(--font-mono); font-size:1.15rem; line-height:1.05; }
+.table-scroll { overflow-x:auto; border:1px solid rgba(70,128,132,.28); border-radius:12px; background:rgba(1,9,13,.46); scrollbar-color:rgba(77,229,208,.35) transparent; }
+.ledger { width:100%; min-width:850px; border-collapse:separate; border-spacing:0; font-family:var(--font-mono); font-size:.82rem; }
+.ledger th { padding:.66rem .5rem; border-bottom:1px solid rgba(77,229,208,.34); color:#779799; background:rgba(7,25,32,.72); font-family:var(--font-fa); font-size:.68rem; font-weight:500; white-space:nowrap; }
+.heading-label { display:inline-flex; align-items:center; gap:.25rem; }
+.heading-label svg { width:14px; color:#739b9b; }
+.tie-heading svg { color:#b79c67; }
+.ledger td { padding:.68rem .48rem; border-bottom:1px solid rgba(30,58,82,.45); color:var(--color-pearl); }
+.score-row { cursor:pointer; transition:background .18s ease,box-shadow .18s ease; }
+.score-row:hover,.score-row:focus-visible { outline:0; background:rgba(77,229,208,.065); box-shadow:inset 3px 0 rgba(77,229,208,.4); }
+.score-row.expanded { background:rgba(77,229,208,.075); box-shadow:inset 3px 0 var(--color-teal); }
+.ledger td.name { min-width:135px; font-family:var(--font-fa); text-align:right; white-space:nowrap; }
+.player-name { display:flex; align-items:center; gap:.35rem; font-weight:600; }
+.player-name svg { width:15px; color:var(--color-amber); }
+.name > small { display:block; margin:.12rem 1.35rem 0 0; color:#b99755; font-size:.58rem; }
+.ledger td.rank { text-align:center; }
+.rank-medal { display:inline-grid; place-items:center; width:28px; height:28px; border:1px solid rgba(111,145,147,.32); border-radius:9px; color:#83a0a1; background:rgba(255,255,255,.025); font-size:.7rem; }
+.rank-medal.rank-1 { border-color:rgba(218,166,76,.62); color:#1b1308; background:linear-gradient(145deg,#f0cf79,#ad732a); box-shadow:0 0 16px rgba(218,166,76,.18); }
+.rank-medal.rank-2 { border-color:rgba(189,208,209,.48); color:#142024; background:linear-gradient(145deg,#d9e5e4,#7e9697); }
+.rank-medal.rank-3 { border-color:rgba(181,118,75,.5); color:#21130d; background:linear-gradient(145deg,#ce986e,#81543b); }
+.category-score span,.tie-value span { display:inline-flex; align-items:center; gap:.28rem; min-width:47px; justify-content:center; }
+.category-score svg,.tie-value svg { width:14px; opacity:.7; }
+.category-score.lords svg { color:#e4b95a; }
+.category-score.allies svg { color:#6dcaec; }
+.category-score.monsters svg { color:#cf7c9a; }
+.category-score.locations svg { color:#75c994; }
+.tie-value { color:#b9a67f !important; }
+.ledger td.total { min-width:68px; color:var(--color-teal); font-weight:700; }
+.total strong,.total small { display:block; }
+.total strong { font-size:1rem; }
+.total small { margin-top:.04rem; color:#5e8587; font-family:var(--font-fa); font-size:.55rem; font-weight:400; }
+.ledger tr.winner > td { background:linear-gradient(90deg,rgba(218,166,76,.035),rgba(218,166,76,.075),rgba(218,166,76,.035)); }
+.ledger tr.winner td.total,.ledger tr.winner td.name { color:var(--color-amber); }
+.ledger tr.winner td.total { text-shadow:0 0 12px rgba(255,155,74,.42); }
+.details-control button { display:inline-flex; align-items:center; gap:.25rem; padding:.3rem .42rem; border:1px solid rgba(77,229,208,.23); border-radius:7px; color:#7da4a5; background:rgba(77,229,208,.035); font-family:var(--font-fa); font-size:.62rem; cursor:pointer; }
+.details-control button:hover,.details-control button:focus-visible { border-color:rgba(77,229,208,.55); outline:0; color:var(--color-teal); }
+.row-chevron { width:15px; transition:transform .18s ease; }
+.score-row.expanded .row-chevron { transform:rotate(180deg); }
+.details-row > td { padding:0; background:rgba(0,7,11,.58); font-family:var(--font-fa); }
+.score-details { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.7rem; padding:.85rem; text-align:right; }
+.score-composition { grid-column:1/-1; padding:.75rem .85rem; border:1px solid rgba(70,128,132,.22); border-radius:9px; background:linear-gradient(120deg,rgba(8,31,39,.88),rgba(4,18,24,.75)); }
+.composition-heading { display:flex; align-items:center; justify-content:space-between; gap:.8rem; margin-bottom:.55rem; color:#9cb5b5; font-size:.7rem; }
+.composition-heading span { display:flex; align-items:center; gap:.32rem; }
+.composition-heading svg { width:16px; color:var(--color-teal); }
+.composition-heading strong { color:var(--color-pearl); font-family:var(--font-mono); font-size:.72rem; }
+.score-bar { display:flex; overflow:hidden; height:7px; border-radius:99px; background:rgba(255,255,255,.045); }
+.score-bar-segment { width:var(--share); min-width:0; }
+.score-bar-segment.lords,.composition-legend .lords i { background:#d9aa4a; }
+.score-bar-segment.allies,.composition-legend .allies i { background:#5eb5d5; }
+.score-bar-segment.monsters,.composition-legend .monsters i { background:#bc6686; }
+.score-bar-segment.locations,.composition-legend .locations i { background:#61b680; }
+.composition-legend { display:flex; flex-wrap:wrap; gap:.35rem 1rem; margin-top:.55rem; color:#789495; font-size:.61rem; }
+.composition-legend span { display:flex; align-items:center; gap:.25rem; }
+.composition-legend i { width:7px; height:7px; border-radius:50%; }
+.composition-legend b { margin-right:.08rem; color:#b9c8c6; font-family:var(--font-mono); }
+.detail-card { min-width:0; padding:.76rem .85rem; border:1px solid rgba(70,128,132,.23); border-radius:9px; background:rgba(7,25,32,.62); }
+.detail-card h3 { display:flex; align-items:center; gap:.38rem; margin:0 0 .62rem; color:var(--color-pearl); font-size:.77rem; font-weight:600; }
 .detail-card h3 svg { width:17px; color:var(--color-teal); }
 .detail-card h3 b { margin-right:auto; color:var(--color-teal); font-family:var(--font-mono); }
-.detail-card ul { display:grid; gap:.34rem; margin:0; padding:0; list-style:none; }
-.detail-card li { display:flex; align-items:center; gap:.45rem; min-width:0; color:#c7d6d3; font-size:.72rem; }
-.detail-card li span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.detail-card li small { color:#6f9193; font-size:.62rem; white-space:nowrap; }
-.detail-card li strong { margin-right:auto; color:var(--color-amber); font-family:var(--font-mono); font-size:.72rem; }
-.empty-detail,.rule-note { margin:.15rem 0 0; color:#66868a; font-size:.68rem; }
-.rule-note { margin-top:.55rem; padding-top:.45rem; border-top:1px solid rgba(70,128,132,.15); }
-.token-list { display:flex; flex-wrap:wrap; gap:.4rem; }
-.token-list span { display:grid; place-items:center; width:29px; height:29px; border:1px solid rgba(218,166,76,.55); border-radius:50%; color:var(--color-amber); background:rgba(218,166,76,.08); font-family:var(--font-mono); font-weight:700; }
-.tie-breakers { grid-column:1/-1; display:flex; flex-wrap:wrap; justify-content:center; gap:.7rem 1.5rem; padding:.65rem .8rem; border:1px dashed rgba(218,166,76,.27); border-radius:8px; color:#94aaa9; font-size:.7rem; }
+.detail-card ul { display:grid; gap:.38rem; margin:0; padding:0; list-style:none; }
+.detail-card li { display:flex; align-items:center; gap:.5rem; min-width:0; padding-bottom:.36rem; border-bottom:1px solid rgba(70,128,132,.1); color:#c7d6d3; font-size:.7rem; }
+.detail-card li:last-child { padding-bottom:0; border-bottom:0; }
+.item-copy { display:grid; min-width:0; }
+.item-copy b { overflow:hidden; font-weight:500; text-overflow:ellipsis; white-space:nowrap; }
+.item-copy small { overflow:hidden; margin-top:.06rem; color:#67888a; font-size:.59rem; text-overflow:ellipsis; white-space:nowrap; }
+.detail-card li > strong { margin-right:auto; color:var(--color-amber); font-family:var(--font-mono); font-size:.72rem; white-space:nowrap; }
+.ally-values { display:flex; direction:ltr; gap:.2rem; margin-right:auto; }
+.ally-values i { display:grid; place-items:center; min-width:21px; height:21px; padding:0 .2rem; border:1px solid rgba(105,145,148,.25); border-radius:5px; color:#68898b; font-family:var(--font-mono); font-size:.58rem; font-style:normal; }
+.ally-values i.counted { border-color:rgba(77,229,208,.5); color:var(--color-teal); background:rgba(77,229,208,.08); }
+.empty-detail,.rule-note { margin:.15rem 0 0; color:#66868a; font-size:.66rem; }
+.rule-note { margin-top:.58rem; padding-top:.48rem; border-top:1px solid rgba(70,128,132,.15); }
+.token-list { display:flex; flex-wrap:wrap; gap:.42rem; }
+.token-list span { display:grid; place-items:center; width:30px; height:30px; border:1px solid rgba(218,166,76,.55); border-radius:50%; color:var(--color-amber); background:radial-gradient(circle,rgba(218,166,76,.14),rgba(218,166,76,.035)); font-family:var(--font-mono); font-weight:700; }
+.tie-breakers { grid-column:1/-1; display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:.6rem 1rem; padding:.7rem .85rem; border:1px dashed rgba(218,166,76,.3); border-radius:9px; color:#94aaa9; font-size:.68rem; }
 .tie-breakers span { display:flex; align-items:center; gap:.35rem; }
+.tie-breakers .tie-title { color:#c5b48e; font-weight:600; }
 .tie-breakers svg,.tie-breakers b { color:var(--color-amber); }
-.legacy-details { padding:1rem; color:#789497; font-family:var(--font-fa); font-size:.75rem; }
-.winner-note { display:flex; align-items:center; justify-content:center; gap:.4rem; margin:1.25rem 0 0; font-size:1.05rem; color:var(--color-amber); }
-.restart-error { margin:.65rem 0 0; color:#d9837a; font-size:.75rem; }
-.score-actions { display:flex; justify-content:center; gap:.7rem; margin-top:1rem; }
-.score-action { min-width:145px; min-height:44px; display:inline-flex; align-items:center; justify-content:center; gap:.45rem; padding:.65rem 1rem; border-radius:8px; font-family:var(--font-fa); font-size:.78rem; font-weight:600; text-decoration:none; cursor:pointer; transition:transform .18s ease,filter .18s ease; }
+.tie-breakers i { display:grid; place-items:center; width:18px; height:18px; border:1px solid rgba(218,166,76,.35); border-radius:50%; color:#bca470; font-family:var(--font-mono); font-size:.56rem; font-style:normal; }
+.tie-arrow { width:15px; color:#536f71 !important; }
+.legacy-details { padding:1rem; color:#789497; font-family:var(--font-fa); font-size:.74rem; }
+.restart-error { margin:.75rem 0 0; color:#e48a81; font-size:.74rem; }
+.score-actions { display:flex; justify-content:center; gap:.7rem; margin-top:1.1rem; }
+.score-action { min-width:145px; min-height:44px; display:inline-flex; align-items:center; justify-content:center; gap:.45rem; padding:.65rem 1rem; border-radius:9px; font-family:var(--font-fa); font-size:.76rem; font-weight:600; text-decoration:none; cursor:pointer; transition:transform .18s ease,filter .18s ease; }
 .score-action:hover { transform:translateY(-1px); filter:brightness(1.08); }
 .score-action:focus-visible { outline:2px solid var(--color-teal); outline-offset:3px; }
 .score-action.primary { border:1px solid #e9c66c; color:#1d170b; background:linear-gradient(135deg,#f0cf79,#b97b2f); }
@@ -254,13 +444,18 @@ function restartGame() {
 .score-action:disabled { opacity:.55; cursor:wait; transform:none; }
 .spinning { animation:spin .8s linear infinite; }
 @keyframes spin { to { transform:rotate(360deg); } }
-@media (max-width:700px) {
+@media (max-width:760px) {
   .overlay-backdrop { align-items:flex-start; padding:8px; }
-  .overlay-panel { width:100%; max-height:calc(100dvh - 16px); padding:1rem .65rem; }
-  .overlay-title { font-size:1.35rem; }
-  .overlay-sub { font-size:.74rem; }
+  .overlay-panel { width:100%; max-height:calc(100dvh - 16px); padding:1rem .65rem; border-radius:13px; }
+  .score-hero { align-items:stretch; flex-direction:column; }
+  .trophy-mark { width:46px; height:46px; border-radius:13px; }
+  .title-block p:last-child { font-size:.68rem; }
+  .winner-summary { min-width:0; }
+  .ledger { min-width:820px; }
   .score-details { grid-template-columns:1fr; }
-  .tie-breakers { grid-column:auto; align-items:flex-start; flex-direction:column; }
+  .score-composition,.tie-breakers { grid-column:auto; }
+  .tie-breakers { align-items:flex-start; flex-direction:column; }
+  .tie-arrow { display:none; }
   .score-actions { flex-direction:column-reverse; }
   .score-action { width:100%; }
 }
