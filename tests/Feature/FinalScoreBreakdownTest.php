@@ -73,6 +73,7 @@ class FinalScoreBreakdownTest extends TestCase
                 'private_state' => ['hand' => [
                     ['id' => 'ally-1', 'race' => 'octopus', 'value' => 3],
                     ['id' => 'ally-2', 'race' => 'crab', 'value' => 5],
+                    ['id' => 'ally-3', 'race' => 'octopus', 'value' => 5],
                 ]],
             ],
             [
@@ -85,6 +86,10 @@ class FinalScoreBreakdownTest extends TestCase
         ScoringEngine::finalize($game);
 
         $score = $game->state['final_scores'][0];
+
+        $this->assertSame([
+            ['race' => 'octopus', 'value' => 5, 'type' => 'ally'],
+        ], $game->state['board']['exploration_discard']);
 
         $this->assertSame(6, $score['lords']);
         $this->assertSame(9, $score['allies']);

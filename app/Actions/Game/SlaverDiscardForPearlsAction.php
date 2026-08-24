@@ -7,6 +7,7 @@ use App\Exceptions\GameActionException;
 use App\Models\Game;
 use App\Models\GameSeat;
 use App\Support\Game\Abilities\PassiveModifiers;
+use App\Support\Game\AllyDiscard;
 
 class SlaverDiscardForPearlsAction implements GameAction
 {
@@ -21,10 +22,13 @@ class SlaverDiscardForPearlsAction implements GameAction
 
     public function apply(Game $game, GameSeat $seat, array $input): array
     {
-        $remaining = collect($seat->private_state['hand'] ?? [])->reject(fn ($c) => $c['id'] === $input['ally_card_id'])->values();
+        $hand = collect($seat->private_state['hand'] ?? []);
+        $discarded = $hand->firstWhere('id', $input['ally_card_id']);
+        $remaining = $hand->reject(fn ($c) => $c['id'] === $input['ally_card_id'])->values();
         $seat->update(['private_state' => ['hand' => $remaining->all()]]);
 
         $state = $game->state;
+        AllyDiscard::add($state, $discarded);
         foreach ($state['seats_public'] as &$sp) {
             if ($sp['seat_index'] === $seat->seat_index) $sp['pearls'] += 2;
         }

@@ -2,12 +2,33 @@
 
 namespace Tests\Unit;
 
+use App\Support\Game\DeckFactory;
 use App\Support\Game\ExplorationEngine;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 class ExplorationDeckTest extends TestCase
 {
+    #[Test]
+    public function exploration_deck_contains_all_65_allies_in_the_rulebook_distribution(): void
+    {
+        $deck = collect(DeckFactory::buildExplorationDeck());
+        $allies = $deck->where('type', 'ally');
+
+        $this->assertCount(65, $allies);
+        $this->assertCount(6, $deck->where('type', 'monster'));
+
+        foreach (['octopus', 'crab', 'seahorse', 'jellyfish', 'nautilus'] as $race) {
+            $raceCards = $allies->where('race', $race);
+
+            $this->assertCount(13, $raceCards);
+            $this->assertSame(
+                [1 => 4, 2 => 3, 3 => 3, 4 => 2, 5 => 1],
+                $raceCards->countBy('value')->sortKeys()->all(),
+            );
+        }
+    }
+
     #[Test]
     public function drawing_the_last_card_immediately_recycles_the_discard_pile(): void
     {

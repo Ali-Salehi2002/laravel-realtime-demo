@@ -9,6 +9,7 @@ use App\Models\GameSeat;
 use App\Models\Lord;
 use App\Support\Game\Abilities\OnRecruitAbilityTrigger;
 use App\Support\Game\Abilities\PassiveModifiers;
+use App\Support\Game\AllyDiscard;
 use App\Support\Game\CourtRefill;
 use App\Support\Game\EndGameEngine;
 use App\Support\Game\KeyLedger;
@@ -116,7 +117,7 @@ class RecruitLordAction implements GameAction
 
         foreach ($selected as $card) {
             if ($card['id'] !== $lowest['id']) {
-                $state['board']['exploration_discard'][] = collect($card)->except('id')->all();
+                AllyDiscard::add($state, $card);
             }
         }
 

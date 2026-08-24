@@ -25,9 +25,18 @@ class ScoringEngine
         // Step 1: affiliate the lowest remaining Ally of each race from hand, discard the rest
         foreach ($seats as $seat) {
             $hand = collect($seat->private_state['hand'] ?? []);
-            $newlyAffiliated = $hand->groupBy('race')
-                ->map(fn ($cards) => collect($cards->sortBy('value')->first())->except('id')->all())
-                ->values()->all();
+            $cardsByRace = $hand->groupBy('race');
+            $affiliatedCards = $cardsByRace
+                ->map(fn ($cards) => $cards->sortBy('value')->first())
+                ->values();
+            $newlyAffiliated = $affiliatedCards
+                ->map(fn ($card) => collect($card)->except('id')->all())
+                ->all();
+
+            AllyDiscard::addMany(
+                $state,
+                $cardsByRace->flatMap(fn ($cards) => $cards->sortBy('value')->skip(1)),
+            );
 
             foreach ($state['seats_public'] as &$sp) {
                 if ($sp['seat_index'] === $seat->seat_index) {

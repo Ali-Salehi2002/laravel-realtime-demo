@@ -7,6 +7,7 @@ use App\Exceptions\GameActionException;
 use App\Models\Game;
 use App\Models\GameSeat;
 use App\Support\Game\Abilities\PassiveModifiers;
+use App\Support\Game\AllyDiscard;
 
 class OracleDiscardCouncilAction implements GameAction
 {
@@ -26,9 +27,7 @@ class OracleDiscardCouncilAction implements GameAction
         $count = count($cards);
         $state['board']['council'][$input['race']] = [];
     
-        foreach ($cards as $card) {
-            $state['board']['exploration_discard'][] = $card; // council cards never carry an id — nothing to strip
-        }
+        AllyDiscard::addMany($state, $cards);
     
         $state['turn']['activated_this_turn'][] = 'oracle_discard_council';
         $game->state = $state;

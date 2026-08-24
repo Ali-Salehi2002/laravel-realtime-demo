@@ -6,6 +6,7 @@ use App\Actions\Game\Contracts\GameAction;
 use App\Exceptions\GameActionException;
 use App\Models\Game;
 use App\Models\GameSeat;
+use App\Support\Game\AllyDiscard;
 use App\Support\Game\TurnEngine;
 
 class ResolveSeatDiscardAction implements GameAction
@@ -22,6 +23,7 @@ class ResolveSeatDiscardAction implements GameAction
         if (count($ids) !== $current['discard_count']) {
             throw new GameActionException('You must discard exactly ' . $current['discard_count'] . ' card(s).');
         }
+        if (count(array_unique($ids)) !== count($ids)) throw new GameActionException('Invalid card selection.');
         $handIds = collect($seat->private_state['hand'] ?? [])->pluck('id');
         if (collect($ids)->diff($handIds)->isNotEmpty()) throw new GameActionException('Invalid card selection.');
     }
@@ -35,9 +37,7 @@ class ResolveSeatDiscardAction implements GameAction
         $seat->update(['private_state' => ['hand' => $remaining->all()]]);
 
         $state = $game->state;
-        foreach ($discarded as $card) {
-            $state['board']['exploration_discard'][] = collect($card)->except('id')->all();
-        }
+        AllyDiscard::addMany($state, $discarded);
 
         $queue = $state['pending']['payload']['queue'];
         array_shift($queue);
