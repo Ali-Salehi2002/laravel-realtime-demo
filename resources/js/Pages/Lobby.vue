@@ -13,6 +13,8 @@ const props = defineProps({
   seats: Array,
   seatIdentity: Object,
   lords: { type: Array, default: () => [] },
+  testingMode: { type: Boolean, default: false },
+  testStartUrl: { type: String, default: null },
 });
 const liveSeats = ref(props.seats.map((seat) => ({ ...seat })));
 const liveStatus = ref(props.status);
@@ -38,7 +40,6 @@ const logoOptions = PLAYER_LOGOS;
 const claimedCount = computed(() => liveSeats.value.filter((seat) => seat.claimed).length);
 const roomIsFull = computed(() => claimedCount.value >= liveSeats.value.length);
 const canStart = computed(() => claimedCount.value >= 2 && Boolean(mySeat.value));
-const MIN_TEST_LORDS = 7;
 const GUILD_FILTERS = [
   { value: 'all', label: 'همه' },
   { value: 'ambassador', label: 'سفیران' },
@@ -50,9 +51,6 @@ const GUILD_FILTERS = [
 ];
 const selectedLordCount = computed(() => selectedLordSlugs.value.length);
 const draftLordCount = computed(() => draftLordSlugs.value.length);
-const draftLordSelectionValid = computed(() => (
-  draftLordCount.value === 0 || draftLordCount.value >= MIN_TEST_LORDS
-));
 const filteredLords = computed(() => {
   const query = lordSearch.value.trim().toLocaleLowerCase('fa');
   return props.lords.filter((lord) => {
@@ -106,7 +104,6 @@ function clearDraftLords() {
 }
 
 function applyLordSelection() {
-  if (!draftLordSelectionValid.value) return;
   selectedLordSlugs.value = [...draftLordSlugs.value];
   closeLordPicker();
 }
@@ -239,11 +236,11 @@ function requestStart() {
 function confirmStart() {
   if (!canStart.value || starting.value) return;
 
-  router.post(`/rooms/${props.roomCode}/start`, {
+  router.post(props.testingMode ? props.testStartUrl : `/rooms/${props.roomCode}/start`, {
     confirmed: true,
     seat_index: mySeat.value.seatIndex,
     rejoin_token: mySeat.value.token,
-    ...(selectedLordCount.value ? { test_lord_slugs: selectedLordSlugs.value } : {}),
+    ...(props.testingMode && selectedLordCount.value ? { test_lord_slugs: selectedLordSlugs.value } : {}),
   }, {
     onStart: () => { starting.value = true; },
     onError: (errors) => {
@@ -353,7 +350,7 @@ async function copyRoomCode() {
           </div>
 
           <button
-            v-if="liveStatus !== 'active'"
+            v-if="testingMode && liveStatus !== 'active'"
             class="test-lords-link"
             :class="{ configured: selectedLordCount > 0 }"
             type="button"
@@ -375,7 +372,7 @@ async function copyRoomCode() {
       </div>
     </section>
 
-    <div v-if="showLordPicker" class="lord-picker-backdrop" @click.self="closeLordPicker">
+    <div v-if="testingMode && showLordPicker" class="lord-picker-backdrop" @click.self="closeLordPicker">
       <section class="lord-picker-dialog" role="dialog" aria-modal="true" aria-labelledby="lord-picker-title">
         <header class="lord-picker-heading">
           <span class="lord-picker-icon"><Icon icon="mdi:flask-outline" /></span>
@@ -430,14 +427,13 @@ async function copyRoomCode() {
         </div>
 
         <footer class="lord-picker-footer">
-          <p :class="{ invalid: !draftLordSelectionValid }">
+          <p>
             <template v-if="draftLordCount === 0">دستهٔ عادی شامل همهٔ لردها استفاده می‌شود.</template>
-            <template v-else-if="draftLordSelectionValid"><b>{{ draftLordCount }}</b> لرد انتخاب شده؛ فقط همین لردها وارد بازی می‌شوند.</template>
-            <template v-else>برای بازی آزمایشی حداقل <b>{{ MIN_TEST_LORDS }}</b> لرد انتخاب کنید — هنوز {{ MIN_TEST_LORDS - draftLordCount }} لرد کم است.</template>
+            <template v-else><b>{{ draftLordCount }}</b> لرد انتخاب شده؛ فقط همین لردها وارد بازی می‌شوند.</template>
           </p>
           <div>
             <button type="button" class="cancel-lord-selection" @click="closeLordPicker">لغو</button>
-            <button type="button" class="apply-lord-selection" :disabled="!draftLordSelectionValid" @click="applyLordSelection">
+            <button type="button" class="apply-lord-selection" @click="applyLordSelection">
               {{ draftLordCount ? 'ثبت دستهٔ آزمایشی' : 'استفاده از دستهٔ عادی' }}
             </button>
           </div>
@@ -452,7 +448,7 @@ async function copyRoomCode() {
         <p id="confirm-description">
           بازی با <b>{{ claimedCount }}</b> بازیکن آغاز می‌شود و پس از شروع، بازیکن جدیدی نمی‌تواند وارد شود.
         </p>
-        <p v-if="selectedLordCount" class="test-start-note">
+        <p v-if="testingMode && selectedLordCount" class="test-start-note">
           حالت آزمایشی فعال است: دربار و دسته فقط از <b>{{ selectedLordCount }}</b> لرد انتخابی ساخته می‌شوند.
         </p>
         <div class="confirm-actions">

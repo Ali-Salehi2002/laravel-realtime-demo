@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {
   allyCardsGainedBetween,
   councilRacesReducedBetween,
+  createGameSoundPlayer,
   keyChangesBetween,
   locationChangesBetween,
   lordChangesBetween,
@@ -182,4 +183,79 @@ test('councilRacesReducedBetween reports stacks that lost allies', () => {
     ),
     ['crab'],
   );
+});
+
+test('game sound player loops music and mutes music and effects independently', async (t) => {
+  const sources = [];
+  let contextClosed = false;
+
+  class FakeAudioContext {
+    constructor() {
+      this.currentTime = 1;
+      this.destination = {};
+      this.state = 'suspended';
+    }
+
+    createGain() {
+      return { gain: { value: 1 }, connect() {} };
+    }
+
+    createBufferSource() {
+      const source = {
+        buffer: null,
+        loop: false,
+        playbackRate: { value: 1 },
+        started: false,
+        stopped: false,
+        connect() {},
+        disconnect() {},
+        start() { this.started = true; },
+        stop() { this.stopped = true; },
+      };
+      sources.push(source);
+
+      return source;
+    }
+
+    async decodeAudioData() { return { decoded: true }; }
+    async resume() { this.state = 'running'; }
+    async close() { this.state = 'closed'; contextClosed = true; }
+  }
+
+  const originalAudioContext = globalThis.AudioContext;
+  globalThis.AudioContext = FakeAudioContext;
+  t.after(() => { globalThis.AudioContext = originalAudioContext; });
+
+  const player = createGameSoundPlayer({
+    sampleUrls: { turnChange: '/turn-change.ogg' },
+    musicUrl: '/background.ogg',
+    fetchAudio: async () => ({
+      ok: true,
+      async arrayBuffer() { return new ArrayBuffer(4); },
+    }),
+  });
+
+  assert.equal(await player.unlock(), true);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(sources.length, 1);
+  assert.equal(sources[0].loop, true);
+
+  player.setEffectsEnabled(false);
+  player.playTurnChange();
+  assert.equal(sources.length, 1);
+
+  player.setEffectsEnabled(true);
+  player.playTurnChange();
+  assert.equal(sources.length, 2);
+  assert.equal(sources[1].loop, false);
+
+  player.setMusicEnabled(false);
+  assert.equal(sources[0].stopped, true);
+  player.setMusicEnabled(true);
+  assert.equal(sources.length, 3);
+  assert.equal(sources[2].loop, true);
+
+  player.dispose();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(contextClosed, true);
 });

@@ -47,7 +47,7 @@ class RoomLifecycleTest extends TestCase
         $this->assertSame(GameSetupService::MAX_PLAYERS, $game->seats()->count());
     }
 
-    public function test_the_lobby_receives_the_lord_catalog_for_the_test_picker(): void
+    public function test_the_public_lobby_does_not_receive_testing_tools_or_lord_catalog(): void
     {
         $game = app(GameSetupService::class)->createRoom();
 
@@ -55,11 +55,25 @@ class RoomLifecycleTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Lobby')
+                ->missing('lords')
+                ->missing('testStartUrl')
+            );
+    }
+
+    public function test_the_secret_testing_lobby_receives_the_lord_catalog(): void
+    {
+        $game = app(GameSetupService::class)->createRoom();
+
+        $this->get(route('rooms.testing', ['roomCode' => $game->room_code]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('TestingLobby')
                 ->has('lords', Lord::query()->count())
                 ->has('lords.0.slug')
                 ->has('lords.0.name_fa')
                 ->has('lords.0.image_path')
                 ->has('lords.0.guild')
+                ->where('testStartUrl', route('rooms.testing.start', ['roomCode' => $game->room_code]))
             );
     }
 
@@ -101,9 +115,9 @@ class RoomLifecycleTest extends TestCase
         $game = $setup->createRoom();
         $alice = $setup->claimSeat($game, 'Alice', 'octopus');
         $setup->claimSeat($game, 'Bob', 'crab');
-        $selectedLords = Lord::query()->orderBy('slug')->limit(7)->pluck('slug')->all();
+        $selectedLords = Lord::query()->orderBy('slug')->limit(1)->pluck('slug')->all();
 
-        $this->post(route('rooms.start', ['roomCode' => $game->room_code]), [
+        $this->post(route('rooms.testing.start', ['roomCode' => $game->room_code]), [
             'confirmed' => true,
             'seat_index' => $alice['seat_index'],
             'rejoin_token' => $alice['token'],
@@ -118,12 +132,12 @@ class RoomLifecycleTest extends TestCase
         sort($selectedLords);
 
         $this->assertSame($selectedLords, $actualLordPool);
-        $this->assertCount(6, $state['board']['court']);
-        $this->assertCount(1, $state['board']['lord_deck']);
+        $this->assertCount(1, $state['board']['court']);
+        $this->assertCount(0, $state['board']['lord_deck']);
         $this->assertSame($selectedLords, $savedLordPool);
     }
 
-    public function test_a_test_game_requires_at_least_seven_distinct_valid_lords(): void
+    public function test_the_public_start_endpoint_rejects_test_lord_overrides(): void
     {
         $setup = app(GameSetupService::class);
         $game = $setup->createRoom();
@@ -134,7 +148,7 @@ class RoomLifecycleTest extends TestCase
             'confirmed' => true,
             'seat_index' => $alice['seat_index'],
             'rejoin_token' => $alice['token'],
-            'test_lord_slugs' => Lord::query()->limit(6)->pluck('slug')->all(),
+            'test_lord_slugs' => Lord::query()->limit(1)->pluck('slug')->all(),
         ])->assertSessionHasErrors('test_lord_slugs');
 
         $this->assertSame('lobby', $game->fresh()->status);

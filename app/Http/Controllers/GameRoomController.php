@@ -45,6 +45,31 @@ class GameRoomController extends Controller
             'roomCode' => $game->room_code,
             'status' => $game->status,
             'seatIdentity' => $request->session()->get("seat_identity:{$roomCode}"),
+            'seats' => $game->seats()->orderBy('seat_index')->get(['seat_index', 'display_name', 'logo'])
+                ->map(fn ($s) => [
+                    'seat_index' => $s->seat_index,
+                    'display_name' => $s->display_name,
+                    'logo' => $s->logo,
+                    'claimed' => $s->display_name !== null,
+                ]),
+        ]);
+    }
+
+    public function testingLobby(Request $request, string $roomCode)
+    {
+        abort_unless($this->testingToolsEnabled(), 404);
+
+        $game = Game::where('room_code', $roomCode)->firstOrFail();
+
+        if ($game->hasStarted()) {
+            return redirect()->route('rooms.play', ['roomCode' => $game->room_code]);
+        }
+
+        return Inertia::render('TestingLobby', [
+            'roomCode' => $game->room_code,
+            'status' => $game->status,
+            'seatIdentity' => $request->session()->get("seat_identity:{$roomCode}"),
+            'testStartUrl' => route('rooms.testing.start', ['roomCode' => $game->room_code]),
             'lords' => Lord::query()
                 ->orderBy('guild')
                 ->orderBy('name_fa')
@@ -92,13 +117,31 @@ class GameRoomController extends Controller
 
     public function start(Request $request, string $roomCode)
     {
-        $data = $request->validate([
+        return $this->startRoom($request, $roomCode, false);
+    }
+
+    public function startTest(Request $request, string $roomCode)
+    {
+        abort_unless($this->testingToolsEnabled(), 404);
+
+        return $this->startRoom($request, $roomCode, true);
+    }
+
+    private function startRoom(Request $request, string $roomCode, bool $testing)
+    {
+        $rules = [
             'confirmed' => ['accepted'],
             'seat_index' => ['required', 'integer', 'min:0', 'max:4'],
             'rejoin_token' => ['required', 'string'],
-            'test_lord_slugs' => ['sometimes', 'array', 'min:'.GameSetupService::MIN_TEST_LORDS],
-            'test_lord_slugs.*' => ['required', 'string', 'distinct', Rule::exists('lords', 'slug')],
-        ]);
+            'test_lord_slugs' => $testing
+                ? ['sometimes', 'array', 'min:1']
+                : ['prohibited'],
+        ];
+        if ($testing) {
+            $rules['test_lord_slugs.*'] = ['required', 'string', 'distinct', Rule::exists('lords', 'slug')];
+        }
+
+        $data = $request->validate($rules);
         $game = Game::where('room_code', $roomCode)->firstOrFail();
         $seat = $game->seats()->where('seat_index', $data['seat_index'])->first();
 
@@ -118,6 +161,11 @@ class GameRoomController extends Controller
         event(new GameStateUpdated($roomCode, $freshGame->state, 0, ['type' => 'game_started'], $freshGame->status));
 
         return redirect()->route('rooms.play', ['roomCode' => $roomCode]);
+    }
+
+    private function testingToolsEnabled(): bool
+    {
+        return app()->environment(['local', 'testing']);
     }
 
     public function restart(Request $request, string $roomCode)

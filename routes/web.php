@@ -16,6 +16,12 @@ Route::post('/rooms', [GameRoomController::class, 'create'])->name('rooms.create
 Route::get('/rooms/{roomCode}', [GameRoomController::class, 'lobby'])->name('rooms.lobby');
 Route::post('/rooms/{roomCode}/join', [GameRoomController::class, 'join'])->name('rooms.join');
 Route::post('/rooms/{roomCode}/start', [GameRoomController::class, 'start'])->name('rooms.start');
+if (app()->environment(['local', 'testing'])) {
+    Route::get('/_testing/rooms/{roomCode}', [GameRoomController::class, 'testingLobby'])
+        ->name('rooms.testing');
+    Route::post('/_testing/rooms/{roomCode}/start', [GameRoomController::class, 'startTest'])
+        ->name('rooms.testing.start');
+}
 Route::post('/rooms/{roomCode}/restart', [GameRoomController::class, 'restart'])->name('rooms.restart');
 Route::post('/rooms/{roomCode}/actions', [GameActionController::class, 'handle'])->name('rooms.actions');
 Route::get('/rooms/{roomCode}/play', [GameRoomController::class, 'play'])->name('rooms.play');

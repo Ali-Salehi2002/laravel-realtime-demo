@@ -18,8 +18,6 @@ class GameSetupService
 
     public const MAX_PLAYERS = 5;
 
-    public const MIN_TEST_LORDS = 7;
-
     public const PLAYER_LOGOS = ['octopus', 'crab', 'jellyfish', 'seahorse', 'nautilus'];
 
     public function createRoom(array $settings = []): Game
@@ -108,8 +106,8 @@ class GameSetupService
                     throw new RuntimeException('The test lord selection must contain distinct lord IDs.');
                 }
 
-                if ($selectedLordSlugs->count() < self::MIN_TEST_LORDS) {
-                    throw new RuntimeException('Select at least seven lords for a test game.');
+                if ($selectedLordSlugs->isEmpty()) {
+                    throw new RuntimeException('Select at least one lord for a test game.');
                 }
 
                 if (Lord::query()->whereIn('slug', $selectedLordSlugs)->count() !== $selectedLordSlugs->count()) {
@@ -177,7 +175,7 @@ class GameSetupService
         $testLordSlugs = $settings['test_lord_slugs'] ?? null;
         if (is_array($testLordSlugs)) {
             $lordSlugs = Lord::query()->whereIn('slug', $testLordSlugs)->pluck('slug');
-            if ($lordSlugs->count() !== count($testLordSlugs) || $lordSlugs->count() < self::MIN_TEST_LORDS) {
+            if ($lordSlugs->count() !== count($testLordSlugs) || $lordSlugs->isEmpty()) {
                 throw new RuntimeException('The saved test lord selection is no longer valid.');
             }
         } else {
@@ -186,7 +184,7 @@ class GameSetupService
         $lordSlugs = $lordSlugs->shuffle()->values();
         $locationSlugs = LocationTile::pluck('slug')->shuffle()->values();
 
-        if ($lordSlugs->count() < 6 || $locationSlugs->isEmpty()) {
+        if ($lordSlugs->isEmpty() || $locationSlugs->isEmpty()) {
             throw new RuntimeException('Game reference data is missing. Run the database migrations before starting a room.');
         }
 

@@ -23,6 +23,7 @@ import { findMySeat } from '../seatIdentity';
 import { sendAction, registerHandUpdater, registerStateUpdater } from '../gameActions';
 import { sortHand, isGroupStart } from '../cardSort';
 import { playerLogo } from '../playerLogos';
+import { loadAudioPreferences, saveAudioPreference } from '../audioPreferences';
 import {
   allyCardsGainedBetween,
   councilRacesReducedBetween,
@@ -67,6 +68,7 @@ const monsterEvent = ref(null);
 const cardRevealEvent = ref(null);
 const councilEvent = ref(null);
 const effectsSoundEnabled = ref(true);
+const backgroundMusicEnabled = ref(true);
 const sortedHand = computed(() => sortHand(hand.value));
 const gameSound = createGameSoundPlayer();
 const pearlFeedbackTimers = new Map();
@@ -132,6 +134,7 @@ async function loadState() {
   const data = await fetchJson(`/rooms/${props.roomCode}/state`);
   state.value = data.state;
   gameStatus.value = data.status;
+  gameSound.setMusicPaused(document.visibilityState === 'hidden' || data.status === 'finished');
   const eventSeq = Number(data.event_seq);
   latestStateEventSeq = Number.isFinite(eventSeq) ? eventSeq : null;
   latestStateEventType = data.last_event?.type ?? null;
@@ -151,6 +154,9 @@ async function syncLatestState() {
 }
 
 function handleBoardVisibilityChange() {
+  gameSound.setMusicPaused(
+    document.visibilityState === 'hidden' || gameStatus.value === 'finished',
+  );
   if (document.visibilityState === 'visible') syncLatestState();
 }
 async function loadHand() {
@@ -466,6 +472,11 @@ function applyRealtimeState(nextState, lastEvent) {
   const monsterChanges = monsterTokenChangesBetween(previousSeats, nextSeats);
   const lordChanges = lordChangesBetween(previousSeats, nextSeats);
   const locationChanges = locationChangesBetween(previousSeats, nextSeats);
+  const previousActiveSeat = previousState?.turn?.active_seat;
+  const nextActiveSeat = nextState?.turn?.active_seat;
+  const turnChanged = Number.isInteger(previousActiveSeat)
+    && Number.isInteger(nextActiveSeat)
+    && previousActiveSeat !== nextActiveSeat;
   state.value = nextState;
   showPearlFeedback(pearlChanges);
   showKeyFeedback(keyChanges);
@@ -475,6 +486,14 @@ function applyRealtimeState(nextState, lastEvent) {
   handleMonsterEvent(nextState, lastEvent);
   handleCardRevealEvent(nextState, lastEvent);
   handleCouncilEvent(previousState, nextState, lastEvent);
+  if (
+    turnChanged
+    && gameStatus.value !== 'finished'
+    && effectsSoundEnabled.value
+    && document.visibilityState !== 'hidden'
+  ) {
+    gameSound.playTurnChange();
+  }
 }
 
 function applyStateDelivery({ state: nextState, last_event: lastEvent, event_seq: eventSeq, status } = {}) {
@@ -496,8 +515,11 @@ function applyStateDelivery({ state: nextState, last_event: lastEvent, event_seq
     latestStateEventType = lastEvent?.type ?? null;
   }
 
-  applyRealtimeState(nextState, lastEvent);
   if (status) gameStatus.value = status;
+  applyRealtimeState(nextState, lastEvent);
+  gameSound.setMusicPaused(
+    document.visibilityState === 'hidden' || gameStatus.value === 'finished',
+  );
   if (lastEvent?.type === 'game_restarted') historyEvents.value = [];
   else appendHistoryEvent(lastEvent);
   if (lastEvent?.type === 'lord_recruited' && lastEvent.details?.ability_skipped && mySeat.value?.seatIndex === lastEvent.actor_seat) {
@@ -506,24 +528,37 @@ function applyStateDelivery({ state: nextState, last_event: lastEvent, event_seq
   return true;
 }
 
-async function unlockEffectsSound() {
+async function unlockGameAudio() {
   if (await gameSound.unlock()) {
-    window.removeEventListener('pointerdown', unlockEffectsSound);
-    window.removeEventListener('keydown', unlockEffectsSound);
+    window.removeEventListener('pointerdown', unlockGameAudio);
+    window.removeEventListener('keydown', unlockGameAudio);
   }
 }
 
 function toggleEffectsSound() {
   effectsSoundEnabled.value = !effectsSoundEnabled.value;
-  localStorage.setItem('abyss:effects-sound', effectsSoundEnabled.value ? 'on' : 'off');
-  if (effectsSoundEnabled.value) unlockEffectsSound();
+  gameSound.setEffectsEnabled(effectsSoundEnabled.value);
+  saveAudioPreference('effects', effectsSoundEnabled.value);
+  if (effectsSoundEnabled.value) unlockGameAudio();
+}
+
+function toggleBackgroundMusic() {
+  backgroundMusicEnabled.value = !backgroundMusicEnabled.value;
+  gameSound.setMusicEnabled(backgroundMusicEnabled.value);
+  saveAudioPreference('music', backgroundMusicEnabled.value);
+  if (backgroundMusicEnabled.value) unlockGameAudio();
 }
 
 onMounted(async () => {
+  const audioPreferences = loadAudioPreferences();
+  effectsSoundEnabled.value = audioPreferences.effects;
+  backgroundMusicEnabled.value = audioPreferences.music;
+  gameSound.setEffectsEnabled(effectsSoundEnabled.value);
+  gameSound.setMusicEnabled(backgroundMusicEnabled.value);
+  gameSound.setMusicPaused(document.visibilityState === 'hidden');
   window.addEventListener('keydown', handleBoardKeydown);
-  window.addEventListener('pointerdown', unlockEffectsSound);
-  window.addEventListener('keydown', unlockEffectsSound);
-  effectsSoundEnabled.value = localStorage.getItem('abyss:effects-sound') !== 'off';
+  window.addEventListener('pointerdown', unlockGameAudio);
+  window.addEventListener('keydown', unlockGameAudio);
   try {
     await Promise.all([loadState(), loadHand(), loadLordDefs(), loadLocationDefs()]);
   } catch (error) {
@@ -550,8 +585,8 @@ onMounted(async () => {
 });
 onUnmounted(() => {
   window.removeEventListener('keydown', handleBoardKeydown);
-  window.removeEventListener('pointerdown', unlockEffectsSound);
-  window.removeEventListener('keydown', unlockEffectsSound);
+  window.removeEventListener('pointerdown', unlockGameAudio);
+  window.removeEventListener('keydown', unlockGameAudio);
   window.removeEventListener('focus', syncLatestState);
   document.removeEventListener('visibilitychange', handleBoardVisibilityChange);
   if (statePoll) window.clearInterval(statePoll);
@@ -668,6 +703,17 @@ async function doRequestSupport(race) {
       </div>
       <div class="topbar-actions">
         <button
+          class="sound-action music-action"
+          type="button"
+          :aria-pressed="!backgroundMusicEnabled"
+          :aria-label="backgroundMusicEnabled ? 'قطع موسیقی پس‌زمینه' : 'روشن کردن موسیقی پس‌زمینه'"
+          :title="backgroundMusicEnabled ? 'قطع موسیقی پس‌زمینه' : 'روشن کردن موسیقی پس‌زمینه'"
+          @click="toggleBackgroundMusic"
+        >
+          <Icon :icon="backgroundMusicEnabled ? 'mdi:music-note' : 'mdi:music-note-off'" aria-hidden="true" />
+          <span>موسیقی</span>
+        </button>
+        <button
           class="sound-action"
           type="button"
           :aria-pressed="!effectsSoundEnabled"
@@ -676,7 +722,7 @@ async function doRequestSupport(race) {
           @click="toggleEffectsSound"
         >
           <Icon :icon="effectsSoundEnabled ? 'mdi:volume-high' : 'mdi:volume-off'" aria-hidden="true" />
-          <span>صدا</span>
+          <span>جلوه‌ها</span>
         </button>
         <button
           v-if="mySeat"
