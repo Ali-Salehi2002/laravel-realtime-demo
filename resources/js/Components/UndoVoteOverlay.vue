@@ -53,7 +53,7 @@ async function castVote(vote) {
 </template>
 
 <style scoped>
-.overlay-backdrop { position:fixed; inset:0; padding:16px; background:rgba(0,7,11,.86); backdrop-filter:blur(12px); display:flex; align-items:center; justify-content:center; z-index:110; }
+.overlay-backdrop { position:fixed; inset:0; padding:16px; background:rgba(0,7,11,.86); backdrop-filter:blur(12px); display:flex; align-items:center; justify-content:center; z-index:300; }
 .overlay-panel { position:relative; width:min(90vw,430px); max-height:calc(100dvh - 32px); overflow-y:auto; overscroll-behavior:contain; padding:2rem; border:1px solid rgba(217,168,78,.56); border-radius:14px; background:linear-gradient(145deg,rgba(255,255,255,.035),transparent 32%),linear-gradient(155deg,rgba(10,34,43,.99),rgba(2,11,16,.99)); font-family:var(--font-fa); text-align:center; box-shadow:0 30px 90px rgba(0,0,0,.68); }
 .overlay-panel::before { content:""; position:absolute; top:-1px; right:24%; left:24%; height:1px; background:linear-gradient(90deg,transparent,var(--color-amber),transparent); }
 .undo-mark { width:44px; height:44px; display:grid; place-items:center; margin:0 auto .7rem; border:1px solid rgba(217,168,78,.38); border-radius:50%; background:rgba(217,168,78,.07); color:var(--color-amber-bright); }

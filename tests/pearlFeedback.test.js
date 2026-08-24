@@ -155,6 +155,7 @@ test('locationChangesBetween handles tile gains and losses', () => {
 
 test('game sound player loops music and mutes music and effects independently', async (t) => {
   const sources = [];
+  const oscillators = [];
   let contextClosed = false;
 
   class FakeAudioContext {
@@ -165,7 +166,14 @@ test('game sound player loops music and mutes music and effects independently', 
     }
 
     createGain() {
-      return { gain: { value: 1 }, connect() {} };
+      return {
+        gain: {
+          value: 1,
+          setValueAtTime() {},
+          exponentialRampToValueAtTime() {},
+        },
+        connect() {},
+      };
     }
 
     createBufferSource() {
@@ -185,6 +193,37 @@ test('game sound player loops music and mutes music and effects independently', 
       return source;
     }
 
+    createOscillator() {
+      const oscillator = {
+        type: 'sine',
+        frequency: {
+          setValueAtTime() {},
+          exponentialRampToValueAtTime() {},
+        },
+        connect() {},
+        start() {},
+        stop() {},
+      };
+      oscillators.push(oscillator);
+
+      return oscillator;
+    }
+
+    createBiquadFilter() {
+      return {
+        type: 'lowpass',
+        frequency: {
+          setValueAtTime() {},
+          exponentialRampToValueAtTime() {},
+        },
+        connect() {},
+      };
+    }
+
+    createBuffer(channels, frameCount) {
+      return { getChannelData: () => new Float32Array(frameCount) };
+    }
+
     async decodeAudioData() { return { decoded: true }; }
     async resume() { this.state = 'running'; }
     async close() { this.state = 'closed'; contextClosed = true; }
@@ -195,10 +234,7 @@ test('game sound player loops music and mutes music and effects independently', 
   t.after(() => { globalThis.AudioContext = originalAudioContext; });
 
   const player = createGameSoundPlayer({
-    sampleUrls: {
-      turnChange: '/turn-change.ogg',
-      cardReveal: '/card-reveal.ogg',
-    },
+    sampleUrls: { turnChange: '/turn-change.ogg' },
     musicUrl: '/background.ogg',
     fetchAudio: async () => ({
       ok: true,
@@ -225,6 +261,7 @@ test('game sound player loops music and mutes music and effects independently', 
 
   player.playCardReveal('lord');
   assert.equal(sources.length, 3);
+  assert.equal(oscillators.length, 4);
 
   player.setMusicEnabled(false);
   assert.equal(sources[0].stopped, true);

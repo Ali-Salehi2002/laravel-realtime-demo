@@ -115,7 +115,6 @@ const DEFAULT_SAMPLE_URLS = {
   pieceDrop: '/audio/sfx/piece-drop.ogg',
   pieceLoss: '/audio/sfx/piece-loss.ogg',
   lordGain: '/audio/sfx/lord-gain.ogg',
-  cardReveal: '/audio/sfx/card-reveal.ogg',
   turnChange: '/audio/sfx/turn-change.ogg',
 };
 
@@ -518,29 +517,19 @@ export function createGameSoundPlayer({
   function playCardReveal(kind = 'ally') {
     if (kind === 'ally') return;
 
-    if (playSample('cardReveal', {
-      volume: 0.3,
-      playbackRate: 0.82,
-    })) return;
-
     safelyPlay((now) => {
       noise({
         at: now,
-        duration: 0.1,
-        volume: 0.014,
-        cutoff: 1250,
-        toCutoff: 3500,
+        duration: 0.34,
+        volume: 0.012,
+        cutoff: 620,
+        toCutoff: 5200,
         filterType: 'highpass',
       });
-      noise({
-        at: now + 0.07,
-        duration: 0.13,
-        volume: 0.01,
-        cutoff: 1600,
-        toCutoff: 4200,
-        filterType: 'highpass',
-      });
-      tone({ from: 330, to: 440, at: now + 0.08, duration: 0.25, volume: 0.017, type: 'triangle' });
+      tone({ from: 196, to: 98, at: now, duration: 0.42, volume: 0.032, type: 'triangle' });
+      tone({ from: 392, to: 659, at: now + 0.06, duration: 0.3, volume: 0.024 });
+      tone({ from: 523, to: 880, at: now + 0.14, duration: 0.36, volume: 0.018, type: 'triangle' });
+      tone({ from: 784, to: 1318, at: now + 0.23, duration: 0.4, volume: 0.012 });
     });
   }
 
