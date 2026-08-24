@@ -6,6 +6,8 @@ use App\Actions\Game\Contracts\GameAction;
 use App\Exceptions\GameActionException;
 use App\Models\Game;
 use App\Models\GameSeat;
+use App\Support\Game\Abilities\AbilityRegistry;
+use App\Support\Game\Abilities\PassiveModifiers;
 use App\Support\Game\CardId;
 use App\Support\Game\ExplorationEngine;
 
@@ -46,7 +48,24 @@ class ExploreBuyAction implements GameAction
         $state['turn']['current_price'] += 1;
         $state['pending'] = null;
 
-        ExplorationEngine::revealNextCard($state, $activeSeat, $game->player_count);
+        $handCount = count($private['hand']);
+        $commanderActive = PassiveModifiers::anyOtherSeatHasFreeLord($state, $seat->seat_index, 'commander');
+        if ($commanderActive && ! AbilityRegistry::isImmuneToMilitary($state, $seat->seat_index) && $handCount > 6) {
+            $state['pending'] = [
+                'type' => 'multi_seat_discard',
+                'payload' => [
+                    'ability_code' => 'opponents_hand_limit_immediate',
+                    'actor_seat' => $activeSeat,
+                    'queue' => [[
+                        'seat_index' => $seat->seat_index,
+                        'discard_count' => $handCount - 6,
+                    ]],
+                    'resume_exploration_after_discard' => true,
+                ],
+            ];
+        } else {
+            ExplorationEngine::revealNextCard($state, $activeSeat, $game->player_count);
+        }
         $game->state = $state;
 
         return ['type' => 'ally_bought', 'payload' => ['buyer_seat' => $seat->seat_index, 'price' => $price, 'card' => $card]];

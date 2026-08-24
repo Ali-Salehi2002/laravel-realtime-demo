@@ -7,6 +7,7 @@ use App\Exceptions\GameActionException;
 use App\Models\Game;
 use App\Models\GameSeat;
 use App\Support\Game\AllyDiscard;
+use App\Support\Game\ExplorationEngine;
 use App\Support\Game\TurnEngine;
 
 class ResolveSeatDiscardAction implements GameAction
@@ -44,9 +45,15 @@ class ResolveSeatDiscardAction implements GameAction
 
         if (empty($queue)) {
             $actorSeat = $state['pending']['payload']['actor_seat'];
+            $resumeExploration = $state['pending']['payload']['resume_exploration_after_discard'] ?? false;
             $state['pending'] = null;
-            $game->state = $state;
-            TurnEngine::endAction($game, $actorSeat);
+            if ($resumeExploration) {
+                ExplorationEngine::revealNextCard($state, $actorSeat, $game->player_count);
+                $game->state = $state;
+            } else {
+                $game->state = $state;
+                TurnEngine::endAction($game, $actorSeat);
+            }
         } else {
             $state['pending']['payload']['queue'] = $queue;
             $game->state = $state;

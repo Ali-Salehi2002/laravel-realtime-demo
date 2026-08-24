@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Actions\Game\ExploreBuyAction;
 use App\Actions\Game\ResolveHandDiscardAction;
 use App\Actions\Game\ResolveSeatDiscardAction;
 use App\Actions\Game\SlaverDiscardForPearlsAction;
@@ -101,6 +102,104 @@ class AllyDiscardConservationTest extends TestCase
         ], $game->state['board']['exploration_discard']);
     }
 
+    #[Test]
+    public function an_opponent_who_buys_a_seventh_ally_under_commander_must_immediately_discard_before_exploration_resumes(): void
+    {
+        $nextAlly = ['type' => 'ally', 'race' => 'crab', 'value' => 2];
+        $game = Game::query()->create([
+            'room_code' => 'BUYMAX',
+            'status' => 'active',
+            'player_count' => 3,
+            'state' => [
+                'board' => [
+                    'exploration_deck' => [
+                        $nextAlly,
+                        ['type' => 'ally', 'race' => 'jellyfish', 'value' => 3],
+                    ],
+                    'exploration_discard' => [],
+                    'exploration_track' => [[
+                        'card' => ['type' => 'ally', 'race' => 'octopus', 'value' => 5],
+                        'status' => 'revealed',
+                    ]],
+                    'threat_track_position' => 1,
+                ],
+                'turn' => [
+                    'active_seat' => 0,
+                    'phase' => 'exploring',
+                    'purchases_this_turn' => [],
+                    'current_price' => 1,
+                    'activated_this_turn' => [],
+                ],
+                'pending' => [
+                    'type' => 'ally_buy_offer',
+                    'payload' => [
+                        'card_index' => 0,
+                        'price' => 1,
+                        'queue' => [1, 2],
+                        'current_seat' => 1,
+                        'track_full' => false,
+                    ],
+                ],
+                'armed_abilities' => [],
+                'seats_public' => [
+                    $this->publicSeat(0, recruitedLords: [[
+                        'instance_id' => 'commander-instance',
+                        'lord_slug' => 'commander',
+                        'status' => 'free',
+                    ]]),
+                    $this->publicSeat(1, pearls: 1),
+                    $this->publicSeat(2, pearls: 2),
+                ],
+            ],
+        ]);
+        $game->seats()->create([
+            'seat_index' => 0,
+            'display_name' => 'Explorer',
+            'private_state' => ['hand' => []],
+        ]);
+        $buyer = $game->seats()->create([
+            'seat_index' => 1,
+            'display_name' => 'Buyer',
+            'private_state' => ['hand' => array_map(
+                fn (int $number): array => $this->ally("held-{$number}", 'seahorse', 1),
+                range(1, 6),
+            )],
+        ]);
+        $game->seats()->create([
+            'seat_index' => 2,
+            'display_name' => 'Next buyer',
+            'private_state' => ['hand' => []],
+        ]);
+
+        $buy = new ExploreBuyAction;
+        $buy->authorize($game, $buyer, []);
+        $buy->apply($game, $buyer, []);
+
+        $this->assertCount(7, $buyer->fresh()->private_state['hand']);
+        $this->assertSame('multi_seat_discard', $game->state['pending']['type']);
+        $this->assertSame('opponents_hand_limit_immediate', $game->state['pending']['payload']['ability_code']);
+        $this->assertSame(
+            [['seat_index' => 1, 'discard_count' => 1]],
+            $game->state['pending']['payload']['queue'],
+        );
+        $this->assertSame([], $game->state['board']['exploration_track']);
+
+        $discard = new ResolveSeatDiscardAction;
+        $input = ['card_ids' => ['held-1']];
+        $discard->authorize($game, $buyer, $input);
+        $discard->apply($game, $buyer, $input);
+
+        $this->assertCount(6, $buyer->fresh()->private_state['hand']);
+        $this->assertSame([
+            ['type' => 'ally', 'race' => 'seahorse', 'value' => 1],
+        ], $game->state['board']['exploration_discard']);
+        $this->assertSame(0, $game->state['turn']['active_seat']);
+        $this->assertSame('exploring', $game->state['turn']['phase']);
+        $this->assertSame('ally_buy_offer', $game->state['pending']['type']);
+        $this->assertSame(2, $game->state['pending']['payload']['current_seat']);
+        $this->assertSame($nextAlly, $game->state['board']['exploration_track'][0]['card']);
+    }
+
     private function gameWithHands(array $hands, string $roomCode = 'DISCARD'): array
     {
         $game = Game::query()->create([
@@ -157,5 +256,17 @@ class AllyDiscardConservationTest extends TestCase
     private function ally(string $id, string $race, int $value): array
     {
         return ['id' => $id, 'type' => 'ally', 'race' => $race, 'value' => $value];
+    }
+
+    private function publicSeat(int $seatIndex, int $pearls = 0, array $recruitedLords = []): array
+    {
+        return [
+            'seat_index' => $seatIndex,
+            'pearls' => $pearls,
+            'free_keys' => 0,
+            'affiliated_allies' => [],
+            'recruited_lords' => $recruitedLords,
+            'controlled_locations' => [],
+        ];
     }
 }
