@@ -11,6 +11,7 @@ use App\Support\Game\Abilities\OnRecruitAbilityTrigger;
 use App\Support\Game\Abilities\PassiveModifiers;
 use App\Support\Game\CourtRefill;
 use App\Support\Game\EndGameEngine;
+use App\Support\Game\KeyLedger;
 use App\Support\Game\TurnEngine;
 use Illuminate\Support\Str;
 
@@ -109,6 +110,9 @@ class RecruitLordAction implements GameAction
 
         $affiliated = collect($lowest)->except('id')->all();
         $instanceId = (string) Str::uuid();
+        $seatPublicBeforeRecruitment = collect($state['seats_public'])
+            ->firstWhere('seat_index', $seat->seat_index);
+        $keysBeforeRecruitment = KeyLedger::totalAvailable($seatPublicBeforeRecruitment);
 
         foreach ($selected as $card) {
             if ($card['id'] !== $lowest['id']) {
@@ -140,6 +144,8 @@ class RecruitLordAction implements GameAction
             $seat->seat_index,
             $instanceId,
             $lord->ability,
+            $keysBeforeRecruitment,
+            (int) $lord->key_count,
         );
 
         $courtRefillDue = count($state['board']['court']) <= 2;
@@ -147,9 +153,9 @@ class RecruitLordAction implements GameAction
         $deferCourtRefill = $courtRefillDue
             && count($state['board']['lord_deck']) > 0
             && in_array($pendingAbilityCode, [
-            'replace_own_lord_with_court_choice',
-            'discount_recruit_second_court_slot',
-        ], true);
+                'replace_own_lord_with_court_choice',
+                'discount_recruit_second_court_slot',
+            ], true);
         $courtRefillIncomplete = false;
 
         if ($deferCourtRefill) {

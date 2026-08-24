@@ -3,6 +3,7 @@
 namespace App\Support\Game\Abilities;
 
 use App\Models\Game;
+use App\Support\Game\KeyLedger;
 use App\Support\Game\TurnOrder;
 use Illuminate\Support\Str;
 
@@ -14,7 +15,20 @@ class OnRecruitAbilityTrigger
         int $actorSeat,
         string $sourceLordInstanceId,
         array $ability,
+        ?int $keysBeforeRecruitment = null,
+        ?int $sourceLordKeyCount = null,
     ): bool {
+        if ($keysBeforeRecruitment !== null && $keysBeforeRecruitment < 3) {
+            $seatPublic = collect($state['seats_public'])->firstWhere('seat_index', $actorSeat);
+            $reachedLocationThreshold = KeyLedger::totalAvailable($seatPublic) >= 3;
+            $isThreeKeyLocationAbility = $sourceLordKeyCount === 3
+                && ($ability['ability_code'] ?? null) === 'draw_and_take_location';
+
+            if ($reachedLocationThreshold && ! $isThreeKeyLocationAbility) {
+                return ($ability['ability_code'] ?? null) !== null;
+            }
+        }
+
         $abilitySkipped = false;
 
         if (($ability['trigger'] ?? null) === 'on_recruit') {

@@ -1,10 +1,11 @@
 <?php
 
 namespace App\Support\Game\Abilities;
-use App\Exceptions\GameActionException;
+
 use App\Models\Game;
 use App\Models\Lord;
 use App\Support\Game\CourtRefill;
+use App\Support\Game\KeyLedger;
 use Illuminate\Support\Str;
 
 class CorruptorDiscountResolver implements TargetedAbilityResolver
@@ -12,10 +13,14 @@ class CorruptorDiscountResolver implements TargetedAbilityResolver
     public function computePending(array &$state, string $sourceLordInstanceId, int $actorSeat, array $params): ?array
     {
         $court = $state['board']['court'];
-        if (count($court) < 2) return null;
+        if (count($court) < 2) {
+            return null;
+        }
 
         $sp = collect($state['seats_public'])->firstWhere('seat_index', $actorSeat);
-        if ($sp['pearls'] < 5) return null;
+        if ($sp['pearls'] < 5) {
+            return null;
+        }
 
         return ['ability_code' => 'discount_recruit_second_court_slot', 'actor_seat' => $actorSeat, 'target_lord_slug' => $court[1]];
     }
@@ -30,10 +35,15 @@ class CorruptorDiscountResolver implements TargetedAbilityResolver
 
         $slug = $pendingPayload['target_lord_slug'];
         $courtIdx = array_search($slug, $state['board']['court'], true);
-        if ($courtIdx === false) return; // no longer there (shouldn't happen mid-resolution, but safe)
+        if ($courtIdx === false) {
+            return;
+        } // no longer there (shouldn't happen mid-resolution, but safe)
 
         $lord = Lord::where('slug', $slug)->first();
         $replacementInstanceId = (string) Str::uuid();
+        $seatPublicBeforeRecruitment = collect($state['seats_public'])
+            ->firstWhere('seat_index', $pendingPayload['actor_seat']);
+        $keysBeforeRecruitment = KeyLedger::totalAvailable($seatPublicBeforeRecruitment);
         array_splice($state['board']['court'], $courtIdx, 1);
 
         foreach ($state['seats_public'] as &$sp) {
@@ -53,6 +63,8 @@ class CorruptorDiscountResolver implements TargetedAbilityResolver
                 $pendingPayload['actor_seat'],
                 $replacementInstanceId,
                 $lord->ability,
+                $keysBeforeRecruitment,
+                (int) $lord->key_count,
             );
         }
     }
