@@ -29,6 +29,7 @@ class RoomLifecycleTest extends TestCase
         $this->assertSame(GameSetupService::MAX_PLAYERS, $game->player_count);
         $this->assertSame(GameSetupService::MAX_PLAYERS, $game->seats()->count());
         $this->assertTrue($game->state['settings']['disable_seven_lords_trigger']);
+        $this->assertFalse($game->state['settings']['enable_pearl_donations']);
     }
 
     public function test_a_game_cannot_start_until_two_players_have_joined(): void

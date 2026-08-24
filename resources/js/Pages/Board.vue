@@ -1122,7 +1122,7 @@ async function doRequestSupport(race) {
     <UndoVoteOverlay v-if="state.undo_request" :undoRequest="state.undo_request" :mySeat="mySeat" :seatLabel="seatLabel" :roomCode="roomCode" />
     <LordZoomOverlay v-if="zoomLordSlug" :lordDef="lordDefs[zoomLordSlug] || { name_fa: zoomLordSlug }" :canRecruit="zoomCanRecruit" @close="zoomLordSlug = null" @recruit="confirmRecruitFromZoom" />
     <LocationZoomOverlay v-if="zoomLocationSlug" :locationDef="locationDefs[zoomLocationSlug] || { name_fa: zoomLocationSlug, description_fa: '' }" @close="zoomLocationSlug = null" />
-    <SeatAlliesOverlay v-if="expandedSeatPublic" :seatPublic="expandedSeatPublic" :seatName="seatLabel(expandedSeat)" @close="expandedSeat = null" />
+    <SeatAlliesOverlay v-if="expandedSeatPublic" :seatPublic="expandedSeatPublic" :seatName="seatLabel(expandedSeat)" :state="state" :mySeat="mySeat" :roomCode="roomCode" @close="expandedSeat = null" />
     <ScoreboardOverlay
       v-if="gameStatus === 'finished' && state.final_scores"
       :finalScores="state.final_scores"

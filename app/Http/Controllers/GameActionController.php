@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Actions\Game\ControlLocationAction;
 use App\Actions\Game\ControlLocationDrawAction;
+use App\Actions\Game\DonatePearlAction;
 use App\Actions\Game\ExploreBuyAction;
 use App\Actions\Game\ExploreContinueAction;
 use App\Actions\Game\ExploreFightMonsterAction;
@@ -42,6 +43,7 @@ class GameActionController extends Controller
 
     private array $actions = [
         'plot_at_court' => PlotAtCourtAction::class,
+        'donate_pearl' => DonatePearlAction::class,
         'explore' => StartExploreAction::class,
         'explore_buy' => ExploreBuyAction::class,
         'explore_pass' => ExplorePassAction::class,

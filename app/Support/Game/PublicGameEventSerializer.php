@@ -24,6 +24,7 @@ final class PublicGameEventSerializer
             'opportunist_used' => self::only($payload, ['removed', 'added']),
             'oracle_used' => self::only($payload, ['race', 'count']),
             'support_requested' => self::only($payload, ['races', 'count']),
+            'pearl_donated' => self::only($payload, ['target_seat', 'amount']),
             'ability_target_resolved' => self::only($payload, ['ability_code']),
             'hand_discarded', 'seat_discarded' => self::only($payload, ['count']),
             default => [],

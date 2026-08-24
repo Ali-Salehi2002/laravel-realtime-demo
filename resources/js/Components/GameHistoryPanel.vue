@@ -68,6 +68,7 @@ function eventText(event) {
     case 'opportunist_used': return `${player} با قدرت فرصت‌طلب، لرد «${lordLabel(details.removed)}» را با «${lordLabel(details.added)}» جایگزین کرد.`;
     case 'oracle_used': return `${player} با قدرت پیشگو ${details.count ?? 0} هم‌پیمان ${raceLabel(details.race)} را کنار گذاشت.`;
     case 'slaver_used': return `${player} از قدرت برده‌دار استفاده کرد.`;
+    case 'pearl_donated': return `${player} یک مروارید به ${seatLabel(details.target_seat)} شیتیل داد.`;
     case 'ability_target_resolved': return `${player} قدرت ویژهٔ یک لرد را اجرا کرد.`;
     case 'hand_discarded':
     case 'seat_discarded': return `${player} ${details.count ?? 0} کارت از دست خود کنار گذاشت.`;

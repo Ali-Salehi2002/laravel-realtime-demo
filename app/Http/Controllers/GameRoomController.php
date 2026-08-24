@@ -25,9 +25,11 @@ class GameRoomController extends Controller
     {
         $data = $request->validate([
             'disable_seven_lords_trigger' => ['sometimes', 'boolean'],
+            'enable_pearl_donations' => ['sometimes', 'boolean'],
         ]);
         $game = $this->setup->createRoom([
             'disable_seven_lords_trigger' => (bool) ($data['disable_seven_lords_trigger'] ?? false),
+            'enable_pearl_donations' => (bool) ($data['enable_pearl_donations'] ?? false),
         ]);
 
         return redirect()->route('rooms.lobby', ['roomCode' => $game->room_code]);

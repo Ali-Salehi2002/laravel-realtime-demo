@@ -22,6 +22,8 @@ class GameSetupService
 
     public function createRoom(array $settings = []): Game
     {
+        $settings['enable_pearl_donations'] = (bool) ($settings['enable_pearl_donations'] ?? false);
+
         return DB::transaction(function () use ($settings) {
             $game = Game::create([
                 'room_code' => $this->generateRoomCode(),

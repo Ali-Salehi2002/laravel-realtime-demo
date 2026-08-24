@@ -11,6 +11,7 @@ import seahorseIcon from '@iconify-icons/game-icons/seahorse';
 const joinCode = ref('');
 const showSettings = ref(false);
 const disableSevenLordsTrigger = ref(true);
+const pearlDonationsEnabled = ref(false);
 
 const showcase = [
   { race: 'octopus', value: 3, icon: octopusIcon },
@@ -23,6 +24,7 @@ const showcase = [
 function createRoom() {
   router.post('/rooms', {
     disable_seven_lords_trigger: disableSevenLordsTrigger.value,
+    enable_pearl_donations: pearlDonationsEnabled.value,
   });
 }
 
@@ -87,7 +89,7 @@ function joinRoom() {
 
           <button class="settings-toggle" type="button" :aria-expanded="showSettings" @click="showSettings = !showSettings">
             <Icon class="settings-icon" icon="mdi:tune-variant" aria-hidden="true" />
-            <span>تنظیمات پیشرفته</span>
+            <span>تنظیمات</span>
             <Icon class="chevron" :class="{ open: showSettings }" icon="mdi:chevron-down" aria-hidden="true" />
           </button>
 
@@ -97,6 +99,11 @@ function joinRoom() {
                 <input v-model="disableSevenLordsTrigger" type="checkbox" />
                 <span class="custom-check">✓</span>
                 <span>پایان بازی فقط با اتمام لردهای دربار</span>
+              </label>
+              <label class="check-field">
+                <input v-model="pearlDonationsEnabled" type="checkbox" />
+                <span class="custom-check">✓</span>
+                <span>شیتیل  — هدیهٔ یک مروارید به بازیکن دیگر</span>
               </label>
             </div>
           </div>
