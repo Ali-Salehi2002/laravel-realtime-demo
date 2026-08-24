@@ -108,43 +108,6 @@ export function locationChangesBetween(previousSeats = [], nextSeats = []) {
   );
 }
 
-function allyCardSignature(card = {}) {
-  return `${card.type ?? 'ally'}:${card.race ?? ''}:${card.value ?? ''}`;
-}
-
-export function allyCardsGainedBetween(previousSeats = [], nextSeats = [], seatIndex) {
-  const previousSeat = (previousSeats ?? []).find((seat) => seat.seat_index === seatIndex);
-  const nextSeat = (nextSeats ?? []).find((seat) => seat.seat_index === seatIndex);
-  if (!previousSeat || !nextSeat) return [];
-
-  const remainingPreviousCards = new Map();
-  for (const card of previousSeat.hand ?? []) {
-    const signature = allyCardSignature(card);
-    remainingPreviousCards.set(signature, (remainingPreviousCards.get(signature) ?? 0) + 1);
-  }
-
-  return (nextSeat.hand ?? []).flatMap((card) => {
-    const signature = allyCardSignature(card);
-    const remaining = remainingPreviousCards.get(signature) ?? 0;
-    if (remaining > 0) {
-      remainingPreviousCards.set(signature, remaining - 1);
-      return [];
-    }
-
-    return [{
-      type: card.type ?? 'ally',
-      race: card.race ?? null,
-      value: card.value ?? null,
-    }];
-  });
-}
-
-export function councilRacesReducedBetween(previousCouncil = {}, nextCouncil = {}) {
-  return Object.keys(previousCouncil ?? {}).filter(
-    (race) => Number(nextCouncil?.[race] ?? 0) < Number(previousCouncil?.[race] ?? 0),
-  );
-}
-
 const DEFAULT_SAMPLE_URLS = {
   pearlGain: '/audio/sfx/pearl-gain.ogg',
   resourceLoss: '/audio/sfx/resource-loss.ogg',
@@ -153,7 +116,6 @@ const DEFAULT_SAMPLE_URLS = {
   pieceLoss: '/audio/sfx/piece-loss.ogg',
   lordGain: '/audio/sfx/lord-gain.ogg',
   cardReveal: '/audio/sfx/card-reveal.ogg',
-  councilGain: '/audio/sfx/council-gain.ogg',
   turnChange: '/audio/sfx/turn-change.ogg',
 };
 
@@ -377,9 +339,18 @@ export function createGameSoundPlayer({
 
   function playMonsterEncounter() {
     safelyPlay((now) => {
-      noise({ at: now, duration: 0.52, volume: 0.024, cutoff: 430 });
-      tone({ from: 112, to: 54, at: now, duration: 0.5, volume: 0.035, type: 'sawtooth' });
-      tone({ from: 67, to: 43, at: now + 0.045, duration: 0.58, volume: 0.027, type: 'triangle' });
+      noise({
+        at: now,
+        duration: 0.16,
+        volume: 0.026,
+        cutoff: 3200,
+        toCutoff: 1050,
+        filterType: 'highpass',
+      });
+      noise({ at: now + 0.035, duration: 0.76, volume: 0.047, cutoff: 1350, toCutoff: 190 });
+      tone({ from: 195, to: 58, at: now + 0.025, duration: 0.72, volume: 0.052, type: 'sawtooth' });
+      tone({ from: 128, to: 42, at: now + 0.085, duration: 0.8, volume: 0.033, type: 'square' });
+      tone({ from: 255, to: 78, at: now + 0.16, duration: 0.51, volume: 0.021, type: 'triangle' });
     });
   }
 
@@ -545,9 +516,11 @@ export function createGameSoundPlayer({
   }
 
   function playCardReveal(kind = 'ally') {
+    if (kind === 'ally') return;
+
     if (playSample('cardReveal', {
-      volume: kind === 'lord' ? 0.3 : 0.25,
-      playbackRate: kind === 'lord' ? 0.82 : 1.08,
+      volume: 0.3,
+      playbackRate: 0.82,
     })) return;
 
     safelyPlay((now) => {
@@ -567,26 +540,7 @@ export function createGameSoundPlayer({
         toCutoff: 4200,
         filterType: 'highpass',
       });
-      if (kind === 'lord') {
-        tone({ from: 330, to: 440, at: now + 0.08, duration: 0.25, volume: 0.017, type: 'triangle' });
-      }
-    });
-  }
-
-  function playCouncilSupport(cardCount = 1) {
-    if (playSample('councilGain', {
-      volume: Math.min(0.42, 0.3 + Math.max(0, cardCount - 1) * 0.03),
-      playbackRate: cardCount > 1 ? 1.06 : 1,
-    })) return;
-
-    safelyPlay((now) => {
-      noise({ at: now, duration: 0.16, volume: 0.011, cutoff: 1200, toCutoff: 3600, filterType: 'highpass' });
-      noise({ at: now + 0.055, duration: 0.13, volume: 0.008, cutoff: 1650, toCutoff: 4200, filterType: 'highpass' });
-      tone({ from: 330, to: 440, at: now + 0.035, duration: 0.2, volume: 0.022, type: 'triangle' });
-      tone({ from: 494, to: 659, at: now + 0.105, duration: 0.25, volume: 0.018 });
-      if (cardCount > 1) {
-        tone({ from: 587, to: 784, at: now + 0.175, duration: 0.22, volume: 0.012, type: 'triangle' });
-      }
+      tone({ from: 330, to: 440, at: now + 0.08, duration: 0.25, volume: 0.017, type: 'triangle' });
     });
   }
 
@@ -637,7 +591,6 @@ export function createGameSoundPlayer({
     playLords,
     playLocations,
     playCardReveal,
-    playCouncilSupport,
     playTurnChange,
     setEffectsEnabled,
     setMusicEnabled,

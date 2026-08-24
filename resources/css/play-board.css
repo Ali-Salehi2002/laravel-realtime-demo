@@ -158,9 +158,6 @@
 .council-race b { font:9px var(--font-mono); }
 .council-race.selected { border-color: color-mix(in srgb,var(--race) 78%,#fff); background: color-mix(in srgb,var(--race) 13%,transparent); }
 .council-race:disabled { opacity: .38; cursor: not-allowed; }
-.exploration-council.council-giving { animation:council-glow .8s ease-out; }
-.council-race.council-stack-release { position:relative; animation:council-stack-release .68s ease-out; }
-.council-race.council-stack-release::after { content:""; position:absolute; inset:-4px; border:1px solid color-mix(in srgb,var(--race) 78%,#fff); border-radius:10px; pointer-events:none; animation:council-release-ring .72s ease-out forwards; }
 .council-race.crab, .support-grid .crab { --race: var(--race-crab); }
 .council-race.seahorse, .support-grid .seahorse { --race: var(--race-seahorse); }
 .council-race.jellyfish, .support-grid .jellyfish { --race: var(--race-jellyfish); }
@@ -259,9 +256,6 @@
 @keyframes monster-flash-defeated { 0% { opacity:0; transform:scale(1.3) rotate(-9deg); } 20%,54% { opacity:1; transform:scale(1) rotate(3deg); } 100% { opacity:0; transform:scale(.65) rotate(14deg); } }
 @keyframes monster-ring-encounter { 0% { opacity:0; transform:scale(.2); } 32% { opacity:.85; } 100% { opacity:0; transform:scale(1.8); } }
 @keyframes monster-ring-defeated { 0% { opacity:.9; transform:scale(.4); } 38% { opacity:.75; transform:scale(1); } 100% { opacity:0; transform:scale(2.25); } }
-@keyframes council-glow { 0%,100% { background:transparent; } 32% { background:radial-gradient(ellipse at center,rgba(77,229,208,.1),transparent 68%); } }
-@keyframes council-stack-release { 0% { transform:scale(1); filter:brightness(1); } 28% { transform:translateY(-3px) scale(1.12); filter:brightness(1.55); box-shadow:0 0 14px color-mix(in srgb,var(--race) 42%,transparent); } 58% { transform:translateY(1px) scale(.96); } 100% { transform:none; filter:brightness(1); } }
-@keyframes council-release-ring { 0% { opacity:.9; transform:scale(.72); } 100% { opacity:0; transform:scale(1.35); } }
 
 .action-panel { display:flex; flex-direction:column; gap:3px; overflow:visible; }
 .action-panel :deep(.primary-board-action) { width:100%; max-width:190px; min-height:42px; display:grid; grid-template-columns:24px minmax(0,1fr) auto; align-items:center; justify-self:start; gap:6px; padding:5px 8px; border:1px solid rgba(217,168,78,.44); border-radius:8px; background:linear-gradient(135deg,rgba(217,168,78,.13),rgba(217,168,78,.035)); color:var(--color-amber-bright); text-align:right; cursor:pointer; }
@@ -349,7 +343,6 @@
 .compact-player.pearl-lost { animation:pearl-panel-loss .8s ease-out; }
 .compact-player.monster-token-gained { animation:monster-token-panel-gain .82s ease-out; }
 .compact-player.monster-token-lost { animation:monster-token-panel-loss .82s ease-out; }
-.compact-player.council-ally-received { animation:council-player-receive .95s ease-out; }
 .player-stats { display: flex; align-items: center; justify-content: space-between; gap: 5px; margin-bottom: 5px; }
 .player-identity { min-width:0; max-width:58%; display:flex; align-items:center; gap:5px; }
 .player-identity > b { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:9px; }
@@ -404,10 +397,6 @@
 .location-change-burst { right:10px; bottom:8px; color:#92f2df; filter:drop-shadow(0 0 7px rgba(77,229,208,.62)); }
 .collection-change-burst.loss { color:#ed8178; filter:drop-shadow(0 0 5px rgba(196,66,60,.48)); }
 .collection-change-burst.swap { color:#f4ce7a; filter:drop-shadow(0 0 6px rgba(217,168,78,.55)); }
-.council-ally-burst { position:absolute; z-index:7; top:23px; right:9px; display:flex; align-items:center; gap:4px; direction:ltr; pointer-events:none; animation:council-ally-burst 1.38s cubic-bezier(.18,.7,.24,1) forwards; }
-.council-ally-burst svg { width:18px; height:18px; color:#8df2e5; filter:drop-shadow(0 0 7px rgba(77,229,208,.7)); }
-.council-ally-burst b { color:#e8fffb; font:800 12px/1 var(--font-mono); text-shadow:0 0 8px rgba(77,229,208,.78); }
-.council-ally-burst small { color:#8bbab5; font:700 8px var(--font-fa); }
 .compact-player :deep(.tableau) { width: 100%; height: 100%; min-height: 0; overflow: hidden; }
 
 @keyframes pearl-panel-gain { 0%,100% { background-color:rgba(2,12,17,.28); } 32% { background-color:rgba(119,221,210,.13); box-shadow:inset 0 0 18px rgba(176,255,246,.14),0 0 15px rgba(77,229,208,.18); } }
@@ -450,8 +439,6 @@
 @keyframes monster-token-icon-loss { 0% { transform:scale(1.12); } 44% { transform:scale(.78) rotate(-13deg); filter:brightness(.62) saturate(.65); } 100% { transform:scale(1); } }
 @keyframes monster-token-delta-gain { 0% { opacity:0; transform:translate(-50%,5px) scale(.7) rotate(-8deg); } 20%,62% { opacity:1; } 100% { opacity:0; transform:translate(-50%,-17px) scale(1.08) rotate(7deg); } }
 @keyframes monster-token-delta-loss { 0% { opacity:0; transform:translate(-50%,-6px) scale(1); } 20%,60% { opacity:1; } 100% { opacity:0; transform:translate(-50%,16px) scale(.68) rotate(-12deg); } }
-@keyframes council-player-receive { 0%,100% { background-color:rgba(2,12,17,.28); } 34% { border-color:rgba(117,239,224,.82); background-color:rgba(77,229,208,.09); box-shadow:inset 0 0 18px rgba(77,229,208,.13),0 0 14px rgba(77,229,208,.17); } }
-@keyframes council-ally-burst { 0% { opacity:0; transform:translateY(-9px) scale(.7); } 18% { opacity:1; transform:translateY(0) scale(1.08); } 66% { opacity:1; } 100% { opacity:0; transform:translateY(18px) scale(.92); } }
 
 .private-hand { grid-area:hand; display:grid; grid-template-rows:auto auto minmax(0,1fr); position:relative; overflow:hidden; border-color:rgba(217,168,78,.3); background:radial-gradient(circle at 50% 120%,rgba(217,168,78,.06),transparent 47%),rgba(2,12,17,.34); }
 .private-hand::before { background: linear-gradient(90deg,transparent,rgba(217,168,78,.7),transparent); }
@@ -699,11 +686,6 @@
   .monster-action-flash::before,
   .exploration-zone.monster-encounter-active,
   .exploration-zone.monster-defeated-active { animation:none !important; }
-  .exploration-council.council-giving,
-  .council-race.council-stack-release,
-  .council-race.council-stack-release::after,
-  .compact-player.council-ally-received,
-  .council-ally-burst,
   .key-change-burst,
   .collection-change-burst { animation:none !important; }
 }

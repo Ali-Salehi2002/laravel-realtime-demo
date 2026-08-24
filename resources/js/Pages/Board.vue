@@ -25,8 +25,6 @@ import { sortHand, isGroupStart } from '../cardSort';
 import { playerLogo } from '../playerLogos';
 import { loadAudioPreferences, saveAudioPreference } from '../audioPreferences';
 import {
-  allyCardsGainedBetween,
-  councilRacesReducedBetween,
   createGameSoundPlayer,
   keyChangesBetween,
   locationChangesBetween,
@@ -66,7 +64,6 @@ const lordFeedback = ref({});
 const locationFeedback = ref({});
 const monsterEvent = ref(null);
 const cardRevealEvent = ref(null);
-const councilEvent = ref(null);
 const effectsSoundEnabled = ref(true);
 const backgroundMusicEnabled = ref(true);
 const sortedHand = computed(() => sortHand(hand.value));
@@ -80,11 +77,9 @@ let echo;
 let toastTimer = null;
 let monsterEventTimer = null;
 let cardRevealEventTimer = null;
-let councilEventTimer = null;
 let pearlFeedbackId = 0;
 let seatFeedbackId = 0;
 let monsterFeedbackId = 0;
-let councilFeedbackId = 0;
 let latestStateEventSeq = null;
 let latestStateEventType = null;
 let statePoll = null;
@@ -432,37 +427,6 @@ function handleCardRevealEvent(nextState, lastEvent) {
   }
 }
 
-function handleCouncilEvent(previousState, nextState, lastEvent) {
-  const isSupportRequest = lastEvent?.type === 'support_requested';
-  const isApprenticeChoice = lastEvent?.type === 'ability_target_resolved'
-    && lastEvent.details?.ability_code === 'take_council_stack_to_hand';
-  if (!isSupportRequest && !isApprenticeChoice) return;
-
-  const actorSeat = lastEvent.actor_seat;
-  if (!Number.isInteger(actorSeat)) return;
-
-  const races = isSupportRequest && Array.isArray(lastEvent.details?.races)
-    ? lastEvent.details.races
-    : councilRacesReducedBetween(previousState?.board?.council, nextState?.board?.council);
-  const cards = allyCardsGainedBetween(
-    previousState?.seats_public,
-    nextState?.seats_public,
-    actorSeat,
-  );
-  if (!races.length || !cards.length) return;
-
-  const id = ++councilFeedbackId;
-  councilEvent.value = { id, actorSeat, races, cards, count: cards.length };
-  clearTimeout(councilEventTimer);
-  councilEventTimer = setTimeout(() => {
-    if (councilEvent.value?.id === id) councilEvent.value = null;
-  }, 1450);
-
-  if (effectsSoundEnabled.value && document.visibilityState !== 'hidden') {
-    gameSound.playCouncilSupport(cards.length);
-  }
-}
-
 function applyRealtimeState(nextState, lastEvent) {
   const previousState = state.value;
   const previousSeats = previousState?.seats_public;
@@ -485,7 +449,6 @@ function applyRealtimeState(nextState, lastEvent) {
   showLocationFeedback(locationChanges);
   handleMonsterEvent(nextState, lastEvent);
   handleCardRevealEvent(nextState, lastEvent);
-  handleCouncilEvent(previousState, nextState, lastEvent);
   if (
     turnChanged
     && gameStatus.value !== 'finished'
@@ -602,7 +565,6 @@ onUnmounted(() => {
   locationFeedbackTimers.clear();
   clearTimeout(monsterEventTimer);
   clearTimeout(cardRevealEventTimer);
-  clearTimeout(councilEventTimer);
   gameSound.dispose();
   realtime.value = null;
   echo?.disconnect();
@@ -865,14 +827,13 @@ async function doRequestSupport(race) {
               </div>
             </div>
           </div>
-          <div class="exploration-council" :class="{ 'council-giving': councilEvent }">
+          <div class="exploration-council">
             <span class="council-label"><b>شورا</b></span>
             <div class="council-stack">
               <button
-                v-for="race in RACES" :key="`${race}-${councilEvent?.races.includes(race) ? councilEvent.id : 'steady'}`"
+                v-for="race in RACES" :key="race"
                 class="council-race" :class="[race, {
                   selected: selectedSupportRaces.includes(race),
-                  'council-stack-release': councilEvent?.races.includes(race),
                 }]"
                 :disabled="!availableCouncilRaces.includes(race) || !isMyTurn"
                 @click="toggleSupportRace(race)"
@@ -932,7 +893,6 @@ async function doRequestSupport(race) {
               'pearl-lost': pearlFeedbackFor(seatPublic.seat_index)?.delta < 0,
               'monster-token-gained': monsterTokenFeedbackFor(seatPublic.seat_index)?.delta > 0,
               'monster-token-lost': monsterTokenFeedbackFor(seatPublic.seat_index)?.delta < 0,
-              'council-ally-received': councilEvent?.actorSeat === seatPublic.seat_index,
             }"
             @click="expandedSeat = seatPublic.seat_index"
           >
@@ -1021,20 +981,8 @@ async function doRequestSupport(race) {
               <Icon icon="mdi:map-marker-radius" aria-hidden="true" />
               <b>{{ collectionChangeSymbol(locationFeedbackFor(seatPublic.seat_index)) }}</b>
             </span>
-            <span
-              v-if="councilEvent?.actorSeat === seatPublic.seat_index"
-              :key="councilEvent.id"
-              class="council-ally-burst"
-              role="status"
-              :aria-label="`${seatLabel(seatPublic.seat_index)} ${councilEvent.count} هم‌پیمان از شورا گرفت`"
-            >
-              <Icon icon="mdi:cards-outline" aria-hidden="true" />
-              <b>+{{ councilEvent.count }}</b>
-              <small>شورا</small>
-            </span>
             <PlayerTableau
               :seatPublic="seatPublic" :lordDefs="lordDefs" :locationDefs="locationDefs"
-              :councilGain="councilEvent?.actorSeat === seatPublic.seat_index ? councilEvent : null"
               :lordChange="lordFeedbackFor(seatPublic.seat_index)"
               :locationChange="locationFeedbackFor(seatPublic.seat_index)"
               @zoom-lord="openLordZoom" @zoom-location="zoomLocationSlug = $event"

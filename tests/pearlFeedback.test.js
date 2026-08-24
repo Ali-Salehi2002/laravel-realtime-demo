@@ -2,8 +2,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  allyCardsGainedBetween,
-  councilRacesReducedBetween,
   createGameSoundPlayer,
   keyChangesBetween,
   locationChangesBetween,
@@ -155,36 +153,6 @@ test('locationChangesBetween handles tile gains and losses', () => {
   );
 });
 
-test('allyCardsGainedBetween reports only cards newly added to one player hand', () => {
-  const gained = allyCardsGainedBetween(
-    [{ seat_index: 1, hand: [{ type: 'ally', race: 'crab', value: 2 }] }],
-    [{
-      seat_index: 1,
-      hand: [
-        { type: 'ally', race: 'crab', value: 2 },
-        { type: 'ally', race: 'crab', value: 2 },
-        { type: 'ally', race: 'crab', value: 4 },
-      ],
-    }],
-    1,
-  );
-
-  assert.deepEqual(gained, [
-    { type: 'ally', race: 'crab', value: 2 },
-    { type: 'ally', race: 'crab', value: 4 },
-  ]);
-});
-
-test('councilRacesReducedBetween reports stacks that lost allies', () => {
-  assert.deepEqual(
-    councilRacesReducedBetween(
-      { crab: 2, octopus: 1, jellyfish: 0 },
-      { crab: 0, octopus: 1, jellyfish: 0 },
-    ),
-    ['crab'],
-  );
-});
-
 test('game sound player loops music and mutes music and effects independently', async (t) => {
   const sources = [];
   let contextClosed = false;
@@ -227,7 +195,10 @@ test('game sound player loops music and mutes music and effects independently', 
   t.after(() => { globalThis.AudioContext = originalAudioContext; });
 
   const player = createGameSoundPlayer({
-    sampleUrls: { turnChange: '/turn-change.ogg' },
+    sampleUrls: {
+      turnChange: '/turn-change.ogg',
+      cardReveal: '/card-reveal.ogg',
+    },
     musicUrl: '/background.ogg',
     fetchAudio: async () => ({
       ok: true,
@@ -249,11 +220,17 @@ test('game sound player loops music and mutes music and effects independently', 
   assert.equal(sources.length, 2);
   assert.equal(sources[1].loop, false);
 
+  player.playCardReveal('ally');
+  assert.equal(sources.length, 2);
+
+  player.playCardReveal('lord');
+  assert.equal(sources.length, 3);
+
   player.setMusicEnabled(false);
   assert.equal(sources[0].stopped, true);
   player.setMusicEnabled(true);
-  assert.equal(sources.length, 3);
-  assert.equal(sources[2].loop, true);
+  assert.equal(sources.length, 4);
+  assert.equal(sources[3].loop, true);
 
   player.dispose();
   await new Promise((resolve) => setImmediate(resolve));
