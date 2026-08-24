@@ -1130,9 +1130,6 @@ async function doRequestSupport(race) {
       :seatNames="seatNames"
       :room-code="roomCode"
       :my-seat="mySeat"
-      :can-undo="Boolean(mySeat) && canUndo && !state.undo_request"
-      :undo-steps-available="undoStepsAvailable ?? 0"
-      @undo="proposeUndo"
     />
     <GameHistoryPanel
       :open="historyOpen"
