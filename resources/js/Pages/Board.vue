@@ -717,9 +717,115 @@ async function doRequestSupport(race) {
 
     <section class="play-workspace" :class="{ spectator: !mySeat }">
       <aside class="play-rail play-left">
-        <section class="play-panel threat-panel">
-          <header><b>هیولا</b></header>
-          <ThreatGauge :position="state.board.threat_track_position" />
+        <section class="play-panel players-deck">
+          <header><span><b>بازیکنان</b><small>برای دیدن هم‌پیمانان معتمد کلیک کنید</small></span></header>
+          <div class="player-grid">
+            <button
+              v-for="seatPublic in state.seats_public" :key="seatPublic.seat_index"
+              class="compact-player"
+              :class="{
+                active: seatPublic.seat_index === activeSeatIndex,
+                mine: mySeat?.seatIndex === seatPublic.seat_index,
+                'pearl-gained': pearlFeedbackFor(seatPublic.seat_index)?.delta > 0,
+                'pearl-lost': pearlFeedbackFor(seatPublic.seat_index)?.delta < 0,
+                'monster-token-gained': monsterTokenFeedbackFor(seatPublic.seat_index)?.delta > 0,
+                'monster-token-lost': monsterTokenFeedbackFor(seatPublic.seat_index)?.delta < 0,
+              }"
+              @click="expandedSeat = seatPublic.seat_index"
+            >
+              <div class="player-stats">
+                <div class="player-identity">
+                  <span
+                    class="player-logo"
+                    :class="playerLogo(seatPublic.logo, seatPublic.seat_index).value"
+                    :title="playerLogo(seatPublic.logo, seatPublic.seat_index).label"
+                  >
+                    <Icon :icon="playerLogo(seatPublic.logo, seatPublic.seat_index).icon" aria-hidden="true" />
+                  </span>
+                  <b>{{ seatLabel(seatPublic.seat_index) }}</b>
+                </div>
+                <span class="player-resources" :aria-label="`مروارید ${seatPublic.pearls}، کلید ${totalKeys(seatPublic)}، نشان هیولا ${seatPublic.monster_tokens_held ?? 0}`">
+                  <span
+                    class="player-pearl-stat"
+                    :key="pearlFeedbackFor(seatPublic.seat_index)?.id ?? `pearl-${seatPublic.seat_index}`"
+                  ><i class="pearl-dot" aria-hidden="true" />{{ seatPublic.pearls }}</span>
+                  <span
+                    class="player-key-stat"
+                    :class="{
+                      gained: keyFeedbackFor(seatPublic.seat_index)?.delta > 0,
+                      lost: keyFeedbackFor(seatPublic.seat_index)?.delta < 0,
+                    }"
+                    :key="keyFeedbackFor(seatPublic.seat_index)?.id ?? `key-${seatPublic.seat_index}`"
+                  ><Icon icon="mdi:key" aria-hidden="true" />{{ totalKeys(seatPublic) }}</span>
+                  <span
+                    class="player-token-stat"
+                    :key="monsterTokenFeedbackFor(seatPublic.seat_index)?.id ?? `monster-token-${seatPublic.seat_index}`"
+                  ><Icon class="player-token-icon" icon="mdi:hexagon-slice-6" aria-hidden="true" />{{ seatPublic.monster_tokens_held ?? 0 }}</span>
+                </span>
+              </div>
+              <span
+                v-if="pearlFeedbackFor(seatPublic.seat_index)"
+                :key="pearlFeedbackFor(seatPublic.seat_index).id"
+                class="pearl-change-burst"
+                :class="pearlFeedbackFor(seatPublic.seat_index).delta > 0 ? 'gain' : 'loss'"
+                role="status"
+                :aria-label="pearlChangeLabel(pearlFeedbackFor(seatPublic.seat_index))"
+              >
+                <i class="pearl-burst-orb" aria-hidden="true" />
+                <b>{{ signedResourceDelta(pearlFeedbackFor(seatPublic.seat_index)) }}</b>
+              </span>
+              <span
+                v-if="monsterTokenFeedbackFor(seatPublic.seat_index)"
+                :key="monsterTokenFeedbackFor(seatPublic.seat_index).id"
+                class="monster-token-change-burst"
+                :class="monsterTokenFeedbackFor(seatPublic.seat_index).delta > 0 ? 'gain' : 'loss'"
+                role="status"
+                :aria-label="monsterTokenChangeLabel(monsterTokenFeedbackFor(seatPublic.seat_index))"
+              >
+                <Icon icon="mdi:hexagon-slice-6" aria-hidden="true" />
+                <b>{{ signedResourceDelta(monsterTokenFeedbackFor(seatPublic.seat_index)) }}</b>
+              </span>
+              <span
+                v-if="keyFeedbackFor(seatPublic.seat_index)"
+                :key="keyFeedbackFor(seatPublic.seat_index).id"
+                class="key-change-burst"
+                :class="keyFeedbackFor(seatPublic.seat_index).delta > 0 ? 'gain' : 'loss'"
+                role="status"
+                :aria-label="keyChangeLabel(keyFeedbackFor(seatPublic.seat_index))"
+              >
+                <Icon icon="mdi:key" aria-hidden="true" />
+                <b>{{ signedResourceDelta(keyFeedbackFor(seatPublic.seat_index)) }}</b>
+              </span>
+              <span
+                v-if="lordFeedbackFor(seatPublic.seat_index)"
+                :key="lordFeedbackFor(seatPublic.seat_index).id"
+                class="collection-change-burst lord-change-burst"
+                :class="collectionChangeKind(lordFeedbackFor(seatPublic.seat_index))"
+                role="status"
+                :aria-label="collectionChangeLabel(lordFeedbackFor(seatPublic.seat_index), 'لرد')"
+              >
+                <Icon icon="mdi:crown" aria-hidden="true" />
+                <b>{{ collectionChangeSymbol(lordFeedbackFor(seatPublic.seat_index)) }}</b>
+              </span>
+              <span
+                v-if="locationFeedbackFor(seatPublic.seat_index)"
+                :key="locationFeedbackFor(seatPublic.seat_index).id"
+                class="collection-change-burst location-change-burst"
+                :class="collectionChangeKind(locationFeedbackFor(seatPublic.seat_index))"
+                role="status"
+                :aria-label="collectionChangeLabel(locationFeedbackFor(seatPublic.seat_index), 'منطقه')"
+              >
+                <Icon icon="mdi:map-marker-radius" aria-hidden="true" />
+                <b>{{ collectionChangeSymbol(locationFeedbackFor(seatPublic.seat_index)) }}</b>
+              </span>
+              <PlayerTableau
+                :seatPublic="seatPublic" :lordDefs="lordDefs" :locationDefs="locationDefs"
+                :lordChange="lordFeedbackFor(seatPublic.seat_index)"
+                :locationChange="locationFeedbackFor(seatPublic.seat_index)"
+                @zoom-lord="openLordZoom" @zoom-location="zoomLocationSlug = $event"
+              />
+            </button>
+          </div>
         </section>
 
         <section class="play-panel locations-panel">
@@ -747,6 +853,11 @@ async function doRequestSupport(race) {
       </aside>
 
       <section class="play-center">
+        <section class="play-panel threat-panel">
+          <header><b>هیولا</b></header>
+          <ThreatGauge :position="state.board.threat_track_position" />
+        </section>
+
         <section class="play-panel board-zone court-zone">
           <header class="zone-heading">
             <div><span class="zone-mark">♛</span><b>لردها</b></div>
@@ -880,117 +991,6 @@ async function doRequestSupport(race) {
     </aside>
 
     <section class="play-lower" :class="{ spectator: !mySeat }">
-      <section class="play-panel players-deck">
-        <header><span><b>بازیکنان</b><small>برای دیدن هم‌پیمانان معتمد کلیک کنید</small></span></header>
-        <div class="player-grid">
-          <button
-            v-for="seatPublic in state.seats_public" :key="seatPublic.seat_index"
-            class="compact-player"
-            :class="{
-              active: seatPublic.seat_index === activeSeatIndex,
-              mine: mySeat?.seatIndex === seatPublic.seat_index,
-              'pearl-gained': pearlFeedbackFor(seatPublic.seat_index)?.delta > 0,
-              'pearl-lost': pearlFeedbackFor(seatPublic.seat_index)?.delta < 0,
-              'monster-token-gained': monsterTokenFeedbackFor(seatPublic.seat_index)?.delta > 0,
-              'monster-token-lost': monsterTokenFeedbackFor(seatPublic.seat_index)?.delta < 0,
-            }"
-            @click="expandedSeat = seatPublic.seat_index"
-          >
-            <div class="player-stats">
-              <div class="player-identity">
-                <span
-                  class="player-logo"
-                  :class="playerLogo(seatPublic.logo, seatPublic.seat_index).value"
-                  :title="playerLogo(seatPublic.logo, seatPublic.seat_index).label"
-                >
-                  <Icon :icon="playerLogo(seatPublic.logo, seatPublic.seat_index).icon" aria-hidden="true" />
-                </span>
-                <b>{{ seatLabel(seatPublic.seat_index) }}</b>
-              </div>
-              <span class="player-resources" :aria-label="`مروارید ${seatPublic.pearls}، کلید ${totalKeys(seatPublic)}، نشان هیولا ${seatPublic.monster_tokens_held ?? 0}`">
-                <span
-                  class="player-pearl-stat"
-                  :key="pearlFeedbackFor(seatPublic.seat_index)?.id ?? `pearl-${seatPublic.seat_index}`"
-                ><i class="pearl-dot" aria-hidden="true" />{{ seatPublic.pearls }}</span>
-                <span
-                  class="player-key-stat"
-                  :class="{
-                    gained: keyFeedbackFor(seatPublic.seat_index)?.delta > 0,
-                    lost: keyFeedbackFor(seatPublic.seat_index)?.delta < 0,
-                  }"
-                  :key="keyFeedbackFor(seatPublic.seat_index)?.id ?? `key-${seatPublic.seat_index}`"
-                ><Icon icon="mdi:key" aria-hidden="true" />{{ totalKeys(seatPublic) }}</span>
-                <span
-                  class="player-token-stat"
-                  :key="monsterTokenFeedbackFor(seatPublic.seat_index)?.id ?? `monster-token-${seatPublic.seat_index}`"
-                ><Icon class="player-token-icon" icon="mdi:hexagon-slice-6" aria-hidden="true" />{{ seatPublic.monster_tokens_held ?? 0 }}</span>
-              </span>
-            </div>
-            <span
-              v-if="pearlFeedbackFor(seatPublic.seat_index)"
-              :key="pearlFeedbackFor(seatPublic.seat_index).id"
-              class="pearl-change-burst"
-              :class="pearlFeedbackFor(seatPublic.seat_index).delta > 0 ? 'gain' : 'loss'"
-              role="status"
-              :aria-label="pearlChangeLabel(pearlFeedbackFor(seatPublic.seat_index))"
-            >
-              <i class="pearl-burst-orb" aria-hidden="true" />
-              <b>{{ signedResourceDelta(pearlFeedbackFor(seatPublic.seat_index)) }}</b>
-            </span>
-            <span
-              v-if="monsterTokenFeedbackFor(seatPublic.seat_index)"
-              :key="monsterTokenFeedbackFor(seatPublic.seat_index).id"
-              class="monster-token-change-burst"
-              :class="monsterTokenFeedbackFor(seatPublic.seat_index).delta > 0 ? 'gain' : 'loss'"
-              role="status"
-              :aria-label="monsterTokenChangeLabel(monsterTokenFeedbackFor(seatPublic.seat_index))"
-            >
-              <Icon icon="mdi:hexagon-slice-6" aria-hidden="true" />
-              <b>{{ signedResourceDelta(monsterTokenFeedbackFor(seatPublic.seat_index)) }}</b>
-            </span>
-            <span
-              v-if="keyFeedbackFor(seatPublic.seat_index)"
-              :key="keyFeedbackFor(seatPublic.seat_index).id"
-              class="key-change-burst"
-              :class="keyFeedbackFor(seatPublic.seat_index).delta > 0 ? 'gain' : 'loss'"
-              role="status"
-              :aria-label="keyChangeLabel(keyFeedbackFor(seatPublic.seat_index))"
-            >
-              <Icon icon="mdi:key" aria-hidden="true" />
-              <b>{{ signedResourceDelta(keyFeedbackFor(seatPublic.seat_index)) }}</b>
-            </span>
-            <span
-              v-if="lordFeedbackFor(seatPublic.seat_index)"
-              :key="lordFeedbackFor(seatPublic.seat_index).id"
-              class="collection-change-burst lord-change-burst"
-              :class="collectionChangeKind(lordFeedbackFor(seatPublic.seat_index))"
-              role="status"
-              :aria-label="collectionChangeLabel(lordFeedbackFor(seatPublic.seat_index), 'لرد')"
-            >
-              <Icon icon="mdi:crown" aria-hidden="true" />
-              <b>{{ collectionChangeSymbol(lordFeedbackFor(seatPublic.seat_index)) }}</b>
-            </span>
-            <span
-              v-if="locationFeedbackFor(seatPublic.seat_index)"
-              :key="locationFeedbackFor(seatPublic.seat_index).id"
-              class="collection-change-burst location-change-burst"
-              :class="collectionChangeKind(locationFeedbackFor(seatPublic.seat_index))"
-              role="status"
-              :aria-label="collectionChangeLabel(locationFeedbackFor(seatPublic.seat_index), 'منطقه')"
-            >
-              <Icon icon="mdi:map-marker-radius" aria-hidden="true" />
-              <b>{{ collectionChangeSymbol(locationFeedbackFor(seatPublic.seat_index)) }}</b>
-            </span>
-            <PlayerTableau
-              :seatPublic="seatPublic" :lordDefs="lordDefs" :locationDefs="locationDefs"
-              :lordChange="lordFeedbackFor(seatPublic.seat_index)"
-              :locationChange="locationFeedbackFor(seatPublic.seat_index)"
-              @zoom-lord="openLordZoom" @zoom-location="zoomLocationSlug = $event"
-            />
-          </button>
-        </div>
-      </section>
-
       <section v-if="mySeat" class="play-panel private-hand">
         <div class="hand-control-row">
           <section class="hand-actions action-panel">
