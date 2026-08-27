@@ -23,3 +23,15 @@ Broadcast::channel('games.{roomCode}.voice', function (GameSeat $user, string $r
         'logo' => $user->logo,
     ];
 });
+
+Broadcast::channel('games.{roomCode}.presence', function (GameSeat $user, string $roomCode) {
+    if ($user->game?->room_code !== $roomCode) {
+        return false;
+    }
+
+    return [
+        'seat_index' => $user->seat_index,
+        'display_name' => $user->display_name,
+        'logo' => $user->logo,
+    ];
+});

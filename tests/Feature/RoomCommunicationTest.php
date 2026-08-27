@@ -249,6 +249,39 @@ class RoomCommunicationTest extends TestCase
         }
     }
 
+    public function test_room_presence_exposes_the_authenticated_seat_identity(): void
+    {
+        $response = $this->withHeaders([
+            'X-Room-Code' => $this->game->room_code,
+            'X-Seat-Index' => '0',
+            'X-Rejoin-Token' => $this->aliceToken,
+        ])->postJson('/broadcasting/auth', [
+            'socket_id' => '1234.5678',
+            'channel_name' => 'presence-games.CHAT01.presence',
+        ]);
+
+        $response
+            ->assertOk()
+            ->assertJsonStructure(['auth', 'channel_data']);
+
+        $channelData = json_decode($response->json('channel_data'), true, flags: JSON_THROW_ON_ERROR);
+        $this->assertSame(0, $channelData['user_info']['seat_index']);
+        $this->assertSame('Alice', $channelData['user_info']['display_name']);
+        $this->assertSame('octopus', $channelData['user_info']['logo']);
+    }
+
+    public function test_room_presence_rejects_a_seat_from_another_room(): void
+    {
+        $this->withHeaders([
+            'X-Room-Code' => $this->game->room_code,
+            'X-Seat-Index' => '0',
+            'X-Rejoin-Token' => $this->aliceToken,
+        ])->postJson('/broadcasting/auth', [
+            'socket_id' => '1234.5678',
+            'channel_name' => 'presence-games.OTHER01.presence',
+        ])->assertForbidden();
+    }
+
     public function test_voice_signaling_rejects_an_invalid_target(): void
     {
         Event::fake([VoiceSignalSent::class]);

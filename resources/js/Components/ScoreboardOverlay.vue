@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue';
 import { Link, router } from '@inertiajs/vue3';
 import { Icon } from '@iconify/vue';
+import PostGameChronicle from './PostGameChronicle.vue';
 
 const props = defineProps({
   finalScores: { type: Object, required: true },
@@ -12,6 +13,7 @@ const props = defineProps({
 });
 
 const expandedSeat = ref(null);
+const activeView = ref('scores');
 const restartBusy = ref(false);
 const restartError = ref('');
 
@@ -98,29 +100,69 @@ function restartGame() {
       <header class="score-hero">
         <div class="title-block">
           <span class="trophy-mark" aria-hidden="true">
-            <Icon icon="mdi:trophy-variant-outline" />
+            <Icon icon="mdi:chart-box-outline" />
           </span>
           <div>
-            <p class="score-eyebrow">پایان بازی</p>
-            <h1>جدول امتیازات</h1>
-            <p>برای دیدن جزئیات محاسبهٔ امتیاز، ردیف هر بازیکن را انتخاب کنید.</p>
+            <p class="score-eyebrow">نتیجه</p>
+            <h1>پایان بازی</h1>
           </div>
         </div>
 
         <div v-if="winnerRow" class="winner-summary">
-          <span class="winner-crown"><Icon icon="mdi:crown" /></span>
+          <span class="winner-crown"><Icon icon="mdi:crown-outline" /></span>
           <span class="winner-copy">
-            <small>برندهٔ بازی</small>
             <strong>{{ seatLabel(winnerRow.seatIndex) }}</strong>
           </span>
           <span class="winner-score">
-            <b>{{ scoreValue(winnerRow.total) }}</b>
-            <small>امتیاز</small>
+            <b>{{ scoreValue(winnerRow.total) }} <small>امتیاز</small></b>
           </span>
         </div>
       </header>
 
-      <div class="table-scroll">
+      <nav class="result-tabs" role="tablist" aria-label="نمایش نتیجهٔ بازی">
+        <button
+          id="chronicle-tab"
+          type="button"
+          role="tab"
+          :aria-selected="activeView === 'chronicle'"
+          aria-controls="chronicle-panel"
+          :class="{ selected: activeView === 'chronicle' }"
+          @click="activeView = 'chronicle'"
+        >
+          <Icon icon="mdi:view-dashboard-outline" />
+          خلاصه
+        </button>
+        <button
+          id="scores-tab"
+          type="button"
+          role="tab"
+          :aria-selected="activeView === 'scores'"
+          aria-controls="scores-panel"
+          :class="{ selected: activeView === 'scores' }"
+          @click="activeView = 'scores'"
+        >
+          <Icon icon="mdi:podium" />
+          امتیازات
+        </button>
+      </nav>
+
+      <PostGameChronicle
+        v-if="activeView === 'chronicle'"
+        id="chronicle-panel"
+        role="tabpanel"
+        aria-labelledby="chronicle-tab"
+        :final-scores="finalScores"
+        :winner-seat="winnerSeat"
+        :seat-names="seatNames"
+      />
+
+      <div
+        v-else
+        id="scores-panel"
+        class="table-scroll"
+        role="tabpanel"
+        aria-labelledby="scores-tab"
+      >
         <table class="ledger">
           <colgroup>
             <col class="rank-column">
@@ -339,22 +381,27 @@ function restartGame() {
 .overlay-backdrop { position:fixed; inset:0; z-index:100; display:flex; align-items:center; justify-content:center; padding:clamp(10px,3vw,36px); background:radial-gradient(circle at 50% 0,rgba(28,91,95,.22),transparent 42%),rgba(0,7,11,.92); backdrop-filter:blur(14px); }
 .overlay-panel { position:relative; overflow:auto; width:min(96vw,1120px); max-height:calc(100dvh - 20px); padding:clamp(1.15rem,3vw,2.25rem); border:1px solid rgba(77,229,208,.42); border-radius:18px; background:linear-gradient(145deg,rgba(255,255,255,.035),transparent 28%),linear-gradient(155deg,rgba(10,34,43,.99),rgba(2,11,16,.99)); box-shadow:0 30px 90px rgba(0,0,0,.72),inset 0 1px rgba(255,255,255,.035); font-family:var(--font-fa); text-align:center; overscroll-behavior:contain; }
 .overlay-panel::before { content:""; position:absolute; top:-1px; right:18%; left:18%; height:1px; background:linear-gradient(90deg,transparent,var(--color-amber),transparent); }
-.score-hero { display:flex; align-items:center; justify-content:space-between; gap:clamp(1.25rem,3vw,2.5rem); margin-bottom:1.5rem; text-align:right; }
+.score-hero { display:flex; align-items:center; justify-content:space-between; gap:clamp(1.25rem,3vw,2.5rem); margin-bottom:1rem; text-align:right; }
 .title-block { display:flex; flex:1 1 auto; align-items:center; gap:1rem; min-width:0; }
 .title-block > div { min-width:0; }
-.trophy-mark { display:grid; flex:0 0 auto; place-items:center; width:54px; height:54px; border:1px solid rgba(218,166,76,.42); border-radius:16px; color:var(--color-amber); background:linear-gradient(145deg,rgba(218,166,76,.18),rgba(218,166,76,.035)); box-shadow:inset 0 1px rgba(255,255,255,.08),0 10px 28px rgba(0,0,0,.24); }
-.trophy-mark svg { width:29px; height:29px; }
+.trophy-mark { display:grid; flex:0 0 auto; place-items:center; width:44px; height:44px; border:1px solid rgba(104,151,151,.3); border-radius:12px; color:#89aaa8; background:rgba(77,229,208,.035); }
+.trophy-mark svg { width:23px; height:23px; }
 .score-eyebrow { margin:0 0 .1rem; color:var(--color-teal); font-size:.68rem; letter-spacing:.12em; }
 .title-block h1 { margin:0; color:var(--color-pearl); font-family:var(--font-display); font-size:clamp(1.35rem,3vw,1.85rem); font-weight:700; line-height:1.35; }
-.title-block p:last-child { max-width:590px; margin:.35rem 0 0; color:var(--color-pearl-dim); font-size:.76rem; line-height:1.8; }
-.winner-summary { display:grid; flex:0 0 auto; grid-template-columns:36px minmax(0,1fr) auto; align-items:center; gap:.75rem; min-width:250px; padding:.7rem .8rem; border:1px solid rgba(218,166,76,.38); border-radius:12px; background:linear-gradient(115deg,rgba(218,166,76,.16),rgba(218,166,76,.035)); }
-.winner-crown { display:grid; flex:0 0 auto; place-items:center; width:34px; height:34px; border-radius:50%; color:#171005; background:linear-gradient(145deg,#f5d987,#b77d2f); }
-.winner-crown svg { width:19px; }
+.winner-summary { display:grid; flex:0 0 auto; grid-template-columns:24px minmax(0,1fr) auto; align-items:center; gap:.55rem; min-width:210px; padding:.55rem .7rem; border:1px solid rgba(104,151,151,.28); border-radius:9px; background:rgba(7,27,34,.58); }
+.winner-crown { display:grid; flex:0 0 auto; place-items:center; width:24px; height:24px; color:#bfa665; }
+.winner-crown svg { width:17px; }
 .winner-copy { display:grid; min-width:0; text-align:right; }
-.winner-copy small,.winner-score small { color:#a89470; font-size:.61rem; }
-.winner-copy strong { overflow:hidden; color:#f6e1aa; font-size:.83rem; text-overflow:ellipsis; white-space:nowrap; }
-.winner-score { display:grid; min-width:48px; padding-right:.75rem; border-right:1px solid rgba(218,166,76,.25); text-align:center; font-variant-numeric:tabular-nums; }
-.winner-score b { color:var(--color-amber); font-family:var(--font-mono); font-size:1.15rem; line-height:1.05; }
+.winner-copy strong { overflow:hidden; color:#d9e5e2; font-size:.78rem; text-overflow:ellipsis; white-space:nowrap; }
+.winner-score { display:grid; min-width:64px; padding-right:.65rem; border-right:1px solid rgba(104,151,151,.2); text-align:center; font-variant-numeric:tabular-nums; }
+.winner-score b { color:#bba76f; font-family:var(--font-mono); font-size:.86rem; line-height:1.1; white-space:nowrap; }
+.winner-score small { color:#778d8d; font-family:var(--font-fa); font-size:.55rem; font-weight:400; }
+.result-tabs { width:fit-content; display:flex; gap:.3rem; margin:0 auto 1rem; padding:.28rem; border:1px solid rgba(70,128,132,.28); border-radius:10px; background:rgba(1,9,13,.52); }
+.result-tabs button { min-height:35px; display:inline-flex; align-items:center; justify-content:center; gap:.38rem; padding:.42rem .8rem; border:1px solid transparent; border-radius:7px; color:#708d90; background:transparent; font-family:var(--font-fa); font-size:.68rem; cursor:pointer; }
+.result-tabs button svg { width:15px; }
+.result-tabs button:hover { color:#b8ceca; }
+.result-tabs button.selected { border-color:rgba(77,229,208,.38); color:var(--color-teal); background:rgba(77,229,208,.08); box-shadow:inset 0 1px rgba(255,255,255,.035); }
+.result-tabs button:focus-visible { outline:2px solid var(--color-teal); outline-offset:2px; }
 .table-scroll { overflow-x:auto; border:1px solid rgba(70,128,132,.28); border-radius:12px; background:rgba(1,9,13,.46); scrollbar-color:rgba(77,229,208,.35) transparent; scrollbar-width:thin; }
 .ledger { width:100%; min-width:920px; table-layout:fixed; border-collapse:separate; border-spacing:0; font-family:var(--font-mono); font-size:.82rem; font-variant-numeric:tabular-nums; }
 .rank-column { width:64px; }

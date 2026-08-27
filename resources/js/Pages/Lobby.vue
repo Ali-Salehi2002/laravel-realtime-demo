@@ -5,6 +5,7 @@ import { ref, onMounted, onUnmounted, computed, watch } from 'vue';
 import { Icon } from '@iconify/vue';
 import { makeEcho } from '../echo';
 import { PLAYER_LOGOS, playerLogo } from '../playerLogos';
+import { joinRoomPresence } from '../roomPresence';
 import { findMySeat, normalizeSeatIdentity, seatIdentityFromPage } from '../seatIdentity';
 
 const props = defineProps({
@@ -32,9 +33,16 @@ const selectedLordSlugs = ref([]);
 const draftLordSlugs = ref([]);
 const lordSearch = ref('');
 const lordGuildFilter = ref('all');
+const onlineSeatIndexes = ref([]);
+const reconnectedSeatIndexes = ref([]);
+const presenceReady = ref(false);
 let echo;
+let presence;
 let statusPoll;
 let enteringGame = false;
+let pageMounted = false;
+const disconnectedPresenceSeats = new Set();
+const reconnectTimers = new Map();
 
 const logoOptions = PLAYER_LOGOS;
 const claimedCount = computed(() => liveSeats.value.filter((seat) => seat.claimed).length);
@@ -70,6 +78,92 @@ const startedStatuses = new Set(['active', 'final_round', 'finished']);
 
 function gameHasStarted(status) {
   return startedStatuses.has(status);
+}
+
+function isSeatOnline(seatIndex) {
+  return onlineSeatIndexes.value.includes(Number(seatIndex));
+}
+
+function addOnlineSeat(seatIndex) {
+  onlineSeatIndexes.value = [...new Set([...onlineSeatIndexes.value, Number(seatIndex)])]
+    .sort((left, right) => left - right);
+}
+
+function removeOnlineSeat(seatIndex) {
+  onlineSeatIndexes.value = onlineSeatIndexes.value.filter((item) => item !== Number(seatIndex));
+}
+
+function markSeatReconnected(seatIndex) {
+  const normalized = Number(seatIndex);
+  reconnectedSeatIndexes.value = [...new Set([...reconnectedSeatIndexes.value, normalized])];
+  window.clearTimeout(reconnectTimers.get(normalized));
+  reconnectTimers.set(normalized, window.setTimeout(() => {
+    reconnectedSeatIndexes.value = reconnectedSeatIndexes.value.filter((item) => item !== normalized);
+    reconnectTimers.delete(normalized);
+  }, 3200));
+}
+
+function seatPresenceLabel(seat) {
+  if (!seat.claimed) return 'در انتظار';
+  if (!mySeat.value || !presenceReady.value) {
+    return mySeat.value?.seatIndex === seat.seat_index ? 'جایگاه شما' : 'آماده';
+  }
+  if (reconnectedSeatIndexes.value.includes(seat.seat_index)) return 'دوباره متصل شد';
+  if (isSeatOnline(seat.seat_index)) {
+    return mySeat.value.seatIndex === seat.seat_index ? 'جایگاه شما · متصل' : 'متصل';
+  }
+  return 'ارتباط قطع است';
+}
+
+function bindRealtime() {
+  presence?.leave();
+  echo?.disconnect();
+  presence = null;
+  presenceReady.value = false;
+  onlineSeatIndexes.value = [];
+
+  echo = makeEcho(
+    mySeat.value?.token ?? null,
+    props.roomCode,
+    mySeat.value?.seatIndex ?? null,
+  );
+  const channel = echo.channel(`games.${props.roomCode}`);
+
+  channel.listen('.seat.claimed', (event) => {
+    const seat = liveSeats.value.find((item) => item.seat_index === event.seat_index);
+    if (seat) {
+      seat.claimed = true;
+      seat.display_name = event.display_name;
+      seat.logo = event.logo;
+    }
+  });
+
+  channel.listen('.state.updated', (event) => {
+    if (event.last_event?.type === 'game_started') enterGame();
+  });
+
+  if (!mySeat.value) return;
+  presence = joinRoomPresence(echo, props.roomCode, {
+    onHere: (seatIndexes) => {
+      onlineSeatIndexes.value = seatIndexes;
+      presenceReady.value = true;
+    },
+    onJoin: (seatIndex) => {
+      const reconnected = disconnectedPresenceSeats.delete(seatIndex);
+      addOnlineSeat(seatIndex);
+      presenceReady.value = true;
+      if (reconnected) markSeatReconnected(seatIndex);
+    },
+    onLeave: (seatIndex) => {
+      removeOnlineSeat(seatIndex);
+      disconnectedPresenceSeats.add(seatIndex);
+      presenceReady.value = true;
+    },
+    onError: () => {
+      presenceReady.value = false;
+      onlineSeatIndexes.value = [];
+    },
+  });
 }
 
 function handleKeydown(event) {
@@ -140,36 +234,25 @@ async function checkGameStatus() {
 }
 
 onMounted(() => {
+  pageMounted = true;
   if (gameHasStarted(props.status)) {
     enterGame();
     return;
   }
 
-  echo = makeEcho(null);
-  const channel = echo.channel(`games.${props.roomCode}`);
-
-  channel.listen('.seat.claimed', (event) => {
-    const seat = liveSeats.value.find((item) => item.seat_index === event.seat_index);
-    if (seat) {
-      seat.claimed = true;
-      seat.display_name = event.display_name;
-      seat.logo = event.logo;
-    }
-  });
-
-  channel.listen('.state.updated', (event) => {
-    if (event.last_event?.type === 'game_started') {
-      enterGame();
-    }
-  });
+  bindRealtime();
 
   statusPoll = window.setInterval(checkGameStatus, 2500);
   window.addEventListener('keydown', handleKeydown);
 });
 
 onUnmounted(() => {
+  pageMounted = false;
+  presence?.leave();
   echo?.disconnect();
   if (statusPoll) window.clearInterval(statusPoll);
+  for (const timer of reconnectTimers.values()) window.clearTimeout(timer);
+  reconnectTimers.clear();
   window.removeEventListener('keydown', handleKeydown);
 });
 
@@ -216,6 +299,7 @@ function applyJoinedIdentity(identity, name = displayName.value.trim(), logo = s
     seat.display_name = seat.display_name || name;
     seat.logo = seat.logo || logo;
   }
+  if (pageMounted) bindRealtime();
   return true;
 }
 
@@ -301,7 +385,12 @@ async function copyRoomCode() {
               class="seat-card"
               :class="[
                 seat.claimed ? ['claimed', logoOption(seat.logo, seat.seat_index).value] : 'vacant',
-                { mine: mySeat?.seatIndex === seat.seat_index },
+                {
+                  mine: mySeat?.seatIndex === seat.seat_index,
+                  connected: seat.claimed && presenceReady && isSeatOnline(seat.seat_index),
+                  disconnected: seat.claimed && presenceReady && !isSeatOnline(seat.seat_index),
+                  reconnected: reconnectedSeatIndexes.includes(seat.seat_index),
+                },
               ]"
             >
               <span class="seat-number">0{{ seat.seat_index + 1 }}</span>
@@ -312,9 +401,13 @@ async function copyRoomCode() {
               </div>
               <strong>{{ seat.claimed ? seat.display_name : 'در انتظار' }}</strong>
               <span v-if="seat.claimed" class="seat-status">
-                {{ mySeat?.seatIndex === seat.seat_index ? 'جایگاه شما' : 'آماده' }}
+                {{ seatPresenceLabel(seat) }}
               </span>
-              <i class="status-light" />
+              <i
+                class="status-light"
+                :aria-label="seat.claimed ? seatPresenceLabel(seat) : undefined"
+                :role="seat.claimed ? 'status' : undefined"
+              />
             </article>
           </div>
 
@@ -474,9 +567,10 @@ async function copyRoomCode() {
 .room-strip { min-height:62px;display:flex;align-items:center;justify-content:space-between;gap:16px;padding:9px 12px 9px 10px;border:1px solid rgba(54,112,119,.28);border-radius:9px;background:rgba(1,9,13,.52); } .tiny-label { display:block;color:#668187;font-size:8px;letter-spacing:.04em; } .code-line { display:flex;align-items:center;gap:12px;margin-top:3px;direction:ltr; } .code-line b { color:var(--color-teal);font:600 20px/1.1 var(--font-mono);letter-spacing:.18em;text-shadow:0 0 15px rgba(77,229,208,.25); } .code-line span{color:#355a61;letter-spacing:2px}.copy-button{height:34px;display:flex;align-items:center;gap:7px;padding:0 12px;border:1px solid rgba(77,229,208,.28);border-radius:6px;color:#8ab8b5;background:rgba(77,229,208,.04);font-size:9px;cursor:pointer}.copy-glyph{color:var(--color-teal);font-size:13px}
 .crew-title-row{display:flex;align-items:flex-end;justify-content:space-between;margin:20px 2px 11px}.crew-title-row h2{margin:2px 0 0;font-size:15px;color:#e7efec}.seat-count{direction:ltr;color:#688489;font:12px var(--font-mono)}.seat-count b{color:var(--color-teal)}
 .seat-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:9px;direction:rtl}.seat-card{min-width:0;height:148px;position:relative;display:flex;flex-direction:column;align-items:center;padding:11px 8px 9px;border:1px solid rgba(64,112,119,.28);border-radius:9px;background:linear-gradient(180deg,rgba(16,48,59,.62),rgba(3,15,21,.66));overflow:hidden}.seat-card::after{content:"";position:absolute;inset:auto 0 0;height:38%;opacity:.12;background:radial-gradient(circle at 50% 100%,var(--seat-color,var(--color-teal)),transparent 70%)}.seat-card.claimed{--seat-color:#536baa;border-color:color-mix(in srgb,var(--seat-color) 52%,#4d7d81)}.seat-card.crab{--seat-color:#b9564d}.seat-card.jellyfish{--seat-color:#9169c0}.seat-card.seahorse{--seat-color:#b49a51}.seat-card.nautilus{--seat-color:#4c9b91}.seat-card.mine{border-color:var(--color-amber);box-shadow:inset 0 0 16px rgba(217,168,78,.07)}
-.seat-number{position:absolute;top:7px;right:8px;color:#3d5b62;font:8px var(--font-mono)}.porthole{width:65px;height:65px;position:relative;display:grid;place-items:center;margin-bottom:6px;border:2px solid color-mix(in srgb,var(--seat-color,#36545b) 55%,#5c7b80);border-radius:50%;color:#f3e4b7;background:radial-gradient(circle at 35% 27%,rgba(255,255,255,.09),rgba(8,25,32,.45) 34%,#020a0e 72%);box-shadow:inset 0 0 16px rgba(0,0,0,.75),0 0 13px color-mix(in srgb,var(--seat-color,#000) 18%,transparent)}.porthole-rim{position:absolute;inset:4px;border:1px dashed color-mix(in srgb,var(--seat-color,#5d7a80) 48%,transparent);border-radius:50%;opacity:.7}.seat-creature{width:37px;height:37px;filter:drop-shadow(0 0 7px color-mix(in srgb,var(--seat-color) 60%,transparent))}.waiting-mark{color:#3d5c63;font:300 23px Arial}.seat-card strong{max-width:100%;color:#e6eeeb;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.seat-status{margin-top:2px;color:#607d82;font-size:7px}.status-light{position:absolute;left:8px;top:8px;width:4px;height:4px;border-radius:50%;background:#365159}.claimed .status-light{background:var(--color-teal);box-shadow:0 0 7px var(--color-teal)}
+.seat-number{position:absolute;top:7px;right:8px;color:#3d5b62;font:8px var(--font-mono)}.porthole{width:65px;height:65px;position:relative;display:grid;place-items:center;margin-bottom:6px;border:2px solid color-mix(in srgb,var(--seat-color,#36545b) 55%,#5c7b80);border-radius:50%;color:#f3e4b7;background:radial-gradient(circle at 35% 27%,rgba(255,255,255,.09),rgba(8,25,32,.45) 34%,#020a0e 72%);box-shadow:inset 0 0 16px rgba(0,0,0,.75),0 0 13px color-mix(in srgb,var(--seat-color,#000) 18%,transparent)}.porthole-rim{position:absolute;inset:4px;border:1px dashed color-mix(in srgb,var(--seat-color,#5d7a80) 48%,transparent);border-radius:50%;opacity:.7}.seat-creature{width:37px;height:37px;filter:drop-shadow(0 0 7px color-mix(in srgb,var(--seat-color) 60%,transparent))}.waiting-mark{color:#3d5c63;font:300 23px Arial}.seat-card strong{max-width:100%;color:#e6eeeb;font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.seat-status{margin-top:2px;color:#607d82;font-size:7px}.status-light{position:absolute;left:8px;top:8px;width:6px;height:6px;border-radius:50%;background:#365159}.seat-card.connected .status-light{background:var(--color-teal);box-shadow:0 0 7px var(--color-teal)}.seat-card.disconnected{border-style:dashed;filter:saturate(.62)}.seat-card.disconnected .status-light{background:#c26a62;box-shadow:0 0 7px rgba(194,106,98,.55)}.seat-card.disconnected .seat-status{color:#bd746d}.seat-card.reconnected{animation:seat-reconnected 1s ease-out}.seat-card.reconnected .seat-status{color:#8fe6d9}
 .join-dock{min-height:87px;margin-top:13px;padding:12px;border-top:1px solid rgba(62,111,117,.22);border-radius:0 0 8px 8px;background:linear-gradient(180deg,rgba(0,0,0,.05),rgba(1,9,13,.28))}.join-dock form{display:grid;grid-template-columns:auto 1fr;gap:13px;align-items:center}.logo-picker{display:flex;gap:6px;direction:ltr}.logo-picker button{width:39px;height:39px;display:grid;place-items:center;border:1px solid rgba(62,112,119,.38);border-radius:50%;color:#668187;background:rgba(1,8,12,.68);cursor:pointer;transition:border-color .18s,color .18s,background .18s,transform .18s}.logo-picker button:hover{color:#a8d5d1;border-color:rgba(77,229,208,.55);transform:translateY(-1px)}.logo-picker button.selected{color:var(--color-amber-bright);border-color:var(--color-amber);background:rgba(217,168,78,.1);box-shadow:0 0 12px rgba(217,168,78,.12)}.logo-picker svg{width:22px;height:22px}.name-field{height:43px;display:flex;direction:rtl;border:1px solid rgba(62,112,119,.38);border-radius:7px;background:rgba(1,8,12,.68);overflow:hidden}.name-field:focus-within{border-color:var(--color-teal);box-shadow:0 0 0 3px rgba(77,229,208,.07)}.name-field.has-error{border-color:#b9564d}.name-field input{flex:1;min-width:0;padding:0 12px;border:0;outline:0;color:var(--color-pearl);background:transparent;font-size:11px}.name-field button{display:flex;align-items:center;gap:9px;padding:0 15px;border:0;color:#161108;background:linear-gradient(135deg,#f0cf79,#b97b2f);font-size:10px;font-weight:700;cursor:pointer}.inline-error{grid-column:2;margin:-8px 3px 0;color:#d8776f;font-size:8px}.joined-message{min-height:60px;display:flex;align-items:center;justify-content:center;gap:10px;color:#9eddd3}.joined-message>span{width:28px;height:28px;display:grid;place-items:center;border:1px solid rgba(77,229,208,.45);border-radius:50%;color:var(--color-teal)}.joined-message b,.joined-message small{display:block}.joined-message b{font-size:11px}.joined-message small{margin-top:2px;color:#617f83;font-size:8px}
 .test-lords-link{width:100%;min-height:52px;margin-top:12px;display:grid;grid-template-columns:27px minmax(0,1fr) auto;align-items:center;gap:10px;padding:8px 12px;border:1px dashed rgba(91,139,143,.38);border-radius:8px;color:#789497;background:rgba(2,12,17,.34);font-family:var(--font-fa);text-align:right;cursor:pointer;transition:.18s ease}.test-lords-link>svg{width:21px;height:21px;color:#68898d}.test-lords-link span b,.test-lords-link span small{display:block}.test-lords-link span b{color:#b8c9c7;font-size:10px}.test-lords-link span small{margin-top:3px;color:#617d81;font-size:8px}.test-lords-link em{color:#739194;font-size:9px;font-style:normal;white-space:nowrap}.test-lords-link:hover,.test-lords-link.configured{border-style:solid;border-color:rgba(77,229,208,.46);background:rgba(77,229,208,.045)}.test-lords-link:hover>svg,.test-lords-link.configured>svg,.test-lords-link.configured em{color:var(--color-teal)}.test-lords-link.configured span b{color:#cce2df}
+@keyframes seat-reconnected{0%{box-shadow:0 0 0 rgba(77,229,208,0)}35%{box-shadow:0 0 24px rgba(77,229,208,.38),inset 0 0 18px rgba(77,229,208,.12)}100%{box-shadow:0 0 0 rgba(77,229,208,0)}}
 .lord-picker-backdrop{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:clamp(10px,2vw,24px);background:rgba(0,5,8,.84);backdrop-filter:blur(9px)}.lord-picker-dialog{width:min(1080px,100%);max-height:94dvh;display:grid;grid-template-rows:auto auto auto minmax(0,1fr) auto;overflow:hidden;border:1px solid rgba(77,229,208,.38);border-radius:15px;background:radial-gradient(circle at 50% 0%,rgba(77,229,208,.075),transparent 36%),#06161e;box-shadow:0 30px 90px rgba(0,0,0,.72)}
 .lord-picker-heading{min-height:74px;display:grid;grid-template-columns:42px minmax(0,1fr) 32px;align-items:center;gap:12px;padding:14px 18px;border-bottom:1px solid rgba(70,125,130,.22)}.lord-picker-icon{width:40px;height:40px;display:grid;place-items:center;border:1px solid rgba(77,229,208,.38);border-radius:10px;color:var(--color-teal);background:rgba(77,229,208,.055)}.lord-picker-icon svg{width:23px;height:23px}.lord-picker-heading h2{margin:0;color:#e9f2ef;font-size:17px}.lord-picker-heading p{margin:4px 0 0;color:#718d90;font-size:9px}.lord-picker-close{width:31px;height:31px;display:grid;place-items:center;padding:0;border:1px solid rgba(83,125,129,.3);border-radius:7px;color:#82999a;background:rgba(255,255,255,.02);font:20px/1 Arial;cursor:pointer}
 .lord-picker-toolbar{display:grid;grid-template-columns:minmax(220px,1fr) auto;gap:10px;padding:12px 18px 8px}.lord-search{height:39px;display:flex;align-items:center;gap:8px;padding:0 11px;border:1px solid rgba(67,119,124,.36);border-radius:7px;background:rgba(1,9,13,.62)}.lord-search:focus-within{border-color:var(--color-teal);box-shadow:0 0 0 2px rgba(77,229,208,.07)}.lord-search svg{width:17px;height:17px;color:#628185}.lord-search input{width:100%;border:0;outline:0;color:#dce8e5;background:transparent;font:10px var(--font-fa)}.lord-search input::placeholder{color:#526e72}.clear-lords{padding:0 13px;border:1px solid rgba(87,129,132,.32);border-radius:7px;color:#83999a;background:rgba(255,255,255,.025);font:9px var(--font-fa);cursor:pointer}.clear-lords:disabled{opacity:.35;cursor:not-allowed}

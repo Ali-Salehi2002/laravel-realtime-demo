@@ -19,6 +19,7 @@ import UndoVoteOverlay from '../Components/UndoVoteOverlay.vue';
 import RoomChatPanel from '../Components/RoomChatPanel.vue';
 import GameHistoryPanel from '../Components/GameHistoryPanel.vue';
 import { makeEcho } from '../echo';
+import { joinRoomPresence } from '../roomPresence';
 import { findMySeat } from '../seatIdentity';
 import { sendAction, registerHandUpdater, registerStateUpdater } from '../gameActions';
 import { sortHand, isGroupStart } from '../cardSort';
@@ -66,6 +67,9 @@ const monsterEvent = ref(null);
 const cardRevealEvent = ref(null);
 const effectsSoundEnabled = ref(true);
 const backgroundMusicEnabled = ref(true);
+const onlineSeatIndexes = ref([]);
+const reconnectedSeatIndexes = ref([]);
+const presenceReady = ref(false);
 const sortedHand = computed(() => sortHand(hand.value));
 const gameSound = createGameSoundPlayer();
 const pearlFeedbackTimers = new Map();
@@ -73,7 +77,10 @@ const keyFeedbackTimers = new Map();
 const monsterTokenFeedbackTimers = new Map();
 const lordFeedbackTimers = new Map();
 const locationFeedbackTimers = new Map();
+const reconnectTimers = new Map();
+const disconnectedPresenceSeats = new Set();
 let echo;
+let presence;
 let toastTimer = null;
 let monsterEventTimer = null;
 let cardRevealEventTimer = null;
@@ -97,6 +104,64 @@ function showToast(message) {
   toastMessage.value = message;
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => { toastMessage.value = null; }, 3500);
+}
+
+function isSeatOnline(seatIndex) {
+  return onlineSeatIndexes.value.includes(Number(seatIndex));
+}
+
+function addOnlineSeat(seatIndex) {
+  onlineSeatIndexes.value = [...new Set([...onlineSeatIndexes.value, Number(seatIndex)])]
+    .sort((left, right) => left - right);
+}
+
+function removeOnlineSeat(seatIndex) {
+  onlineSeatIndexes.value = onlineSeatIndexes.value.filter((item) => item !== Number(seatIndex));
+}
+
+function markSeatReconnected(seatIndex) {
+  const normalized = Number(seatIndex);
+  reconnectedSeatIndexes.value = [...new Set([...reconnectedSeatIndexes.value, normalized])];
+  window.clearTimeout(reconnectTimers.get(normalized));
+  reconnectTimers.set(normalized, window.setTimeout(() => {
+    reconnectedSeatIndexes.value = reconnectedSeatIndexes.value.filter((item) => item !== normalized);
+    reconnectTimers.delete(normalized);
+  }, 3200));
+}
+
+function presenceLabel(seatIndex) {
+  if (!presenceReady.value) return 'در حال بررسی اتصال';
+  if (reconnectedSeatIndexes.value.includes(Number(seatIndex))) return 'دوباره متصل شد';
+  return isSeatOnline(seatIndex) ? 'متصل' : 'ارتباط قطع است';
+}
+
+function bindRoomPresence() {
+  if (!mySeat.value || !echo) return;
+
+  presence = joinRoomPresence(echo, props.roomCode, {
+    onHere: (seatIndexes) => {
+      onlineSeatIndexes.value = seatIndexes;
+      presenceReady.value = true;
+    },
+    onJoin: (seatIndex) => {
+      const reconnected = disconnectedPresenceSeats.delete(seatIndex);
+      addOnlineSeat(seatIndex);
+      presenceReady.value = true;
+      if (reconnected) {
+        markSeatReconnected(seatIndex);
+        showToast(`${seatLabel(seatIndex)} دوباره متصل شد.`);
+      }
+    },
+    onLeave: (seatIndex) => {
+      removeOnlineSeat(seatIndex);
+      disconnectedPresenceSeats.add(seatIndex);
+      presenceReady.value = true;
+    },
+    onError: () => {
+      presenceReady.value = false;
+      onlineSeatIndexes.value = [];
+    },
+  });
 }
 
 function padSlots(items, size) {
@@ -538,6 +603,7 @@ onMounted(async () => {
     mySeat.value?.seatIndex ?? null,
   );
   realtime.value = echo;
+  bindRoomPresence();
   echo.channel(`games.${props.roomCode}`).listen('.state.updated', (event) => {
     applyStateDelivery(event);
   });
@@ -553,6 +619,9 @@ onUnmounted(() => {
   window.removeEventListener('focus', syncLatestState);
   document.removeEventListener('visibilitychange', handleBoardVisibilityChange);
   if (statePoll) window.clearInterval(statePoll);
+  presence?.leave();
+  for (const timer of reconnectTimers.values()) window.clearTimeout(timer);
+  reconnectTimers.clear();
   for (const timer of pearlFeedbackTimers.values()) clearTimeout(timer);
   pearlFeedbackTimers.clear();
   for (const timer of keyFeedbackTimers.values()) clearTimeout(timer);
@@ -726,6 +795,9 @@ async function doRequestSupport(race) {
               :class="{
                 active: seatPublic.seat_index === activeSeatIndex,
                 mine: mySeat?.seatIndex === seatPublic.seat_index,
+                connected: mySeat && presenceReady && isSeatOnline(seatPublic.seat_index),
+                disconnected: mySeat && presenceReady && !isSeatOnline(seatPublic.seat_index),
+                reconnected: reconnectedSeatIndexes.includes(seatPublic.seat_index),
                 'pearl-gained': pearlFeedbackFor(seatPublic.seat_index)?.delta > 0,
                 'pearl-lost': pearlFeedbackFor(seatPublic.seat_index)?.delta < 0,
                 'monster-token-gained': monsterTokenFeedbackFor(seatPublic.seat_index)?.delta > 0,
@@ -743,6 +815,18 @@ async function doRequestSupport(race) {
                     <Icon :icon="playerLogo(seatPublic.logo, seatPublic.seat_index).icon" aria-hidden="true" />
                   </span>
                   <b>{{ seatLabel(seatPublic.seat_index) }}</b>
+                  <span
+                    v-if="mySeat"
+                    class="player-presence"
+                    :class="{
+                      connected: presenceReady && isSeatOnline(seatPublic.seat_index),
+                      disconnected: presenceReady && !isSeatOnline(seatPublic.seat_index),
+                      reconnected: reconnectedSeatIndexes.includes(seatPublic.seat_index),
+                    }"
+                    role="status"
+                    :aria-label="`${seatLabel(seatPublic.seat_index)}: ${presenceLabel(seatPublic.seat_index)}`"
+                    :title="presenceLabel(seatPublic.seat_index)"
+                  />
                 </div>
                 <span class="player-resources" :aria-label="`مروارید ${seatPublic.pearls}، کلید ${totalKeys(seatPublic)}، نشان هیولا ${seatPublic.monster_tokens_held ?? 0}`">
                   <span
