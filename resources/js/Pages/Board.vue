@@ -18,6 +18,8 @@ import LocationZoomOverlay from '../Components/LocationZoomOverlay.vue';
 import UndoVoteOverlay from '../Components/UndoVoteOverlay.vue';
 import RoomChatPanel from '../Components/RoomChatPanel.vue';
 import GameHistoryPanel from '../Components/GameHistoryPanel.vue';
+import BoardThemePicker from '../Components/BoardThemePicker.vue';
+import { loadBoardTheme, saveBoardTheme } from '../boardTheme';
 import { makeEcho } from '../echo';
 import { joinRoomPresence } from '../roomPresence';
 import { findMySeat } from '../seatIdentity';
@@ -37,6 +39,7 @@ import {
 
 const props = defineProps({ roomCode: String, seatNames: Object, seatIdentity: Object });
 const state = ref(null);
+const boardTheme = ref(loadBoardTheme());
 const loadError = ref('');
 const gameStatus = ref('active');
 const hand = ref([]);
@@ -99,6 +102,11 @@ const RACE_ICONS = {
   octopus: 'game-icons:octopus', crab: 'game-icons:crab', seahorse: 'game-icons:seahorse',
   jellyfish: 'game-icons:jellyfish', nautilus: 'game-icons:nautilus-shell',
 };
+
+function selectBoardTheme(theme) {
+  boardTheme.value = theme;
+  saveBoardTheme(theme);
+}
 
 function showToast(message) {
   toastMessage.value = message;
@@ -733,9 +741,12 @@ async function doRequestSupport(race) {
 <template>
   <div v-if="toastMessage" class="game-toast show">{{ toastMessage }}</div>
 
-  <main v-if="state" class="play-shell" :class="{ spectator: !mySeat }" dir="rtl">
+  <main v-if="state" class="play-shell" :class="{ spectator: !mySeat }" :data-board-theme="boardTheme" dir="rtl">
     <header class="play-topbar">
-      <div class="room-id"><span>اتاق</span><b>#{{ roomCode }}</b></div>
+      <div class="room-tools">
+        <div class="room-id"><span>اتاق</span><b>#{{ roomCode }}</b></div>
+        <BoardThemePicker :theme="boardTheme" @select="selectBoardTheme" />
+      </div>
       <div class="turn-status">
         <div class="turn-pill" :class="{ mine: isMyTurn }"><i /><small>نوبت</small><strong>{{ seatLabel(activeSeatIndex) }}</strong></div>
         <div v-if="isLastTurn" class="last-turn-badge">
@@ -1228,6 +1239,7 @@ async function doRequestSupport(race) {
     />
     <GameHistoryPanel
       :open="historyOpen"
+      :board-theme="boardTheme"
       :events="historyEvents"
       :seat-names="seatNames"
       :lord-defs="lordDefs"
@@ -1248,3 +1260,4 @@ async function doRequestSupport(race) {
 </template>
 
 <style scoped src="../../css/play-board.css"></style>
+<style src="../../css/board-themes.css"></style>

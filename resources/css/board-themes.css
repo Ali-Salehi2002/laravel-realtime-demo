@@ -1,0 +1,107 @@
+[data-board-theme]:not([data-board-theme='abyss']) {
+  --board-panel: linear-gradient(155deg, rgb(15 19 25 / .43), rgb(9 12 18 / .58));
+  --board-bar: rgb(9 12 18 / .75);
+  --board-dialog: rgb(15 20 27 / .94);
+  --board-inset: rgb(8 12 18 / .28);
+  --board-ink: #edf0f3;
+  --board-muted: #bbc1c9;
+  --board-line: color-mix(in srgb, var(--board-accent) 46%, transparent);
+  --board-edge-light: color-mix(in srgb, var(--board-accent) 16%, transparent);
+  --board-panel-shadow: inset 0 0 0 1px var(--board-edge-light), 0 0 12px var(--board-edge-light), 0 8px 20px rgb(0 0 0 / .22);
+  --board-overlay: linear-gradient(155deg, rgb(20 25 32 / .88), rgb(10 14 20 / .94));
+}
+
+[data-board-theme='captain'] {
+  --board-backdrop: linear-gradient(rgb(8 10 14 / .08), rgb(8 10 14 / .2)), url('../images/board-captain.webp');
+  --board-base: #221915;
+  --board-accent: #d7aa78;
+}
+
+[data-board-theme='navigator'] {
+  --board-backdrop: linear-gradient(155deg, rgb(12 17 24 / .12), rgb(12 17 24 / .24)), url('../images/board-navigator.webp');
+  --board-base: #302920;
+  --board-accent: #c1ad87;
+}
+
+.play-shell[data-board-theme]:not([data-board-theme='abyss']) {
+  background: var(--board-backdrop) center / cover no-repeat fixed, var(--board-base);
+  color: var(--board-ink);
+}
+
+.play-shell[data-board-theme]:not([data-board-theme='abyss'])::before { display:none; }
+
+@media (max-width: 620px) {
+  .play-shell[data-board-theme='navigator'] { background-position: center, 62% center; }
+}
+
+[data-board-theme]:not([data-board-theme='abyss']) .play-topbar {
+  background: var(--board-bar);
+  border-bottom-color: var(--board-line);
+}
+
+[data-board-theme]:not([data-board-theme='abyss']) :is(.play-left, .play-center, .play-lower) > .play-panel {
+  background: var(--board-panel);
+  border-color: var(--board-line);
+  box-shadow: var(--board-panel-shadow);
+}
+
+[data-board-theme]:not([data-board-theme='abyss']) .play-panel::before {
+  background: linear-gradient(90deg, transparent, var(--board-line), transparent);
+}
+
+[data-board-theme]:not([data-board-theme='abyss']) :is(.turn-pill, .hand-control-row, .resource-panel > span, .compact-player, .waiting-copy) {
+  background: var(--board-inset);
+  color: var(--board-ink);
+}
+
+[data-board-theme]:not([data-board-theme='abyss']) :is(.hand-control-row, .hand-actions, .exploration-council) {
+  border-color: color-mix(in srgb, var(--board-line) 55%, transparent);
+}
+
+[data-board-theme]:not([data-board-theme='abyss']) .compact-player:not(.active, .mine) { border-color:var(--board-line); }
+
+[data-board-theme]:not([data-board-theme='abyss']) :is(.lord-board-slot, .ally-board-slot):not(.filled, .final) {
+  border-color: var(--board-line);
+  background: color-mix(in srgb, var(--board-inset) 72%, transparent);
+  color: var(--board-muted);
+}
+
+[data-board-theme]:not([data-board-theme='abyss']) :is(
+  .play-panel:not(.room-chat-panel) > header b, .zone-heading b, .council-label b, .hand-heading > b,
+  .hand-actions > header b, .hand-resources > header b, .resource-panel b, .turn-pill strong
+) { color: var(--board-ink); }
+
+[data-board-theme]:not([data-board-theme='abyss']) :is(
+  .room-id span, .turn-pill small, .play-panel:not(.room-chat-panel) > header small, .zone-heading small, .zone-heading > p,
+  .council-label small, .hand-actions > header small, .play-panel .empty-state, .tableau .empty-note, .hand-actions-body .waiting-copy
+) { color: var(--board-muted); }
+
+[data-board-theme]:not([data-board-theme='abyss']) .tableau .empty-note { opacity:1; }
+
+[data-board-theme]:not([data-board-theme='abyss']) :is(.room-id b, .zone-heading > p b, .history-action b) {
+  color: var(--board-accent);
+}
+
+[data-board-theme]:not([data-board-theme='abyss']) .topbar-actions > button:not(.has-unread) {
+  border-color: var(--board-line);
+  color: var(--board-muted);
+}
+
+[data-board-theme]:not([data-board-theme='abyss']) .topbar-actions > button:hover:not(:disabled, .has-unread) {
+  color: var(--board-accent);
+  background: var(--board-inset);
+}
+
+[data-board-theme]:not([data-board-theme='abyss']) .turn-pill.mine strong { color:var(--color-amber-bright); }
+[data-board-theme]:not([data-board-theme='abyss']) .ally-board-slot.final:not(.filled) { color:var(--color-amber-bright); }
+
+[data-board-theme]:not([data-board-theme='abyss']) :is(.overlay-backdrop > .overlay-panel, .chat-drawer > .room-chat-panel, .history-drawer) {
+  background: var(--board-overlay);
+  border-color: var(--board-line);
+}
+
+[data-board-theme]:not([data-board-theme='abyss']) :is(.play-topbar, .play-workspace, .play-lower) button:focus-visible {
+  outline: 2px solid var(--board-accent);
+  outline-offset: 2px;
+}
+

@@ -28,15 +28,19 @@ export function seatIdentityFromPage(pageProps = {}) {
 }
 
 export function findMySeat(roomCode, serverIdentity = null) {
-    const normalizedIdentity = normalizeSeatIdentity(serverIdentity);
+  const normalizedIdentity = normalizeSeatIdentity(serverIdentity);
+  try {
+    const storage = globalThis.localStorage;
     if (normalizedIdentity) {
-      localStorage.setItem(`abyss:${roomCode}:seat:${normalizedIdentity.seatIndex}`, normalizedIdentity.token);
-      return normalizedIdentity;
+      storage?.setItem(`abyss:${roomCode}:seat:${normalizedIdentity.seatIndex}`, normalizedIdentity.token);
+    } else {
+      for (let i = 0; i < MAX_ROOM_SEATS; i++) {
+        const token = storage?.getItem(`abyss:${roomCode}:seat:${i}`);
+        if (token) return { seatIndex: i, token };
+      }
     }
-
-    for (let i = 0; i < MAX_ROOM_SEATS; i++) {
-      const token = localStorage.getItem(`abyss:${roomCode}:seat:${i}`);
-      if (token) return { seatIndex: i, token };
-    }
-    return null;
+  } catch {
+    // The server identity also works in browsers that block local storage.
   }
+  return normalizedIdentity;
+}

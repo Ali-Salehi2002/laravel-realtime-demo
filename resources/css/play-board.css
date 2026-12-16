@@ -74,7 +74,8 @@
 }
 
 .room-id, .turn-status, .turn-pill, .topbar-actions { direction: rtl; }
-.room-id { justify-self: start; display: flex; align-items: baseline; gap: 8px; }
+.room-tools { justify-self:start; display:flex; align-items:center; gap:7px; }
+.room-id { display:flex; align-items:baseline; gap:8px; }
 .room-id span { color: #607f84; font-size: 9px; }
 .room-id b { color: var(--color-teal); font: 600 12px var(--font-mono); letter-spacing: .16em; }
 .turn-status { display:flex; align-items:center; justify-content:center; gap:7px; }
@@ -591,6 +592,8 @@
     --locations-height:clamp(80px,14.5dvh,102px);
   }
   .play-topbar { padding-inline: 10px; }
+  .room-tools, .topbar-actions { gap:3px; }
+  .undo-action, .history-action, .chat-action, .sound-action { padding-inline:5px; }
   .room-id span, .undo-action span, .history-action span, .chat-action span, .sound-action span, .turn-pill small { display: none; }
   .turn-status { gap:4px; }
   .turn-pill { gap:5px; padding-inline:9px; }

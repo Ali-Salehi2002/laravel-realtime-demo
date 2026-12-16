@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 
 const props = defineProps({
   open: Boolean,
+  boardTheme: String,
   events: { type: Array, default: () => [] },
   seatNames: { type: Object, default: () => ({}) },
   lordDefs: { type: Object, default: () => ({}) },
@@ -116,7 +117,7 @@ onUnmounted(() => window.removeEventListener('keydown', handleEscape));
 <template>
   <Teleport to="body">
     <Transition name="history-layer">
-      <div v-if="open" class="history-layer" dir="rtl">
+      <div v-if="open" class="history-layer" :data-board-theme="boardTheme" dir="rtl">
         <button class="history-backdrop" type="button" aria-label="بستن تاریخچه" @click="emit('close')" />
         <aside class="history-drawer" aria-label="تاریخچه اقدامات" aria-live="polite">
           <header>

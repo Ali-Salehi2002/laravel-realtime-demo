@@ -3,8 +3,9 @@ export const AUDIO_PREFERENCE_KEYS = {
   music: 'abyss:background-music',
 };
 
-export function loadAudioPreferences(storage = globalThis.localStorage) {
+export function loadAudioPreferences(storage) {
   try {
+    if (storage === undefined) storage = globalThis.localStorage;
     return {
       effects: storage?.getItem(AUDIO_PREFERENCE_KEYS.effects) !== 'off',
       music: storage?.getItem(AUDIO_PREFERENCE_KEYS.music) !== 'off',
@@ -14,11 +15,12 @@ export function loadAudioPreferences(storage = globalThis.localStorage) {
   }
 }
 
-export function saveAudioPreference(channel, enabled, storage = globalThis.localStorage) {
+export function saveAudioPreference(channel, enabled, storage) {
   const key = AUDIO_PREFERENCE_KEYS[channel];
   if (!key) return false;
 
   try {
+    if (storage === undefined) storage = globalThis.localStorage;
     storage?.setItem(key, enabled ? 'on' : 'off');
     return true;
   } catch {
