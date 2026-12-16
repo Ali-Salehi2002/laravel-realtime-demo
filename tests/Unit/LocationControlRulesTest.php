@@ -14,6 +14,7 @@ use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
 class LocationControlRulesTest extends TestCase
@@ -245,6 +246,57 @@ class LocationControlRulesTest extends TestCase
         $this->assertEmpty(array_diff($pending['drawn'], $revealed));
         $this->assertArrayNotHasKey('auto_resolve_input', $pending);
         $this->assertSame($revealed, $state['board']['available_locations']);
+    }
+
+    #[Test]
+    #[TestWith([2, ['hidden-1'], true])]
+    #[TestWith([3, ['hidden-1'], false])]
+    #[TestWith([3, ['hidden-1', 'hidden-2'], true])]
+    public function a_short_location_draw_is_filled_from_revealed_tiles(int $drawCount, array $hidden, bool $chooseRevealed): void
+    {
+        $revealed = ['revealed-1', 'revealed-2', 'revealed-3', 'revealed-4'];
+        $game = $this->game([
+            'available_locations' => $revealed,
+            'location_deck' => $hidden,
+        ]);
+        $state = $game->state;
+        $resolver = new DrawAndChooseLocationResolver;
+        $pending = $resolver->computePending($state, 'ambassador-1', 0, ['draw_count' => $drawCount]);
+        $revealedChoices = array_slice($pending['drawn'], count($hidden));
+
+        $this->assertSame('mixed', $pending['draw_source']);
+        $this->assertCount($drawCount, $pending['drawn']);
+        $this->assertCount($drawCount, array_unique($pending['drawn']));
+        $this->assertSame($hidden, array_slice($pending['drawn'], 0, count($hidden)));
+        $this->assertEmpty(array_diff($revealedChoices, $revealed));
+        $this->assertArrayNotHasKey('auto_resolve_input', $pending);
+        $this->assertSame([], $state['board']['location_deck']);
+        $this->assertSame($revealed, $state['board']['available_locations']);
+
+        $chosen = $chooseRevealed ? $revealedChoices[0] : $hidden[0];
+        $resolver->resolve($state, $pending, ['chosen_location_slug' => $chosen], $game);
+
+        $this->assertSame([$chosen], $state['seats_public'][0]['controlled_locations']);
+        $this->assertSame(
+            array_values(array_diff([...$revealed, ...$hidden], [$chosen])),
+            $state['board']['available_locations'],
+        );
+    }
+
+    #[Test]
+    public function a_short_location_draw_only_offers_black_chimney_if_it_has_a_hidden_replacement(): void
+    {
+        $revealed = ['revealed-1', 'revealed-2'];
+        $game = $this->game([
+            'available_locations' => $revealed,
+            'location_deck' => ['black_chimney', 'hidden-1'],
+        ]);
+        $state = $game->state;
+
+        $pending = (new DrawAndChooseLocationResolver)->computePending($state, 'elder-1', 0, ['draw_count' => 3]);
+
+        $this->assertEqualsCanonicalizing(['hidden-1', ...$revealed], $pending['drawn']);
+        $this->assertSame(['black_chimney'], $state['board']['location_deck']);
     }
 
     #[Test]

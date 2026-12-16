@@ -336,6 +336,12 @@ function restartGame() {
                           <span class="item-copy">
                             <b>{{ location.name_fa }}</b>
                             <small v-if="location.description_fa">{{ location.description_fa }}</small>
+                            <small v-if="location.copied_location" class="copied-location">
+                              کپی از {{ location.copied_location.name_fa }} · {{ seatLabel(location.copied_location.seat_index) }}
+                            </small>
+                            <small v-else-if="location.copied_location === null" class="copied-location">
+                              منطقه‌ای برای کپی وجود نداشت
+                            </small>
                           </span>
                           <strong>+{{ scoreValue(location.points) }}</strong>
                         </li>
@@ -473,6 +479,7 @@ function restartGame() {
 .item-copy { display:grid; min-width:0; }
 .item-copy b { overflow:hidden; font-weight:500; text-overflow:ellipsis; white-space:nowrap; }
 .item-copy small { overflow:hidden; margin-top:.06rem; color:#67888a; font-size:.59rem; text-overflow:ellipsis; white-space:nowrap; }
+.item-copy .copied-location { color:var(--color-teal); white-space:normal; overflow-wrap:anywhere; }
 .detail-card li > strong { margin-right:auto; color:var(--color-amber); font-family:var(--font-mono); font-size:.72rem; white-space:nowrap; }
 .ally-detail-card li { display:grid; grid-template-columns:minmax(0,1fr) minmax(112px,auto) 44px; }
 .ally-detail-card li > strong { width:100%; margin-right:0; text-align:left; }

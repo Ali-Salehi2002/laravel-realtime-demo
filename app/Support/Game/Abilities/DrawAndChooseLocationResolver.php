@@ -10,26 +10,28 @@ class DrawAndChooseLocationResolver implements TargetedAbilityResolver
 {
     public function computePending(array &$state, string $sourceLordInstanceId, int $actorSeat, array $params): ?array
     {
-        $drawSource = 'deck';
-        $drawCount = min($params['draw_count'], count($state['board']['location_deck']));
+        $drawCount = $params['draw_count'];
+        $drawnFromDeck = array_splice($state['board']['location_deck'], 0, $drawCount);
 
-        if ($drawCount > 0) {
-            $drawn = array_splice($state['board']['location_deck'], 0, $drawCount);
-        } else {
-            $drawSource = 'revealed';
+        // Black Chimney needs a face-down tile for its immediate replacement.
+        if ($state['board']['location_deck'] === [] && in_array('black_chimney', $drawnFromDeck, true)) {
+            $state['board']['location_deck'][] = 'black_chimney';
+            $drawnFromDeck = array_values(array_diff($drawnFromDeck, ['black_chimney']));
+        }
+
+        $revealedChoices = [];
+        $remainingChoices = $drawCount - count($drawnFromDeck);
+        if ($remainingChoices > 0) {
             $eligibleRevealed = array_values(array_filter(
                 $state['board']['available_locations'] ?? [],
                 fn ($slug): bool => is_string($slug) && $slug !== 'black_chimney',
             ));
-            $drawCount = min($params['draw_count'], count($eligibleRevealed));
-
-            if ($drawCount > 0) {
-                shuffle($eligibleRevealed);
-                $drawn = array_slice($eligibleRevealed, 0, $drawCount);
-            }
+            shuffle($eligibleRevealed);
+            $revealedChoices = array_slice($eligibleRevealed, 0, $remainingChoices);
         }
 
-        if ($drawCount === 0) {
+        $drawn = [...$drawnFromDeck, ...$revealedChoices];
+        if ($drawn === []) {
             return null;
         }
 
@@ -38,7 +40,12 @@ class DrawAndChooseLocationResolver implements TargetedAbilityResolver
             'actor_seat' => $actorSeat,
             'source_lord_instance_id' => $sourceLordInstanceId,
             'drawn' => $drawn,
-            'draw_source' => $drawSource,
+            'drawn_from_deck' => $drawnFromDeck,
+            'draw_source' => match (true) {
+                $drawnFromDeck === [] => 'revealed',
+                $revealedChoices === [] => 'deck',
+                default => 'mixed',
+            },
         ];
 
         if (count($drawn) === 1) {
@@ -55,9 +62,10 @@ class DrawAndChooseLocationResolver implements TargetedAbilityResolver
             throw new GameActionException('Invalid selection.');
         }
 
-        $drawSource = $pendingPayload['draw_source'] ?? 'deck';
+        $drawnFromDeck = $pendingPayload['drawn_from_deck']
+            ?? (($pendingPayload['draw_source'] ?? 'deck') === 'revealed' ? [] : $pendingPayload['drawn']);
         $chosenRevealedIndex = null;
-        if ($drawSource === 'revealed') {
+        if (! in_array($chosen, $drawnFromDeck, true)) {
             $chosenRevealedIndex = array_search($chosen, $state['board']['available_locations'], true);
             if ($chosenRevealedIndex === false) {
                 throw new GameActionException('Selected revealed Location is no longer available.');
@@ -75,11 +83,11 @@ class DrawAndChooseLocationResolver implements TargetedAbilityResolver
             );
         }
 
-        if ($drawSource === 'revealed') {
+        if ($chosenRevealedIndex !== null) {
             array_splice($state['board']['available_locations'], $chosenRevealedIndex, 1);
-        } else {
-            $leftover = array_values(array_diff($pendingPayload['drawn'], [$chosen]));
-            array_push($state['board']['available_locations'], ...$leftover);
         }
+
+        $leftover = array_diff($drawnFromDeck, [$chosen]);
+        array_push($state['board']['available_locations'], ...$leftover);
     }
 }

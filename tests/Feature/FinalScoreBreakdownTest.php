@@ -121,4 +121,69 @@ class FinalScoreBreakdownTest extends TestCase
             'highest_single_lord' => 6,
         ], $score['tie_breakers']);
     }
+
+    public function test_glass_city_scores_the_best_opponent_location_using_its_owners_tableau(): void
+    {
+        $lords = Lord::query()->orderBy('slug')->limit(3)->pluck('slug')
+            ->map(fn (string $slug) => ['lord_slug' => $slug, 'status' => 'free'])->all();
+
+        $game = Game::create([
+            'room_code' => 'GLASS',
+            'status' => 'final_round',
+            'player_count' => 3,
+            'state' => [
+                'board' => ['monster_tokens_drawn' => []],
+                'seats_public' => [
+                    [
+                        'seat_index' => 0,
+                        'recruited_lords' => $lords,
+                        'affiliated_allies' => [
+                            ['race' => 'octopus', 'value' => 2],
+                            ['race' => 'octopus', 'value' => 4],
+                        ],
+                        'controlled_locations' => ['glass_city', 'coral_dam'],
+                        'pearls' => 1,
+                    ],
+                    [
+                        'seat_index' => 1,
+                        'recruited_lords' => [],
+                        'affiliated_allies' => [],
+                        'controlled_locations' => ['prison'],
+                        'pearls' => 1,
+                    ],
+                    [
+                        'seat_index' => 2,
+                        'recruited_lords' => [],
+                        'affiliated_allies' => [],
+                        'controlled_locations' => ['oceanic_senate_assembly'],
+                        'pearls' => 1,
+                    ],
+                ],
+            ],
+        ]);
+
+        $game->seats()->createMany([
+            [
+                'seat_index' => 0,
+                'display_name' => 'Alice',
+                'private_state' => ['hand' => [['id' => 'ally-1', 'race' => 'octopus', 'value' => 3]]],
+            ],
+            ['seat_index' => 1, 'display_name' => 'Bob', 'private_state' => ['hand' => []]],
+            ['seat_index' => 2, 'display_name' => 'Carol', 'private_state' => ['hand' => []]],
+        ]);
+
+        ScoringEngine::finalize($game);
+
+        $scores = $game->state['final_scores'];
+        $glassCity = $scores[0]['breakdown']['locations'][0];
+        $this->assertSame(15, $scores[1]['locations']);
+        $this->assertSame(4, $scores[2]['locations']);
+        $this->assertSame(13, $glassCity['points']);
+        $this->assertSame([
+            'slug' => 'oceanic_senate_assembly',
+            'name_fa' => 'مجمع سنای اقیانوسی',
+            'seat_index' => 2,
+        ], $glassCity['copied_location']);
+        $this->assertSame(30, $scores[0]['locations']);
+    }
 }

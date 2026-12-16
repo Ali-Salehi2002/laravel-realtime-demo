@@ -639,6 +639,17 @@ onUnmounted(() => {
   echo?.disconnect();
 });
 
+const playersInTurnOrder = computed(() => {
+  const seats = state.value?.seats_public ?? [];
+  const order = state.value?.turn_order;
+  if (!Array.isArray(order) || order.length !== seats.length) return seats;
+
+  const seatsByIndex = new Map(seats.map((seat) => [Number(seat.seat_index), seat]));
+  const orderedSeats = order.map((seatIndex) => seatsByIndex.get(Number(seatIndex)));
+  return orderedSeats.every(Boolean) && new Set(orderedSeats).size === seats.length
+    ? orderedSeats
+    : seats;
+});
 const activeSeatIndex = computed(() => state.value?.turn?.active_seat);
 const isMyTurn = computed(() => mySeat.value && activeSeatIndex.value === mySeat.value.seatIndex);
 const isLastTurn = computed(() => state.value?.end_game?.remaining_final_turns?.includes(activeSeatIndex.value) ?? false);
@@ -790,7 +801,7 @@ async function doRequestSupport(race) {
           <header><span><b>بازیکنان</b><small>برای دیدن هم‌پیمانان معتمد کلیک کنید</small></span></header>
           <div class="player-grid">
             <button
-              v-for="seatPublic in state.seats_public" :key="seatPublic.seat_index"
+              v-for="seatPublic in playersInTurnOrder" :key="seatPublic.seat_index"
               class="compact-player"
               :class="{
                 active: seatPublic.seat_index === activeSeatIndex,

@@ -2,14 +2,36 @@
 
 namespace App\Support\Game;
 
+use App\Models\LocationTile;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 
 class LocationScoringEngine
 {
     private const RACES = ['octopus', 'crab', 'seahorse', 'jellyfish', 'nautilus'];
 
-    public static function score(string $code, array $params, array $seatPublic, array $allSeatsPublic, array $guildBySlug, array $pointsBySlug, array $keyCountBySlug): int
+    private const COPY_OPPONENT_LOCATION = 'copy_opponent_location_score';
+
+    public static function score(
+        LocationTile $location,
+        array $seatPublic,
+        array $allSeatsPublic,
+        Collection $locations,
+        array $guildBySlug,
+        array $pointsBySlug,
+        array $keyCountBySlug,
+    ): array {
+        if ($location->scoring_code === self::COPY_OPPONENT_LOCATION) {
+            return self::scoreCopiedLocation($seatPublic, $allSeatsPublic, $locations, $guildBySlug, $pointsBySlug, $keyCountBySlug);
+        }
+
+        return ['points' => self::scorePoints($location, $seatPublic, $guildBySlug, $pointsBySlug, $keyCountBySlug)];
+    }
+
+    private static function scorePoints(LocationTile $location, array $seatPublic, array $guildBySlug, array $pointsBySlug, array $keyCountBySlug): int
     {
+        $code = $location->scoring_code;
+        $params = $location->params;
         $lordGuild = fn ($rl) => $guildBySlug[$rl['lord_slug']] ?? null;
         $lordPoints = fn ($rl) => $pointsBySlug[$rl['lord_slug']] ?? 0;
 
@@ -41,26 +63,44 @@ class LocationScoringEngine
             'per_lord_with_key' => $params['per_unit'] *
                 collect($seatPublic['recruited_lords'])->filter(fn ($rl) => ($keyCountBySlug[$rl['lord_slug']] ?? 0) > 0)->count(),
 
-            'copy_opponent_location_score' => self::copyBestOpponentLocation($seatPublic, $allSeatsPublic, $guildBySlug, $pointsBySlug, $keyCountBySlug),
-
             default => tap(0, fn () => Log::warning("Unscored location code [$code] — placeholder 0 IP applied.")),
         };
     }
 
-    // SIMPLIFICATION, flagging it: real rules likely want a player choice made when the
-    // location is taken, not "always copy whichever is highest." Auto-picks the best for now.
-    private static function copyBestOpponentLocation(array $seatPublic, array $allSeatsPublic, array $guildBySlug, array $pointsBySlug, array $keyCountBySlug): int
-    {
-        $best = 0;
-        foreach ($allSeatsPublic as $other) {
-            if ($other['seat_index'] === $seatPublic['seat_index']) continue;
-            foreach ($other['controlled_locations'] as $slug) {
-                $loc = \App\Models\LocationTile::where('slug', $slug)->first();
-                if (! $loc || in_array($loc->scoring_code, ['copy_opponent_location_score', 'swap_with_facedown_location'], true)) continue;
-                $val = self::score($loc->scoring_code, $loc->params, $other, $allSeatsPublic, $guildBySlug, $pointsBySlug, $keyCountBySlug);
-                $best = max($best, $val);
+    private static function scoreCopiedLocation(
+        array $seatPublic,
+        array $allSeatsPublic,
+        Collection $locations,
+        array $guildBySlug,
+        array $pointsBySlug,
+        array $keyCountBySlug,
+    ): array {
+        $best = ['points' => 0, 'copied_location' => null];
+        foreach ($allSeatsPublic as $opponent) {
+            if ($opponent['seat_index'] === $seatPublic['seat_index']) {
+                continue;
+            }
+
+            foreach ($opponent['controlled_locations'] ?? [] as $slug) {
+                $location = $locations->get($slug);
+                if (! $location || in_array($location->scoring_code, [self::COPY_OPPONENT_LOCATION, 'swap_with_facedown_location'], true)) {
+                    continue;
+                }
+
+                $points = self::scorePoints($location, $seatPublic, $guildBySlug, $pointsBySlug, $keyCountBySlug);
+                if ($best['copied_location'] === null || $points > $best['points']) {
+                    $best = [
+                        'points' => $points,
+                        'copied_location' => [
+                            'slug' => $slug,
+                            'name_fa' => $location->name_fa,
+                            'seat_index' => $opponent['seat_index'],
+                        ],
+                    ];
+                }
             }
         }
+
         return $best;
     }
 }

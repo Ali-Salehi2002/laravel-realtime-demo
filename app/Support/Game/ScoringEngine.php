@@ -101,9 +101,9 @@ class ScoringEngine
 
             $locationDetails = collect($sp['controlled_locations'] ?? [])->map(function ($slug) use ($locations, $sp, $state, $guildBySlug, $pointsBySlug, $keyCountBySlug) {
                 $location = $locations->get($slug);
-                $points = $location
-                    ? LocationScoringEngine::score($location->scoring_code, $location->params, $sp, $state['seats_public'], $guildBySlug, $pointsBySlug, $keyCountBySlug)
-                    : 0;
+                $score = $location
+                    ? LocationScoringEngine::score($location, $sp, $state['seats_public'], $locations, $guildBySlug, $pointsBySlug, $keyCountBySlug)
+                    : ['points' => 0];
 
                 return [
                     'slug' => $slug,
@@ -111,7 +111,7 @@ class ScoringEngine
                     'description_fa' => $location?->description_fa,
                     'scoring_code' => $location?->scoring_code,
                     'params' => $location?->params ?? [],
-                    'points' => $points,
+                    ...$score,
                 ];
             })->values();
             $locationsIp = $locationDetails->sum('points');

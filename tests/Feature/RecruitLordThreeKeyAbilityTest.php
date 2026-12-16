@@ -52,13 +52,16 @@ class RecruitLordThreeKeyAbilityTest extends TestCase
             ],
             freeKeys: 0,
         );
+        $state = $game->state;
+        $state['board']['location_deck'] = ['hidden-location-a'];
+        $game->state = $state;
 
         $event = $this->recruit($game, $seat, 'threshold-location-lord');
 
         $this->assertFalse($event['payload']['ability_skipped']);
         $this->assertSame('ability_target_choice', $game->state['pending']['type']);
         $this->assertSame('draw_and_take_location', $game->state['pending']['payload']['ability_code']);
-        $this->assertCount(2, $game->state['pending']['payload']['drawn']);
+        $this->assertSame(['hidden-location-a', 'revealed-location'], $game->state['pending']['payload']['drawn']);
     }
 
     #[Test]
